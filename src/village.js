@@ -111,11 +111,14 @@
    box(g,dark,chimneyX,h+.42,chimneyZ,.28,.82,.29);
    box(g,foundation,chimneyX,h+.83,chimneyZ,.34,.13,.35);
    if(i%3===0)chimneys.push({x:x+s*(chimneyX*Math.cos(r)+chimneyZ*Math.sin(r)),z:z+s*(-chimneyX*Math.sin(r)+chimneyZ*Math.cos(r)),y:y+s*(h+.90)});
-   for(let j=0;j<7;j++){
-    const bend=Math.sin(j*.29)*.32,t=(d/2+.8+j*.63)*s;
+   for(let j=0;j<10;j++){
+    const bend=Math.sin(j*.29)*.32,t=(d/2+.8+j*.41)*s;
     const px=x+Math.cos(r)*bend+Math.sin(r)*t,pz=z-Math.sin(r)*bend+Math.cos(r)*t;
     if(!canPlace(px,pz))continue;
-    paths.push([px,height(px,pz)+.019,pz,.34,.036,.23,r+j*.27,0xb09d77]);
+    for(const shift of [-.24,0,.24]){
+     const tx=px+Math.cos(r)*shift,tz=pz-Math.sin(r)*shift;
+     paths.push([tx,height(tx,tz)+.031,tz,.21,.076,.31,r+j*.27,j%2?0xa9a188:0xb8ab8e]);
+    }
    }
    for(let j=0;j<5;j++){
     const px=x+Math.cos(r)*(3.1+j*.68),pz=z-Math.sin(r)*(3.1+j*.68);
@@ -204,12 +207,15 @@
     lampGlass.emissive.setHex(0xffbc73);lampGlass.emissiveIntensity=power*1.25;night=power;
    }
    for(const {g,l,j,li,wake} of ducks){
-    const a=time*(.097-li*.014)+li*1.6-j*.097,rx=l.rx*(li===1?.36:.48),rz=l.rz*.31;
-    const x=l.x+Math.cos(a)*rx,z=l.z+Math.sin(a)*rz-((li===1)?6:0);
+    const rate=(.077-li*.009)*(1+(j%3-1)*.19),phase=li*1.6-j*.13;
+    const a=time*rate+phase,rx=l.rx*(li===1?.36:.48)+j*.17,rz=l.rz*.31+j*.19;
+    const weave=.54+j*.16,b=time*(.31+j*.043)+j*2.7;
+    const dx=Math.cos(a)*rx+Math.sin(b)*weave,dz=Math.sin(a)*rz+Math.cos(b)*weave;
+    const x=l.x+dx,z=l.z+dz-((li===1)?6:0);
     const wet=terrain.waterAt(x,z,terrain.height(x,z));
     g.visible=wake.visible=wet===l;
     g.position.set(x,l.y+.012+Math.sin(time*2.7+j)*.024,z);
-    g.rotation.y=Math.atan2(-Math.sin(a)*rx,Math.cos(a)*rz);
+    g.rotation.y=Math.atan2(-Math.sin(a)*rx*rate+Math.cos(b)*weave*(.31+j*.043),Math.cos(a)*rz*rate-Math.sin(b)*weave*(.31+j*.043));
     g.rotation.z=Math.sin(time*2.1+j)*.045;
     wake.position.set(x,l.y+.022,z);wake.rotation.y=g.rotation.y;wake.scale.setScalar(j>1?.62:1.08);
    }

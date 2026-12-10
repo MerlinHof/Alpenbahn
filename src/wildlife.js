@@ -73,6 +73,29 @@
     g.scale.setScalar(.81+i*.17);scene.add(g);deer.push({g,head,legs,x,z,phase:rand()*8});
    }
   }
+  const cattle=[];
+  const coats=[mat(0xc8ad85),mat(0x9b6947),mat(0x745348)],patch=mat(0xe4d4b8);
+  for(const [x0,z0] of [[-36,57],[-356,362],[-230,853],[724,449],[203,827],[548,174]]){
+   for(let i=0;i<4;i++){
+    const x=x0+(i%2)*2.8,z=z0+Math.floor(i/2)*3;
+    if(!clear(x,z)||waterAt(x,z)||Math.abs(height(x,z)-height(x+1.6,z))>.45)continue;
+    const g=new THREE.Group(),head=new THREE.Group(),coat=coats[i%3];
+    box(g,coat,0,.69,0,.45,.44,.88);box(g,patch,.218,.76,-.15,.036,.27,.39,false);
+    for(const a of [-1,1])for(const b of [-1,1]){
+     box(g,coat,a*.147,.31,b*.31,.079,.52,.084);
+     box(g,hooves,a*.147,.11,b*.31,.096,.083,.101);
+    }
+    head.position.set(0,.75,.44);g.add(head);
+    box(head,coat,0,.03,.15,.29,.28,.28);
+    box(head,patch,0,-.013,.29,.24,.13,.13,false);
+    for(const side of [-1,1]){
+     box(head,coat,side*.17,.127,.10,.15,.061,.10).rotation.z=side*.18;
+     box(head,patch,side*.106,.177,.10,.048,.118,.053).rotation.z=-side*.31;
+    }
+    box(g,coat,0,.58,-.5,.047,.37,.045).rotation.x=.34;
+    g.position.set(x,height(x,z),z);g.rotation.y=i*1.57+x*.13;scene.add(g);cattle.push({g,head,phase:i+x});
+   }
+  }
   const glint=new THREE.MeshBasicMaterial({color:0xf2e5ad,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending});
   const specks=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.075),glint,30);
   const dust=new THREE.Object3D();
@@ -84,12 +107,12 @@
   });
   return (time,night,focus)=>{
    for(const {g,w,f,i} of birds){
-    const c=roosts[f], a=time*(.091+f*.014)+f*2.7+i*.135;
+    const c=roosts[f], a=time*(.136+f*.018)+f*2.7+i*.135;
     const x=c[0]+Math.cos(a)*(27+i*1.6),z=c[1]+Math.sin(a)*(16+i*.9);
     g.visible=!night&&Math.hypot(x-focus.x,z-focus.z)<330; if(!g.visible)continue;
     g.position.set(x,Math.max(9+f*3,height(x,z)+8)+Math.sin(a*2+i)*1.9,z);
     g.rotation.y=Math.atan2(-Math.sin(a)*(27+i*1.6),Math.cos(a)*(16+i*.9));
-    const flap=Math.sin(time*5.7+i*.82)*(.40+.23*Math.sin(time*.66+i));
+    const flap=Math.sin(time*7.1+i*.82)*(.40+.23*Math.sin(time*.66+i));
     w[0].rotation.z=-flap;w[1].rotation.z=flap;
    }
    for(const {g,head,legs,x,z,phase} of deer){
@@ -100,6 +123,10 @@
     g.rotation.y=Math.atan2(Math.cos(a)*1.75,-Math.sin(a*.71)*.88);
     head.rotation.x=(.5+.5*Math.sin(time*.59+phase))*.66;
     for(const [i,l] of legs.entries())l.rotation.x=Math.sin(time*3+phase+i*Math.PI*.72)*.11;
+   }
+   for(const {g,head,phase} of cattle){
+    g.visible=g.position.distanceToSquared(focus)<175**2;
+    if(g.visible)head.rotation.x=.25+.42*Math.sin(time*.49+phase);
    }
    specks.visible=night;
    if(night){
