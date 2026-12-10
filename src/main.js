@@ -15,7 +15,7 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{q('assist').hid
 const scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0xacc2bc,.00215);
 const camera=new THREE.PerspectiveCamera(42,1,.25,680);
-const lighting=FirnLight.create(THREE,scene,camera);
+const lighting=AlpenbahnLight.create(THREE,scene,camera);
 const points=[[-29,30],[-5,32],[17,28],[35,19],[47,5],[49,-10],[38,-25],[17,-32],[-8,-31],[-30,-23],[-47,-10],[-49,9],[-43,22]];
 const track=new THREE.CatmullRomCurve3(points.map(([x,z])=>V(x,0,z)),true,'centripetal');track.arcLengthDivisions=1200;track.updateArcLengths();
 const length=track.getLength(), route=Array.from({length:400},(_,i)=>track.getPointAt(i/400));
@@ -127,7 +127,7 @@ for(let i=0;i<6;i++){
  if(i<5)box(car,sill,0,.35,-d*.56,.31,.16,.51,false);
  weldVehicle(car);
 }
-const zones=[['Sonnenwiese',0],['Falkenhang',.19],['Kesselwald',.36],['Firnkessel',.55],['Westlicher Rücken',.76],['Sonnenwiese',.91]];
+const zones=[['Sonnenwiese',0],['Falkenhang',.19],['Kesselwald',.36],['Alpenkessel',.55],['Westlicher Rücken',.76],['Sonnenwiese',.91]];
 let running=true,throttle=36,current=36,distance=22,laps=0,mode='follow',azimuth=0,elevation=0,zoom=1,panX=0,panY=0,cruise=0;
 const guide=V(),desired=V(),look=V(),camPos=V(),trainDir=V(),offset=V();let initialized=false;
 const pauseIcon='<path d="M9 5v14m6-14v14" stroke-width="2.4" stroke-linecap="round"/>';
