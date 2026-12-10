@@ -1,6 +1,8 @@
 (function(root){
  'use strict';
  function create(THREE){
+  const {stock,lightBand,sill,lintel}=root.AlpenbahnInterior;
+  const gl=n=>n.toFixed(5);
   const frames=Array.from({length:6},()=>new THREE.Matrix4()),power={value:0};
   const frameUniform={value:frames};
   function enable(material){
@@ -20,13 +22,32 @@
      varying vec3 railWorld;
      uniform mat4 cabinFrames[6];
      uniform float cabinPower;
-     float portal(vec3 p,float w,float y,float a,float b,float c,float d){
-      // Ray from a single warm ceiling lamp through the real window plane.
-      if(abs(p.x)<w) return abs(p.z)<2.33&&p.y>.46&&p.y<2.10?.23:0.0;
-      float f=w/max(abs(p.x),.001), z=p.z*f;
+     float stripTransport(vec3 p,float w,float halfBand,vec4 windows,out vec3 local){
+      float y=${gl(lightBand.y)};
+      float extent=abs(p.x);
+      if(extent<w){
+       local=vec3(0.,y,clamp(p.z,-halfBand,halfBand))-p;
+       return abs(p.z)<halfBand+.23&&p.y>.46&&p.y<2.10?.15:0.0;
+      }
+      float f=w/extent;
       float h=mix(y,p.y,f);
-      float dz=min(min(abs(z-a),abs(z-b)),min(abs(z-c),abs(z-d)));
-      return (1.0-smoothstep(.35,.391,dz))*smoothstep(1.015,1.065,h)*(1.0-smoothstep(1.71,1.773,h));
+      float opening=smoothstep(${gl(sill-.005)},${gl(sill+.04)},h)*
+                    (1.0-smoothstep(${gl(lintel-.06)},${gl(lintel+.003)},h));
+      if(opening<.001)return 0.0;
+      // Back-project the rectangular window onto the luminous strip. The
+      // intersection length is the portion of the strip seen by this point.
+      // Unlike sampled point lights this is continuous at the aperture edges.
+      float g=max(.00001,1.0-f), visible=0.0, weightedZ=0.0;
+      for(int k=0;k<4;k++){
+       float center=windows[k]-p.z*f;
+       float a=max(-halfBand,(center-.385)/g);
+       float b=min(halfBand,(center+.385)/g);
+       float width=max(0.0,b-a);
+       visible+=width;weightedZ+=width*(a+b)*.5;
+      }
+      if(visible<.00001)return 0.0;
+      local=vec3(0.,y,weightedZ/visible)-p;
+      return opening*visible/(2.0*halfBand);
      }
     `+shader.fragmentShader.replace('#include <lights_fragment_end>',`
      #include <lights_fragment_end>
@@ -34,10 +55,11 @@
       for(int cabin=0;cabin<6;cabin++){
        vec3 q=(cabinFrames[cabin]*vec4(railWorld,1.0)).xyz;
        if(abs(q.x)>6.5||abs(q.z)>6.2||q.y < -2.7||q.y>2.9) continue;
-       vec3 from=vec3(0.,1.93,0.);
-       float mask=cabin==0?portal(q,.99,from.y,-1.42,-.49,.62,1.50):portal(q,.96,from.y,-1.51,-.51,.51,1.51);
+       vec3 local;
+       float mask=cabin==0
+        ? stripTransport(q,${gl(stock[0].w/2)},${gl(stock[0].d/2-lightBand.inset)},vec4(${stock[0].windows.map(gl).join(',')}),local)
+        : stripTransport(q,${gl(stock[1].w/2)},${gl(stock[1].d/2-lightBand.inset)},vec4(${stock[1].windows.map(gl).join(',')}),local);
        if(mask<.001) continue;
-       vec3 local=from-q;
        float r2=max(.21,dot(local,local));
        // Transpose the inverse rotation explicitly, to stay WebGL 1 compatible.
        mat4 f=cabinFrames[cabin];
@@ -50,7 +72,7 @@
      }
     `);
    };
-   material.customProgramCacheKey=()=>key+':cabin-aperture';
+   material.customProgramCacheKey=()=>key+':cabin-strip';
    return material;
   }
   return {enable,update(cars,level){

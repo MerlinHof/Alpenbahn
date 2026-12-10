@@ -4,6 +4,7 @@
   {w:1.98,d:4.85,windows:[-1.42,-.49,.62,1.50]}:
   {w:1.92,d:4.64,windows:[-1.51,-.51,.51,1.51]});
  const floor=.51, sill=1.02, lintel=1.77, ceiling=2.06, seatZ=.29, spacing=4.98;
+ const lightBand={y:ceiling-.074,width:.15,inset:.28};
  function create(THREE,box,mat,vehicles){
   const [cream,walnut,green,piping,iron,instrument,frost,brass,lining,darkWood,upholstery]=[
    0xe9dbc0,0x956346,0x426b5d,0x6da391,0x384442,0x263839,0xffe6aa,0xc0975c,0xceb893,0x624438,0xb6b590
@@ -67,10 +68,9 @@
      trim(car,brass,side*.89,1.34,.09,.024,.15,.032);
     }
    }
-   for(const z of [-1.42,0,1.42]){
-    trim(car,walnut,0,2.027,z,.24,.043,.38);
-    trim(car,frost,0,2.00,z,.16,.025,.29);
-   }
+   const bandLength=d-2*lightBand.inset;
+   trim(car,walnut,0,lightBand.y+.040,0,lightBand.width+.075,.062,bandLength+.048);
+   trim(car,frost,0,lightBand.y+.011,0,lightBand.width,.022,bandLength);
   }
   function night(power){
    frost.emissive.setHex(0xffcc89);frost.emissiveIntensity=power*.91;
@@ -87,5 +87,5 @@
   ];
   return {views,night};
  }
- root.AlpenbahnInterior={create,stock,sill,lintel,ceiling,spacing};
+ root.AlpenbahnInterior={create,stock,sill,lintel,ceiling,spacing,lightBand};
 })(globalThis);
