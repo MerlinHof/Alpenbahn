@@ -1,17 +1,25 @@
 <!doctype html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Alpenbahn</title>
-<link rel="stylesheet" href="./styles/main.css">
+<link rel="stylesheet" href="./styles/main.css?v=3">
 </head>
 <body><main id="world" aria-label="Interaktive 3D-Alpenlandschaft"></main>
+<div class="toolbar">
 <button id="clock-button" type="button" aria-label="Eine Stunde vorspulen" title="+1 Spielstunde">
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><time id="clock">09:00</time>
 </button>
+<button id="camera-button" type="button" aria-label="Kamera wechseln. Aktuell: Außenansicht" title="Kamera wechseln">
+ <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7.5h3l1.5-2h6l1.5 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3"/></svg>
+ <span id="view-name" aria-live="polite">Außenansicht</span>
+</button>
+</div>
 <div class="assist" id="assist" hidden><div class="panel error"><strong>3D-Ansicht nicht verfügbar</strong>Öffne Alpenbahn in einem Browser mit aktiviertem WebGL.</div></div>
 
 <script src="./vendor/three.min.js"></script>
 <script src="./src/solar.js"></script>
-<script src="./src/light.js?v=2"></script>
-<script src="./src/motion.js"></script>
-<script src="./src/main.js?v=2"></script>
+<script src="./src/light.js?v=3"></script>
+<script src="./src/motion.js?v=3"></script>
+<script src="./src/route.js"></script>
+<script src="./src/interior.js"></script>
+<script src="./src/main.js?v=3"></script>
 </body></html>

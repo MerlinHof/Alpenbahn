@@ -1,6 +1,6 @@
 # Alpenbahn
 
-**Eine kleine Alpenbahn im Papercraft-Stil.** Ein roter Zug mit fünf Wagen fährt durch ein dreidimensionales Alpendiorama aus matten Bergflanken, kantigen Tannen und langen Schatten.
+**Eine kleine Alpenbahn im Papercraft-Stil.** Ein roter Zug mit fünf Wagen fährt durch ein dreidimensionales Alpendiorama aus matten Bergflanken, kantigen Tannen und langen Schatten. Die Strecke führt von der Wiese über einen Seeviadukt bis ins Hochtal.
 
 ## Spielen
 
@@ -14,12 +14,14 @@ Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/Me
 | Rechts-, Mittel- oder Umschalt-Ziehen | Bildausschnitt verschieben, weiterhin dem Zug folgen |
 | Scrollen / mit zwei Fingern zoomen | Abstand zum Zug ändern |
 | Auf die Uhr klicken oder tippen | Eine Spielstunde vorspulen |
+| Kamerataste | Außenansicht, Führerstand, Fenster links und Fenster rechts wechseln |
+| In einer Innenansicht ziehen | Den Blick am Sitzplatz drehen |
 
 ## Licht und Kamera
 
-Ein Spieltag dauert **5 echte Minuten**. Die Sonnenbahn steht für **47,3° Nord** und eine feste Sonnendeklination von **+14°**: Die Sonne steigt im Osten auf, erreicht zu Mittag rund **57°** Höhe über dem Südhorizont und geht im Westen unter. Die Berge können sie je nach Blickwinkel verdecken. Schatten folgen der Sonne; in der Dämmerung wird das Licht wärmer, nachts erscheinen Sterne und der Zug beleuchtet die Strecke: Sanftes Licht fällt aus jedem Seitenfenster, zwei Scheinwerfer leuchten die Strecke aus, und am Zugschluss glimmen rote Lichter. Der Zug fährt bis zu 60 km/h. Auf jeder Runde bremst er am beleuchteten Bahnsteig **Alpensee** ab, hält fünf Sekunden und fährt sanft wieder an.
+Ein Spieltag dauert **5 echte Minuten**. Die Sonnenbahn steht für **47,3° Nord** und eine feste Sonnendeklination von **+14°**: Die Sonne steigt im Osten auf, erreicht zu Mittag rund **57°** Höhe über dem Südhorizont und geht im Westen unter. Die Berge können sie je nach Blickwinkel verdecken. Schatten folgen der Sonne; in der Dämmerung wird das Licht wärmer, nachts erscheinen Sterne. Die Zug- und Bahnsteiglichter bleiben auch tagsüber an: Sanftes Licht fällt aus jedem Seitenfenster, zwei Scheinwerfer leuchten die Strecke aus, und am Zugschluss glimmen rote Lichter. Der Zug fährt bis zu 60 km/h. Auf jeder Runde hält er in **Alpensee**, **Seebrugg** und **Hochalm** jeweils fünf Sekunden und fährt sanft wieder an.
 
-Der Kameradrehpunkt folgt immer dem Zug. Verschieben ändert den Bildausschnitt, ohne die Kamera an der Landschaft zu verankern.
+Der Kameradrehpunkt folgt immer dem Zug. Die Innenkameras sitzen direkt im Führerstand oder im mittleren Wagen; der Blick geht durch modellierte Fensteröffnungen. Die Seen schneiden als horizontale Wasserflächen durch die tieferen Teile der Landschaft.
 
 ## Projekt
 
@@ -27,6 +29,8 @@ Der Kameradrehpunkt folgt immer dem Zug. Verschieben ändert den Bildausschnitt,
 - `styles/main.css` – Layout und Tag-/Nacht-Oberfläche
 - `src/main.js` – Diorama, Zug und Kamerasteuerung
 - `src/motion.js` – Bremsen, Halt und Anfahrt an der Station
+- `src/route.js` – Streckenprofil, Haltestellen und Seen
+- `src/interior.js` – Führerstand, Sitzwagen und Innenkameras
 - `src/solar.js` – Spieluhr und Sonnenposition
 - `src/light.js` – Himmel, Schatten und Lichtstimmung
 - `vendor/` – mitgeliefertes Three.js (MIT, Lizenz separat)

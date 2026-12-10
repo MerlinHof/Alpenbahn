@@ -11,7 +11,7 @@
     sun.shadow.bias=-.00043;sun.shadow.normalBias=.10;sun.shadow.radius=.65;
     scene.add(ambient,sun,sun.target,moon);
     const uniforms={low:{value:new THREE.Color()},high:{value:new THREE.Color()},tint:{value:new THREE.Color()},sun:{value:sunDir},night:{value:0},glow:{value:0},disk:{value:0}};
-    const sky=new THREE.Mesh(new THREE.SphereGeometry(425,32,20),new THREE.ShaderMaterial({
+    const sky=new THREE.Mesh(new THREE.SphereGeometry(850,32,20),new THREE.ShaderMaterial({
       side:THREE.BackSide,depthWrite:false,uniforms,
       vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:`
@@ -39,7 +39,7 @@ void main(){
     const smooth=(a,b,x)=>{const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
     let lastMinute=-1,wasNight=false;
     const clock=document.getElementById('clock');
-    function update(elapsed){
+    function update(elapsed,focus){
       const hour=root.AlpenbahnSolar.clockAt(elapsed),p=root.AlpenbahnSolar.solarAt(hour);
       // The valley has a northwest-facing axis: rotate geographic ENU to world coordinates.
       const yaw=2.15,s=Math.sin(yaw),c=Math.cos(yaw);
@@ -51,6 +51,8 @@ void main(){
       uniforms.night.value=1-smooth(-13,-3,h);
       uniforms.glow.value=smooth(-11,3,h)*(.17+.55*warm);
       uniforms.disk.value=smooth(-1,1,h);
+      // Keep high-resolution shadow coverage centered on the train.
+      if(focus)sun.target.position.set(Math.round(focus.x*2)/2,Math.round(focus.y*2)/2,Math.round(focus.z*2)/2);
       sun.position.copy(sunDir).multiplyScalar(175).add(sun.target.position);
       sun.color.copy(sunWhite).lerp(sunRed,(1-smooth(0,27,h))*.83);
       sun.intensity=2.48*smooth(-.3,15,h);

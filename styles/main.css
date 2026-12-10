@@ -4,12 +4,13 @@ body{margin:0;overflow:hidden;background:#a5bab7;color:var(--ink)}
 #world{position:fixed;inset:0}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
-#clock-button{position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));display:flex;align-items:center;gap:6px;min-height:32px;padding:0 9px;border:1px solid #fff9;border-radius:8px;box-shadow:0 2px 9px #10201825;background:var(--paper);color:var(--ink);font:650 12px system-ui,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;touch-action:manipulation}
-#clock-button:hover{filter:brightness(.93)}
-#clock-button:focus-visible{outline:2px solid #c7683c;outline-offset:3px}
-#clock-button svg{flex:none}
+.toolbar{position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));display:flex;gap:6px}
+.toolbar button{display:flex;align-items:center;gap:6px;min-height:32px;padding:0 9px;border:1px solid #fff9;border-radius:8px;box-shadow:0 2px 9px #10201825;background:var(--paper);color:var(--ink);font:650 12px system-ui,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;touch-action:manipulation}
+.toolbar button:hover{filter:brightness(.93)}
+.toolbar button:focus-visible{outline:2px solid #c7683c;outline-offset:3px}
+.toolbar button svg{flex:none}
 body[data-night=true]{color-scheme:dark;--paper:#202c2e;--ink:#f3e9d8}
-body[data-night=true] #clock-button{border-color:#daeace50}
+body[data-night=true] .toolbar button{border-color:#daeace50}
 .assist{position:fixed;inset:0;display:grid;place-items:center;padding:24px}
 .assist[hidden]{display:none}
 .error{background:var(--paper);border:1px solid #fff9;border-radius:16px;padding:20px;max-width:330px}
