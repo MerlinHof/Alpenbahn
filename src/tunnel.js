@@ -91,7 +91,8 @@
    const t=Math.max(0,Math.min(1,(Math.min(p.z-loZ,hiZ-p.z)+5)/5));
    return t*t*(3-2*t);
   }
-  return {clip,build,inside,approaching,start,end};
+  const overlaps=box=>box.min.x<hiX+3.1&&box.max.x>loX-3.1&&box.min.z<hiZ+3.1&&box.max.z>loZ-3.1;
+  return {clip,build,inside,approaching,overlaps,start,end};
  }
  root.AlpenbahnTunnel={create};
 })(globalThis);

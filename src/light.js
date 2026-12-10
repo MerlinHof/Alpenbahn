@@ -1,12 +1,12 @@
 (function(root){
   'use strict';
-  function create(THREE,scene,camera){
+  function create(THREE,scene,camera,quality){
     const vector=()=>new THREE.Vector3(), sunDir=vector();
     const ambient=new THREE.HemisphereLight(0xfff4db,0x73917d,1.06);
     const sun=new THREE.DirectionalLight(0xffe9c8,2.4);
     const moon=new THREE.DirectionalLight(0x9fbbf5,.36);moon.position.set(65,90,-110);
     sun.target.position.set(0,0,-20);
-    sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);
+    sun.castShadow=true;sun.shadow.mapSize.setScalar(quality.sunSize);sun.shadow.autoUpdate=false;
     Object.assign(sun.shadow.camera,{left:-119,right:119,top:119,bottom:-119,near:3,far:410});
     sun.shadow.bias=-.00043;sun.shadow.normalBias=.10;sun.shadow.radius=.65;
     scene.add(ambient,sun,sun.target,moon);
@@ -23,10 +23,12 @@ void main(){
  float toward=max(dot(n,sun),0.);
  c+=tint*glow*(.60*pow(toward,12.)+.72*pow(toward,96.));
  c+=tint*disk*3.1*smoothstep(.99980,.99987,toward);
+ if(night>.001&&n.y>.04){
  vec2 grid=vec2(atan(n.z,n.x)*46.,asin(n.y)*68.);
  vec2 r=hash2(floor(grid));vec2 d=fract(grid)-(.18+.64*r);
  float star=(1.-smoothstep(.028,.100,length(d)))*step(.81,r.y);
  c+=vec3(.56,.68,.94)*star*night*smoothstep(.04,.25,n.y)*(.24+r.x*.62);
+ }
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
 }`}));
@@ -37,7 +39,8 @@ void main(){
     const sunWhite=color(0xffebce), sunRed=color(0xff7041), glowDay=color(0xffe0a4), glowDusk=color(0xff8049);
     const fogDay=color(0xacc2bc);
     const smooth=(a,b,x)=>{const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
-    let lastMinute=-1,wasNight=false;
+    let lastMinute=-1,wasNight=false,previousTime=-Infinity,sunWasUp=false;
+    const refresh=AlpenbahnPerformance.cadence(quality.sunInterval);
     const clock=document.getElementById('clock');
     function update(elapsed,focus){
       const hour=root.AlpenbahnSolar.clockAt(elapsed),p=root.AlpenbahnSolar.solarAt(hour);
@@ -57,7 +60,9 @@ void main(){
       sun.color.copy(sunWhite).lerp(sunRed,(1-smooth(0,27,h))*.83);
       sun.intensity=2.48*smooth(-.3,15,h);
       // Keep the shadowed shader variant stable through dusk and dawn.
-      sun.shadow.autoUpdate=h>-.3;
+      const up=h>-.3;
+      if(up&&refresh(elapsed,!sunWasUp||Math.abs(elapsed-previousTime)>.5))sun.shadow.needsUpdate=true;
+      previousTime=elapsed;sunWasUp=up;
       ambient.intensity=THREE.MathUtils.lerp(.47,1.07,day);
       ambient.color.copy(nightAmb).lerp(dayAmb,day).lerp(duskAmb,dusk*.28);
       ambient.groundColor.copy(groundNight).lerp(groundDay,day);

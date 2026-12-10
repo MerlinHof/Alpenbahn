@@ -15,6 +15,7 @@
   for(const [i,[x,z,r,s]] of homes.entries()){
    if(!canPlace(x,z))continue;
    const y=height(x,z),g=new THREE.Group();
+   g.userData.staticArchitecture=true;
    g.position.set(x,y+.17,z);g.rotation.y=r;g.scale.setScalar(s);scene.add(g);
    const plaster=i%3!==2, roof=tiles[i%tiles.length], w=plaster?2.9:2.25,d=plaster?3.5:2.68,h=plaster?2.02:1.55;
    box(g,foundation,0,-.32,0,w+.12,.83,d+.12);
@@ -84,6 +85,7 @@
    candidates.sort((a,b)=>a.score-b.score);
    if(!candidates.length)continue;
    const {x,z,dx,dz}=candidates[0], pier=new THREE.Group();
+   pier.userData.staticArchitecture=true;
    pier.position.set(x,l.y+.20,z);pier.rotation.y=Math.atan2(-dx,-dz);scene.add(pier);
    for(let i=0;i<11;i++)box(pier,i%3===0?dark:cedar,0,.025,i*.33,1.26,.105,.315);
    for(const side of [-1,1])for(const d of [.29,1.8,3.35]){
@@ -136,7 +138,7 @@
    for(const {g,l,j,li,wake} of ducks){
     const a=time*(.097-li*.014)+li*1.6-j*.097,rx=l.rx*(li===1?.36:.48),rz=l.rz*.31;
     const x=l.x+Math.cos(a)*rx,z=l.z+Math.sin(a)*rz-((li===1)?6:0);
-    const wet=terrain.waterAt(x,z);
+    const wet=terrain.waterAt(x,z,terrain.height(x,z));
     g.visible=wake.visible=wet===l;
     g.position.set(x,l.y+.012+Math.sin(time*2.7+j)*.024,z);
     g.rotation.y=Math.atan2(-Math.sin(a)*rx,Math.cos(a)*rz);

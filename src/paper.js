@@ -9,11 +9,15 @@
      vec3 sheet=paperPosition*42.0;
      vec3 freq=fwidth(sheet);
      // Keep the fibers subtle, and filter them out before they can shimmer.
+     float crisp=1.0-smoothstep(.22,1.4,max(freq.x,max(freq.y,freq.z)));
+     float grain=0.0;
+     if(crisp>0.0){
      float fine=sin(dot(sheet,vec3(3.1,7.3,1.7)))*sin(dot(sheet,vec3(5.3,-1.7,4.1)));
      float fiber=sin(dot(sheet,vec3(.39,4.1,1.3))+sin(sheet.x*.73)*1.3);
-     float crisp=1.0-smoothstep(.22,1.4,max(freq.x,max(freq.y,freq.z)));
+     grain=crisp*(.23*fine+.26*fiber);
+     }
      float broad=sin(dot(paperPosition,vec3(6.7,7.1,4.3)))*sin(dot(paperPosition,vec3(2.1,5.3,-3.3)))*(1.0-smoothstep(2.0,12.0,max(freq.x,max(freq.y,freq.z))));
-     diffuseColor.rgb*=1.0+${amount.toFixed(3)}*(crisp*(.23*fine+.26*fiber)+.14*broad);
+     diffuseColor.rgb*=1.0+${amount.toFixed(3)}*(grain+.14*broad);
     `);
   };
   material.customProgramCacheKey=()=>`paper:${amount}`;

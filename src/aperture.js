@@ -3,13 +3,16 @@
  function create(THREE){
   const {stock,lightBand,sill,lintel}=root.AlpenbahnInterior;
   const gl=n=>n.toFixed(5);
-  const frames=Array.from({length:6},()=>new THREE.Matrix4()),power={value:0};
+  const frames=Array.from({length:5},()=>new THREE.Matrix4()),power={value:0};
   const frameUniform={value:frames};
+  const boundsMin=new THREE.Vector3(),boundsMax=new THREE.Vector3();
+  const low={value:boundsMin},high={value:boundsMax};
   function enable(material){
    const old=material.onBeforeCompile,key=material.customProgramCacheKey.bind(material)();
    material.onBeforeCompile=shader=>{
     old.call(material,shader);
     shader.uniforms.cabinFrames=frameUniform;shader.uniforms.cabinPower=power;
+    shader.uniforms.cabinMin=low;shader.uniforms.cabinMax=high;
     shader.vertexShader='varying vec3 railWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',`
      vec4 railPoint=vec4(transformed,1.0);
      #ifdef USE_INSTANCING
@@ -20,8 +23,9 @@
     `);
     shader.fragmentShader=`
      varying vec3 railWorld;
-     uniform mat4 cabinFrames[6];
+     uniform mat4 cabinFrames[5];
      uniform float cabinPower;
+     uniform vec3 cabinMin,cabinMax;
      float stripTransport(vec3 p,float w,float halfBand,vec4 windows,out vec3 local){
       float y=${gl(lightBand.y)};
       float extent=abs(p.x);
@@ -51,14 +55,12 @@
      }
     `+shader.fragmentShader.replace('#include <lights_fragment_end>',`
      #include <lights_fragment_end>
-     if(cabinPower>.001){
-      for(int cabin=0;cabin<6;cabin++){
+     if(cabinPower>.001&&all(greaterThan(railWorld,cabinMin))&&all(lessThan(railWorld,cabinMax))){
+      for(int cabin=0;cabin<5;cabin++){
        vec3 q=(cabinFrames[cabin]*vec4(railWorld,1.0)).xyz;
        if(abs(q.x)>6.5||abs(q.z)>6.2||q.y < -2.7||q.y>2.9) continue;
        vec3 local;
-       float mask=cabin==0
-        ? stripTransport(q,${gl(stock[0].w/2)},${gl(stock[0].d/2-lightBand.inset)},vec4(${stock[0].windows.map(gl).join(',')}),local)
-        : stripTransport(q,${gl(stock[1].w/2)},${gl(stock[1].d/2-lightBand.inset)},vec4(${stock[1].windows.map(gl).join(',')}),local);
+       float mask=stripTransport(q,${gl(stock[1].w/2)},${gl(stock[1].d/2-lightBand.inset)},vec4(${stock[1].windows.map(gl).join(',')}),local);
        if(mask<.001) continue;
        float r2=max(.21,dot(local,local));
        // Transpose the inverse rotation explicitly, to stay WebGL 1 compatible.
@@ -77,7 +79,16 @@
   }
   return {enable,update(cars,level){
    power.value=level;
-   if(level>0)cars.forEach((car,i)=>{car.updateMatrixWorld(true);frames[i].copy(car.matrixWorld).invert();});
+   if(level<=0)return;
+   boundsMin.set(Infinity,Infinity,Infinity);boundsMax.set(-Infinity,-Infinity,-Infinity);
+   cars.forEach((car,i)=>{
+    if(i===0)return;
+    car.updateWorldMatrix(true,false);frames[i-1].copy(car.matrixWorld).invert();
+    boundsMin.min(car.position);boundsMax.max(car.position);
+   });
+   // The cabin shader already rejects fragments outside its local volume.
+   // Reject the whole train first; most of the landscape never sees this light.
+   boundsMin.addScalar(-10);boundsMax.addScalar(10);
   }};
  }
  root.AlpenbahnAperture={create};

@@ -52,6 +52,25 @@
   }
   for(const [i,car] of vehicles.entries()){
    const {w,d,windows}=stock[i],loco=i===0,end=d/2;
+   if(loco){
+    const fire=mat(0xe2954e);fire.emissive.setHex(0xf38132);fire.emissiveIntensity=.9;
+    trim(car,walnut,0,floor,-1.48,w-.13,.06,1.55);
+    trim(car,cream,0,2.066,-1.48,w-.23,.045,1.58);
+    trim(car,lining,0,.96,-2.27,w-.21,.94,.068);
+    trim(car,walnut,-.58,.72,-1.92,.31,.36,.33);
+    trim(car,iron,0,.97,-.77,1.30,.65,.26);
+    trim(car,brass,0,.89,-.908,.47,.29,.06);
+    trim(car,fire,0,.89,-.943,.33,.13,.016);
+    for(const x of [-.25,.04,.32]){
+     const m=new THREE.Mesh(dialGeo,dialMat);m.rotation.y=Math.PI;m.position.set(x,1.27,-.915);car.add(m);
+    }
+    for(const x of [-.57,.54]){
+     const lever=trim(car,iron,x,1.30,-1.06,.042,.28,.044);lever.rotation.x=.30;
+     trim(car,brass,x,1.43,-1.10,.09,.045,.089);
+    }
+    trim(car,frost,0,2.037,-1.48,.14,.025,1.36);
+    continue;
+   }
    trim(car,walnut,0,floor,0,w-.12,.06,d-.37);
    trim(car,cream,0,ceiling,0,w-.33,.046,d-.37);
    for(const side of [-1,1]){
@@ -67,38 +86,23 @@
    }
    trim(car,lining,0,1.29,-end+.10,w-.43,1.51,.048);
    trim(car,walnut,0,1.20,-end+.13,.53,1.30,.046);
-   if(loco){
-    seat(car,-.36,1.03);
-    trim(car,instrument,0,1.10,1.97,1.38,.16,.50);
-    const panel=trim(car,walnut,-.26,1.228,1.94,.97,.027,.31);panel.rotation.x=-.34;
-    trim(car,walnut,0,1.008,1.98,1.34,.075,.47);
-    trim(car,lining,0,.79,2.185,1.38,.40,.051);
-    trim(car,cream,0,1.79,2.195,1.49,.033,.24);
-    for(const x of [-.64,-.42,-.20,.02]){
-     const m=new THREE.Mesh(dialGeo,dialMat);m.rotation.x=-Math.PI*.5-.34;m.position.set(x,1.257,1.94);car.add(m);
-    }
-    for(const x of [.36,.49])trim(car,brass,x,1.197,1.83,.051,.035,.067);
-    const lever=trim(car,iron,.51,1.257,2,.042,.17,.041);lever.rotation.x=-.24;
-    trim(car,green,.51,1.34,1.98,.081,.036,.064);
-   }else{
-    trim(car,darkWood,0,.547,0,.45,.022,d-.65);
-    for(const side of [-1,1])trim(car,brass,side*.196,.56,0,.016,.005,d-.72);
-    for(const side of [-1,1]){
-     wallPrint(car,side,0);
-     caseOnRack(car,side,side>0?-1.26:.96,side>0?leather:ink);
-     const z=side>0?.77:-.94;
-     trim(car,wool,side*.66,.85,z,.16,.063,.20);
-    }
-    const routeCard=new THREE.Mesh(new THREE.PlaneGeometry(.31,.387),posterMat);
-    routeCard.position.set(-.58,1.50,-end+.133);car.add(routeCard);
-    trim(car,brass,.177,1.22,-end+.162,.058,.040,.026);
-    for(const x of [-.54,.54])for(const z of [-1.52,-.58,seatZ,1.27])seat(car,x,z);
-    for(const side of [-1,1]){
-     trim(car,walnut,side*.70,1.912,0,.35,.035,d-.70);
-     for(const z of [-1.46,0,1.46])trim(car,brass,side*.70,1.879,z,.32,.034,.038);
-     trim(car,walnut,side*.81,.981,.65,.24,.046,.38);
-     trim(car,brass,side*.89,1.34,.09,.024,.15,.032);
-    }
+   trim(car,darkWood,0,.547,0,.45,.022,d-.65);
+   for(const side of [-1,1])trim(car,brass,side*.196,.56,0,.016,.005,d-.72);
+   for(const side of [-1,1]){
+    wallPrint(car,side,0);
+    caseOnRack(car,side,side>0?-1.26:.96,side>0?leather:ink);
+    const z=side>0?.77:-.94;
+    trim(car,wool,side*.66,.85,z,.16,.063,.20);
+   }
+   const routeCard=new THREE.Mesh(new THREE.PlaneGeometry(.31,.387),posterMat);
+   routeCard.position.set(-.58,1.50,-end+.133);car.add(routeCard);
+   trim(car,brass,.177,1.22,-end+.162,.058,.040,.026);
+   for(const x of [-.54,.54])for(const z of [-1.52,-.58,seatZ,1.27])seat(car,x,z);
+   for(const side of [-1,1]){
+    trim(car,walnut,side*.70,1.912,0,.35,.035,d-.70);
+    for(const z of [-1.46,0,1.46])trim(car,brass,side*.70,1.879,z,.32,.034,.038);
+    trim(car,walnut,side*.81,.981,.65,.24,.046,.38);
+    trim(car,brass,side*.89,1.34,.09,.024,.15,.032);
    }
    const bandLength=d-2*lightBand.inset;
    trim(car,walnut,0,lightBand.y+.040,0,lightBand.width+.075,.062,bandLength+.048);
@@ -113,7 +117,7 @@
   }
   const views=[
    null,
-   {car:0,eye:[-.34,1.53,1.105],aim:[-.28,1.28,2.81],fov:65},
+   {car:0,eye:[-.68,1.67,-1.72],aim:[-.99,1.65,2.81],fov:65},
    {car:3,eye:[.38,1.43,.39],aim:[1.45,1.33,.75],fov:72},
    {car:3,eye:[-.38,1.43,.39],aim:[-1.45,1.33,.75],fov:72}
   ];

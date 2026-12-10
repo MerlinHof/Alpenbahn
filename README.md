@@ -1,6 +1,6 @@
 # Alpenbahn
 
-**Eine kleine Alpenbahn im Papercraft-Stil.** Ein roter Zug mit fünf Wagen fährt durch ein dreidimensionales Alpendiorama aus matten Bergflanken, kantigen Tannen und langen Schatten. Die Strecke führt von der Wiese über einen Seeviadukt bis ins Hochtal.
+**Eine kleine Alpenbahn im Papercraft-Stil.** Eine kleine Dampflok mit fünf roten Wagen fährt durch ein dreidimensionales Alpendiorama aus matten Bergflanken, kantigen Tannen und langen Schatten. Die Strecke führt von der Wiese über einen Seeviadukt bis ins Hochtal.
 
 ## Spielen
 
@@ -22,6 +22,8 @@ Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/Me
 
 Ein Spieltag dauert **5 echte Minuten**. Die Sonnenbahn steht für **47,3° Nord** und eine feste Sonnendeklination von **+14°**: Die Sonne steigt im Osten auf, erreicht zu Mittag rund **57°** Höhe über dem Südhorizont und geht im Westen unter. Die Berge können sie je nach Blickwinkel verdecken. Schatten folgen der Sonne; in der Dämmerung wird das Licht wärmer, nachts erscheinen Sterne. Die Zug- und Bahnsteiglichter leuchten von **16:00 bis 09:00 Uhr** und blenden in einer echten Sekunde ein oder aus: Ein durchgehendes warmes Lichtband pro Wagen scheint durch die rechteckigen Fensteröffnungen, zwei Scheinwerfer leuchten die Strecke aus, und am Zugschluss glimmen rote Lichter. Normal fährt der Zug bis zu 60 km/h. Wer den Tacho hält, beschleunigt zwischen den Halten auf bis zu 110 km/h. Die Bremsphasen und der Fünf-Sekunden-Halt bleiben bestehen. Auf jeder Runde hält er in **Alpensee**, **Seebrugg** und **Hochalm** jeweils fünf Sekunden und fährt sanft wieder an.
 
+Papierartige Dampfwölkchen steigen aus dem Schornstein auf. Das Handy-Rendering reduziert die Last durch kleinere Schattenkarten und beleuchtet nur den nächsten Bahnsteig.
+
 Der Kameradrehpunkt folgt immer dem Zug. Die Innenkameras sitzen direkt im Führerstand oder im mittleren Wagen; der Blick geht durch große Fensteröffnungen. Die Wagen haben einen eigenen Boden, eine hohe Decke, gepolsterte Sitze und Gepäckablagen. Feine Papierfasern und im Wind schwingende Baumkronen beleben das Diorama. Die Seen schneiden als horizontale Wasserflächen durch die tieferen Teile der Landschaft. Die Gleise folgen dem vorab erzeugten Gelände: sanfte Steigungen, schmale Einschnitte und niedrige Dämme statt künstlich aufgeschütteter Hänge. Wo mehr Luft unter der Strecke bleibt, tragen offene Holzstützen oder der steinerne Seeviadukt die Bahn. Im Westen führt ein ausgemauerter Tunnel durch den Fels, statt die Bergflanke abzutragen. Wärterhäuschen und rot markierte Pfosten säumen die Strecke. Blumenwiesen, Trockenmauern, Rehe, Vogelschwärme und nächtliche Glühwürmchen beleben das Tal. Enten ziehen über die Seen, am Ufer stehen kleine Stege und entlang der Strecke leuchten die Fenster der Berghäuser. Zwischen Fichten wachsen Lärchen und Birken.
 
 ## Projekt
@@ -29,6 +31,8 @@ Der Kameradrehpunkt folgt immer dem Zug. Die Innenkameras sitzen direkt im Führ
 - `index.html` – Einstieg und Bedienoberfläche
 - `styles/main.css` – Layout und Tag-/Nacht-Oberfläche
 - `src/main.js` – Diorama, Zug und Kamerasteuerung
+- `src/steam.js` – animierte Dampfwölkchen
+- `src/performance.js` – Rendergrenzen und Schattentakt für Mobilgeräte
 - `src/motion.js` – Bremsen, Halt und Anfahrt an der Station
 - `src/route.js` – Streckenkorridor, Haltestellen und Seen
 - `src/terrain.js` – unabhängiges Gelände und Wasserflächen

@@ -5,6 +5,9 @@ let seed=684235;
 function rand(){seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296}
 const range=(a,b)=>mix(a,b,rand());
 const world=q('world');
+const mobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||
+ (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const perf=AlpenbahnPerformance,quality=perf.profile(mobile);
 let renderer;
 try {renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});} catch {q('assist').hidden=false;window.alpenbahnReady?.();return;}
 renderer.setClearColor(0xa6bbb3);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -20,7 +23,7 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{q('assist').hid
 const scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0xacc2bc,.00215);
 const camera=new THREE.PerspectiveCamera(42,1,.045,1100);
-const lighting=AlpenbahnLight.create(THREE,scene,camera);
+const lighting=AlpenbahnLight.create(THREE,scene,camera,quality);
 const {waypoints,stations,lakes,lakeDistance}=AlpenbahnRoute;
 const {MAX_EARTHWORK}=AlpenbahnAlignment;
 const terrain=AlpenbahnTerrain;
@@ -32,7 +35,7 @@ const tunnel=AlpenbahnTunnel.create(THREE,track,length);
 const aperture=AlpenbahnAperture.create(THREE);
 // Index track segments. Interpolating height across each segment keeps the
 // clearance profile continuous, including where grade changes.
-const corridor=new Map(),cell=10,key=(x,z)=>x+':'+z;
+const corridor=new Map(),cell=10,key=(x,z)=>x*65536+z;
 for(const [i,p] of route.entries()){
  const b=route[(i+1)%route.length],k=key(Math.floor(p.x/cell),Math.floor(p.z/cell));
  if(!corridor.has(k))corridor.set(k,[]);corridor.get(k).push([p,b,i]);
@@ -113,11 +116,14 @@ function ground(){
   const detail=near.dist<9.5||stationBay(near)>.0?2:0;
   if(rand()>.5){tri(batch,a,c,b,detail);tri(batch,c,d,b,detail);}else{tri(batch,a,c,d,detail);tri(batch,a,d,b,detail);}
  }
- const material=tunnel.clip(aperture.enable(AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}),.12)));
+ const material=()=>aperture.enable(AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}),.12));
+ const paper=material(),bore=tunnel.clip(material());
  const depth=tunnel.clip(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}));
  for(const {pos,col} of batches){
-  const m=new THREE.Mesh(geometry(pos,col),material);m.receiveShadow=true;
-  m.castShadow=true;m.customDepthMaterial=depth;
+  const shape=geometry(pos,col);shape.computeBoundingBox();
+  const intersects=tunnel.overlaps(shape.boundingBox);
+  const m=new THREE.Mesh(shape,intersects?bore:paper);m.receiveShadow=true;
+  m.castShadow=true;if(intersects)m.customDepthMaterial=depth;
   scene.add(m);
  }
 }
@@ -132,6 +138,25 @@ for(const lake of lakes){
 }
 const mat=(color)=>aperture.enable(AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({color,flatShading:true})));
 const boxGeo=new THREE.BoxGeometry(1,1,1);function box(parent,material,x,y,z,w,h,d,shadow=true){const m=new THREE.Mesh(boxGeo,material);m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=shadow;m.receiveShadow=shadow;parent.add(m);return m;}
+function batchArchitecture(){
+ scene.updateMatrixWorld(true);
+ const clusters=new Map();
+ scene.traverse(mesh=>{
+  if(mesh.isInstancedMesh||mesh.geometry!==boxGeo||!(mesh.parent===scene||mesh.parent.userData.staticArchitecture))return;
+  const {x,z}=mesh.getWorldPosition(V());
+  const key=[Math.floor(x/32),Math.floor(z/32),mesh.material.id,mesh.castShadow,mesh.receiveShadow].join(':');
+  if(!clusters.has(key))clusters.set(key,[]);
+  clusters.get(key).push(mesh);
+ });
+ for(const meshes of clusters.values()){
+  if(meshes.length<2)continue;
+  const {material,castShadow,receiveShadow}=meshes[0];
+  const m=new THREE.InstancedMesh(boxGeo,material,meshes.length);
+  m.castShadow=castShadow;m.receiveShadow=receiveShadow;
+  meshes.forEach((mesh,i)=>{m.setMatrixAt(i,mesh.matrixWorld);mesh.removeFromParent();});
+  scene.add(m);
+ }
+}
 const dummy=new THREE.Object3D();
 function batch(geo,material,items,shadow=true){const m=new THREE.InstancedMesh(geo,material,items.length);for(let i=0;i<items.length;i++){const [x,y,z,sx,sy,sz,a,color]=items[i];dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,a||0,0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);if(color!==undefined)m.setColorAt(i,clr(color));}m.castShadow=shadow;m.receiveShadow=true;scene.add(m);return m;}
 const wrap=u=>((u%1)+1)%1;
@@ -289,14 +314,63 @@ function windowBand(car,material,w,d,windows,loco){
 
 }
 const vehicles=[], liningStripe=mat(0xcfaa76), roofEdge=mat(0x773b31), folds=mat(0x853b32), hub=mat(0x827363);
+const coal=mat(0x2d3e37), iron=mat(0x475047), brass=mat(0xc9a76e), brick=mat(0x863e30);
+const runner=new THREE.CylinderGeometry(.445,.445,.13,14);runner.rotateZ(Math.PI/2);
+function steamEngine(car,w,d){
+ const end=d/2;
+ const turned=(material,x,y,z,top,bottom,h,n=12)=>{
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(top,bottom,h,n),material);
+  mesh.position.set(x,y,z);mesh.castShadow=mesh.receiveShadow=true;car.add(mesh);return mesh;
+ };
+ box(car,brick,0,.49,0,w,.23,d-.04);
+ box(car,iron,0,.70,.70,1.52,.11,3.44);
+ const boiler=turned(coal,0,1.26,.87,.52,.52,2.89,14);
+ boiler.rotation.x=Math.PI/2;
+ for(const z of [-.25,.62,1.29]){
+  const band=turned(z===.62?brass:iron,0,1.26,z,.534,.534,.055,14);
+  band.rotation.x=Math.PI/2;
+ }
+ const face=turned(iron,0,1.26,2.34,.436,.48,.11,14);face.rotation.x=Math.PI/2;
+ const latch=turned(brass,0,1.25,2.403,.077,.077,.054,10);latch.rotation.x=Math.PI/2;
+ turned(coal,0,2.33,1.79,.138,.22,.75);
+ turned(iron,0,2.67,1.79,.193,.162,.13);
+ turned(coal,0,1.94,.39,.17,.22,.33);
+ turned(brass,0,2.12,.39,.14,.18,.10);
+ // A compact timber cab behind the boiler, with cut-out side and front windows.
+ box(car,brick,0,.78,-1.47,w,.48,1.58);
+ for(const side of [-1,1]){
+  for(const z of [-2.27,-.78])box(car,redShade,side*.88,1.53,z,.13,1.07,.15);
+  box(car,windowTrim,side*.887,1.20,-1.51,.15,.07,1.53,false);
+  box(car,brick,side*.88,1.93,-1.51,.13,.24,1.58);
+  box(car,brick,side*.775,1.62,-.759,.26,.56,.11);
+  box(car,liningStripe,side*(w*.501),.93,-1.44,.024,.038,1.49,false);
+  const roofPanel=box(car,coal,side*.48,2.16,-1.48,1.05,.11,1.85);
+  roofPanel.rotation.z=-side*.13;
+  for(const z of [-1.30,-.24,.82]){
+   const wheel=new THREE.Mesh(runner,brick);wheel.position.set(side*.76,.44,z);wheel.castShadow=true;car.add(wheel);
+   const pin=turned(brass,side*.84,.44,z,.095,.095,.065,10);pin.rotation.z=Math.PI/2;
+   for(let j=0;j<6;j++){
+    const a=j*Math.PI/3,spoke=box(car,iron,side*.829,.44+Math.cos(a)*.23,z+Math.sin(a)*.23,.023,.34,.038,false);
+    spoke.rotation.x=a;
+   }
+  }
+  box(car,iron,side*.874,.39,-.24,.058,.094,2.20,false);
+  box(car,roofEdge,side*.53,.80,end,.25,.175,.094);
+  box(car,head,side*.53,.81,end+.061,.18,.115,.044,false);
+  box(car,coal,side*.51,.39,end+.04,.29,.17,.21);
+ }
+ box(car,liningStripe,0,.57,end+.018,1.81,.039,.037,false);
+ box(car,sill,0,.32,-end-.16,.30,.15,.51,false);
+}
 for(const [i,{w,d,windows}] of stock.entries()){
  const loco=i===0,end=d/2;
  const car=new THREE.Group();scene.add(car);vehicles.push(car);
+ if(loco){steamEngine(car,w,d);continue;}
  box(car,sill,0,.37,0,w*.84,.23,d-.10);
- const material=loco?redShade:red;
+ const material=red;
  lowerShell(car,material,w,d);
  body(car,chamfer(w,d,.24),material,lintel,ceiling+.017-lintel);
- windowBand(car,material,w,d,windows,loco);
+ windowBand(car,material,w,d,windows,false);
  body(car,chamfer(w+.04,d+.045,.27),roofEdge,ceiling,.075);
  body(car,chamfer(w-.02,d-.05,.28),roof,ceiling+.073,.083);
  body(car,chamfer(w-.33,d-.18,.29),roof,ceiling+.152,.075);
@@ -314,20 +388,12 @@ for(const [i,{w,d,windows}] of stock.entries()){
    box(car,hub,side*.758,.30,z,.036,.115,.115,false);
   }
  }
- if(loco){
-  for(const y of [windowSill,lintel])box(car,windowTrim,0,y,end+.006,w-.49,.044,.032,false);
-  for(const x of [-.737,0,.737])box(car,windowTrim,x,windowY,end+.008,.035,lintel-windowSill,.038,false);
-  for(const side of [-1,1]){
-   box(car,roofEdge,side*.53,.80,end,.25,.175,.094);
-   box(car,head,side*.53,.81,end+.061,.18,.115,.044,false);
-  }
-  box(car,liningStripe,0,.67,end+.013,1.40,.037,.038,false);
- }
  if(i===5)for(const side of [-1,1])box(car,tail,side*.57,.76,-end-.027,.13,.11,.06,false);
  if(i<stock.length-1)box(car,sill,0,.35,-end-.16,.31,.16,.51,false);
 }
 const interior=AlpenbahnInterior.create(THREE,box,mat,vehicles);
 for(const vehicle of vehicles)weldVehicle(vehicle);
+const drawSteam=AlpenbahnSteam.create(THREE,scene,tunnel);
 let view=0;const seatLook=AlpenbahnLook.create();
 const names=['Außenansicht','Führerstand','Fenster links','Fenster rechts'];
 const cameraButton=q('camera-button');
@@ -365,7 +431,7 @@ window.addEventListener('keydown',e=>{
 });
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(!view)zoom=clamp(zoom*Math.exp(e.deltaY*.0011),.43,1.64);},{passive:false});
-let compact=false;function resize(){const w=world.clientWidth,h=world.clientHeight;compact=w/h<.9;camera.aspect=w/Math.max(h,1);camera.fov=compact?51:45;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,compact?1.65:1.75,Math.sqrt(2350000/(w*h))));renderer.setSize(w,h,false);}
+let compact=false;function resize(){const w=world.clientWidth,h=world.clientHeight;compact=w/h<.9;camera.aspect=w/Math.max(h,1);camera.fov=compact?51:45;camera.updateProjectionMatrix();renderer.setPixelRatio(perf.pixelRatio(w,h,window.devicePixelRatio,quality));renderer.setSize(w,h,false);}
 window.addEventListener('resize',resize);resize();
 function place(i,u){
  const p=loc(u),m=vehicles[i];
@@ -376,7 +442,7 @@ function place(i,u){
 const aim=V(),seatEye=V(),seatDirection=V();
 function update(dt,ride){
  const u=ride.distance/length;
- speedometer.update(ride.speed*9.3);
+ speed=ride.speed;speedometer.update(speed*9.3);
  for(let i=0;i<vehicles.length;i++)place(i,u-(i*spacing)/length);
  const mid=loc(u-2.5*spacing/length);
  guide.set(mid.x,mid.y+1.5,mid.z);
@@ -423,9 +489,22 @@ function lamp(parent,color,power,range,angle,position,target,resolution=0,penumb
  parent.add(light,light.target);
  return {light,power};
 }
-const lamps=[];
+const lamps=[], stationBanks=[];
+const platformLights=mobile?Array.from({length:5},()=>lamp(scene,0xffcb8c,51,13,.83,[0,0,0],[0,-1,0],0,.59).light):[];
+let activeBank=null;
+function lightPlatforms(power){
+ if(!mobile)return;
+ const bank=power>0?perf.nearestBank(stationBanks,camera.position)||perf.nearestBank(stationBanks,guide):null;
+ if(bank!==activeBank){
+  activeBank=bank;
+  if(bank)for(const [i,light] of platformLights.entries()){
+   light.position.copy(bank[i].position);light.target.position.copy(bank[i].target);
+  }
+ }
+ for(const light of platformLights)light.intensity=bank?51*power:0;
+}
 for(const side of [-1,1]){
- lamps.push(lamp(vehicles[0],0xffe5b7,415,39,.154,[side*.53,.81,stock[0].d/2+.11],[side*1.8,-1.2,17],1024,.44));
+ lamps.push(lamp(vehicles[0],0xffe5b7,415,39,.154,[side*.53,.81,stock[0].d/2+.11],[side*1.8,-1.2,17],quality.headSize,.44));
  lamps.push(lamp(vehicles.at(-1),0xff291b,2.9,3.7,.35,[side*.57,.76,-stock.at(-1).d/2-.06],[side*.65,-.2,-4.8]));
 }
 const platform=mat(0xb9a68a), platformFace=mat(0x8e7962), curb=mat(0xe4d2ad);
@@ -445,12 +524,13 @@ function platformStrip(st,inner,outer,y,color,edges=false){
 }
 const signFace=mat(0x567469),wood=mat(0x80634c),wall=mat(0xdac6a0),shingle=mat(0x774632);
 for(const st of stops){
+ const bank=[];stationBanks.push(bank);
  platformStrip(st,1.19,st.width,.29,platformFace.color,true);
  platformStrip(st,1.21,st.width-.06,.303,platform.color);
  platformStrip(st,1.24,1.35,.31,curb.color);
  const place=(along,side)=>{
   const u=(st.at+along)/length,p=loc(u,side*st.side),t=track.getTangentAt(wrap(u)),g=new THREE.Group();
-  g.position.set(p.x,p.y+.31,p.z);g.rotation.y=Math.atan2(t.x,t.z);scene.add(g);return g;
+  g.userData.staticArchitecture=true;g.position.set(p.x,p.y+.31,p.z);g.rotation.y=Math.atan2(t.x,t.z);scene.add(g);return g;
  };
  for(const [i,along] of [-27,-20,-15,-5,2].entries()){
   const g=place(along,st.width-.43);
@@ -463,7 +543,10 @@ for(const st of stops){
   box(g,lampPost,st.side*.21,2.67,0,.44,.049,.048,false);
   const x=st.side*.44;
   round(lampPost,x,2.655,.105,.23,.105);round(lampBulb,x,2.576,.177,.14,.057,false);
-  lamps.push(lamp(g,0xffcb8c,51,13,.83,[x,2.51,0],[st.side*.85,-.22,0],i===2&&shadowBudget?512:0,.59));
+  if(mobile){
+   g.updateMatrixWorld(true);
+   bank.push({position:g.localToWorld(V(x,2.51,0)),target:g.localToWorld(V(st.side*.85,-.22,0))});
+  }else lamps.push(lamp(g,0xffcb8c,51,13,.83,[x,2.51,0],[st.side*.85,-.22,0],i===2&&shadowBudget?512:0,.59));
  }
  const bench=place(-10.8,st.width-.65);
  for(const z of [-.72,.72]){box(bench,lampPost,0,.19,z,.36,.38,.08);box(bench,lampPost,-st.side*.18,.44,z,.065,.69,.08);}
@@ -493,9 +576,13 @@ for(const st of stops){
   box(house,wood,st.side*1.323,.76,0,.065,1.52,.64);
  }
 }
+batchArchitecture();
 head.emissive.setHex(0xffdfac);tail.emissive.setHex(0xff3020);lampBulb.emissive.setHex(0xffca7d);
 const lightFade=AlpenbahnLamps.fade(AlpenbahnSolar.clockAt(0));
-let lit=-1;
+let lit=-1,headWasOn=false,speed=0;
+const refreshHead=perf.cadence(quality.headInterval);
+const headlights=lamps.filter(({light})=>light.parent===vehicles[0]);
+const updateScenery=perf.cadence(mobile?1/30:0);
 function render(elapsed){
  const solarTime=elapsed+timeOffset;
  const sunAngle=lighting.update(solarTime,guide);
@@ -506,17 +593,21 @@ function render(elapsed){
   for(const lamp of lamps)lamp.light.intensity=lamp.power*power;
   lit=power;
  }
- for(const {light,power:peak} of lamps){
-  if(light.parent===vehicles[0]){
-   const tunnelGain=tunnel.approaching(vehicles[0].position);
-   light.intensity=peak*Math.max(power,.75*tunnelGain);
-   if(light.intensity>0)light.shadow.needsUpdate=true;
-  }
+ const beam=Math.max(power,.75*tunnel.approaching(vehicles[0].position));
+ const headOn=beam>0,updateHead=headOn&&refreshHead(elapsed,!headWasOn);
+ for(const {light,power:peak} of headlights){
+  light.intensity=peak*beam;
+  if(updateHead)light.shadow.needsUpdate=true;
  }
+ headWasOn=headOn;
+ lightPlatforms(power);
  aperture.update(vehicles,power);
- breeze(elapsed);
- animateWildlife(elapsed,sunAngle< -4);
+ if(updateScenery(elapsed)){
+  breeze(elapsed);
+  animateWildlife(elapsed,sunAngle< -4);
+ }
  village.update(elapsed,power);
+ drawSteam(elapsed,vehicles[0],speed,camera);
  renderer.render(scene,camera);
 }
 const start=performance.now();let last=start;

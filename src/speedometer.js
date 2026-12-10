@@ -28,9 +28,12 @@
   win.addEventListener('blur',release);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)release();});
   return {held,update(kmh){
-   needle.setAttribute('transform',`rotate(${-114+228*Math.max(0,Math.min(1,kmh/120))} 20 20)`);
    const value=Math.round(kmh);
-   if(value!==reading){reading=value;readout.textContent=String(value);}
+   if(value!==reading){
+    reading=value;
+    needle.setAttribute('transform',`rotate(${-114+228*Math.max(0,Math.min(1,value/120))} 20 20)`);
+    readout.textContent=String(value);
+   }
   }};
  }
  root.AlpenbahnSpeedometer={create};
