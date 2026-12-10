@@ -1,0 +1,28 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {advance,linkage,TAU,RADIUS,ROD,PISTON_Y}=require('../src/running-gear');
+const {traits}=require('../src/steam');
+test('wheel rotation follows rail distance, and a stopped engine does not creep',()=>{
+ const turn=advance(0,Math.PI*RADIUS/2);
+ assert.ok(Math.abs(turn-TAU*.75)<1e-10);
+ assert.equal(advance(turn,0),turn);
+ assert.ok(Math.abs(advance(turn,RADIUS*TAU)-turn)<1e-10);
+});
+test('opposite cranks are quartered and piston rods retain their length',()=>{
+ for(let angle=0;angle<TAU;angle+=.04){
+  const a=linkage(angle,-1), b=linkage(angle,1);
+  assert.ok(Math.abs(b.roll-a.roll-Math.PI/2)<1e-10);
+  for(const p of [a,b]){
+   assert.ok(p.pistonZ<1.76);
+   assert.ok(Math.abs(Math.hypot(p.y-PISTON_Y,p.z-p.pistonZ)-ROD)<1e-10);
+  }
+  assert.ok(Math.abs(a.dy*b.dy+a.dz*b.dz)<1e-10);
+ }
+});
+test('the chimney alternates wisps and full clouds without uniform lifetimes',()=>{
+ const puffs=Array.from({length:80},(_,i)=>traits(i,.7));
+ assert.ok(puffs.some(p=>p.size<.33));
+ assert.ok(puffs.some(p=>p.size>1.1));
+ assert.ok(puffs.some(p=>p.size>.43&&p.size<.73));
+ assert.ok(new Set(puffs.map(p=>p.life)).size>40);
+});

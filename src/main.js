@@ -265,7 +265,7 @@ function weldVehicle(car){
  car.updateMatrixWorld(true);
  const separate=[];
  car.children.forEach(mesh=>{
-  if(mesh.material.map){separate.push(mesh);return;}
+  if(!mesh.isMesh||mesh.material.map){separate.push(mesh);return;}
   const key=mesh.material.uuid+":"+mesh.castShadow+":"+mesh.receiveShadow;
   if(!groups.has(key))groups.set(key,{material:mesh.material,cast:mesh.castShadow,receive:mesh.receiveShadow,pos:[],norm:[]});
   const group=groups.get(key),g=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone();
@@ -314,53 +314,90 @@ function windowBand(car,material,w,d,windows,loco){
 
 }
 const vehicles=[], liningStripe=mat(0xcfaa76), roofEdge=mat(0x773b31), folds=mat(0x853b32), hub=mat(0x827363);
-const coal=mat(0x2d3e37), iron=mat(0x475047), brass=mat(0xc9a76e), brick=mat(0x863e30);
-const runner=new THREE.CylinderGeometry(.445,.445,.13,14);runner.rotateZ(Math.PI/2);
+const coal=mat(0x32443e), iron=mat(0x454947), brass=mat(0xc5a36d), brick=mat(0x9f4d39);
+let animateGear,previousDistance=null,crank=0;
 function steamEngine(car,w,d){
  const end=d/2;
+ const tank=mat(0x416456),gold=mat(0xc2a570), enamel=mat(0x273b34), warm=mat(0xdac6a0);
  const turned=(material,x,y,z,top,bottom,h,n=12)=>{
   const mesh=new THREE.Mesh(new THREE.CylinderGeometry(top,bottom,h,n),material);
   mesh.position.set(x,y,z);mesh.castShadow=mesh.receiveShadow=true;car.add(mesh);return mesh;
  };
- box(car,brick,0,.49,0,w,.23,d-.04);
- box(car,iron,0,.70,.70,1.52,.11,3.44);
- const boiler=turned(coal,0,1.26,.87,.52,.52,2.89,14);
- boiler.rotation.x=Math.PI/2;
- for(const z of [-.25,.62,1.29]){
-  const band=turned(z===.62?brass:iron,0,1.26,z,.534,.534,.055,14);
-  band.rotation.x=Math.PI/2;
+ const pipe=(material,points,r)=>{
+  const curve=new THREE.CatmullRomCurve3(points.map(p=>V(...p)));
+  const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,12,r,5,false),material);
+  mesh.castShadow=true;car.add(mesh);
+ };
+ const axial=(material,x,y,z,r,h,n=14)=>{const m=turned(material,x,y,z,r,r,h,n);m.rotation.x=Math.PI/2;return m;};
+ // Short Alpine tank engine: jade saddle tanks, red running plate and
+ // black smokebox, with restrained cream lining to tie it to the coaches.
+ box(car,brick,0,.77,0,w,.17,d-.04);
+ box(car,iron,0,.86,.63,1.93,.085,3.54);
+ axial(coal,0,1.31,.67,.514,2.77,18);
+ axial(enamel,0,1.31,1.87,.509,.89,18);
+ for(const z of [-.47,.12,.87,1.18,1.45])axial(z===1.45?iron:gold,0,1.31,z,.525,.036,18);
+ axial(iron,0,1.31,2.305,.472,.095,18);
+ axial(enamel,0,1.31,2.354,.419,.038,18);
+ for(let i=0;i<10;i++){
+  const a=i*Math.PI/5;axial(gold,.372*Math.cos(a),1.31+.372*Math.sin(a),2.376,.024,.024,7);
  }
- const face=turned(iron,0,1.26,2.34,.436,.48,.11,14);face.rotation.x=Math.PI/2;
- const latch=turned(brass,0,1.25,2.403,.077,.077,.054,10);latch.rotation.x=Math.PI/2;
- turned(coal,0,2.33,1.79,.138,.22,.75);
- turned(iron,0,2.67,1.79,.193,.162,.13);
- turned(coal,0,1.94,.39,.17,.22,.33);
- turned(brass,0,2.12,.39,.14,.18,.10);
- // A compact timber cab behind the boiler, with cut-out side and front windows.
- box(car,brick,0,.78,-1.47,w,.48,1.58);
+ axial(brass,0,1.31,2.39,.069,.056,10);
+ box(car,brass,.037,1.358,2.426,.154,.034,.025,false).rotation.z=.62;
+ for(const y of [1.115,1.504])box(car,iron,-.355,y,2.39,.18,.047,.05);
+ // Tapered chimney with a rolled lip, two domes and twin safety valves.
+ turned(enamel,0,1.875,1.79,.215,.255,.17);
+ turned(enamel,0,2.251,1.79,.131,.184,.69);
+ turned(iron,0,2.596,1.79,.191,.144,.105);
+ turned(enamel,0,2.658,1.79,.193,.193,.029);
+ turned(enamel,0,2.673,1.79,.124,.124,.009);
+ turned(tank,0,1.972,.38,.163,.239,.28);
+ turned(gold,0,2.135,.38,.149,.169,.059);
+ turned(tank,0,1.945,-.25,.134,.21,.23);
+ for(const x of [-.085,.085])turned(brass,x,2.097,-.30,.034,.047,.135,8);
+ // Cab and coal bunker: folded roof, window frames, step treads and grab rails.
+ box(car,tank,0,.998,-1.47,w-.045,.315,1.67);
  for(const side of [-1,1]){
-  for(const z of [-2.27,-.78])box(car,redShade,side*.88,1.53,z,.13,1.07,.15);
-  box(car,windowTrim,side*.887,1.20,-1.51,.15,.07,1.53,false);
-  box(car,brick,side*.88,1.93,-1.51,.13,.24,1.58);
-  box(car,brick,side*.775,1.62,-.759,.26,.56,.11);
-  box(car,liningStripe,side*(w*.501),.93,-1.44,.024,.038,1.49,false);
-  const roofPanel=box(car,coal,side*.48,2.16,-1.48,1.05,.11,1.85);
-  roofPanel.rotation.z=-side*.13;
-  for(const z of [-1.30,-.24,.82]){
-   const wheel=new THREE.Mesh(runner,brick);wheel.position.set(side*.76,.44,z);wheel.castShadow=true;car.add(wheel);
-   const pin=turned(brass,side*.84,.44,z,.095,.095,.065,10);pin.rotation.z=Math.PI/2;
-   for(let j=0;j<6;j++){
-    const a=j*Math.PI/3,spoke=box(car,iron,side*.829,.44+Math.cos(a)*.23,z+Math.sin(a)*.23,.023,.34,.038,false);
-    spoke.rotation.x=a;
-   }
-  }
-  box(car,iron,side*.874,.39,-.24,.058,.094,2.20,false);
-  box(car,roofEdge,side*.53,.80,end,.25,.175,.094);
-  box(car,head,side*.53,.81,end+.061,.18,.115,.044,false);
-  box(car,coal,side*.51,.39,end+.04,.29,.17,.21);
+  const x=side*.884;
+  box(car,tank,x,1.293,-.095,.256,.716,1.40);
+  box(car,warm,side*1.019,1.515,-.095,.012,.024,1.32,false);
+  box(car,warm,side*1.019,1.035,-.095,.012,.024,1.32,false);
+  for(const z of [-.748,.56])box(car,warm,side*1.019,1.275,z,.012,.48,.023,false);
+  box(car,enamel,side*.797,1.675,.274,.25,.065,.26);
+  turned(brass,side*.81,1.742,.23,.09,.116,.085);
+  box(car,gold,side*1.029,1.292,-.12,.014,.134,.42,false);
+  box(car,enamel,side*1.04,1.292,-.12,.013,.103,.384,false);
+  // Raised numerals made of paper strips keep the model texture-free.
+  const label=side*1.049;
+  for(const z of [-.238,-.172])box(car,warm,label,1.292,z,.009,.071,.013,false);
+  for(const y of [1.259,1.325])box(car,warm,label,y,-.205,.009,.012,.079,false);
+  box(car,warm,label,1.292,-.075,.009,.074,.013,false);
+  box(car,warm,label,1.324,-.09,.009,.012,.044,false);
+  for(const z of [-2.26,-.77])box(car,tank,x,1.60,z,.13,.93,.133);
+  box(car,tank,x,1.95,-1.51,.13,.20,1.58);
+  box(car,warm,side*.954,1.197,-1.51,.025,.044,1.47,false);
+  box(car,tank,side*.768,1.62,-.759,.272,.56,.11);
+  const roofPanel=box(car,enamel,side*.472,2.154,-1.50,1.035,.10,1.86);
+  roofPanel.rotation.z=-side*.16;
+  const roofLining=box(car,iron,side*.984,2.067,-1.50,.046,.09,1.88);
+  roofLining.rotation.z=-side*.16;
+  for(const y of [.426,.619])box(car,iron,side*.991,y,-1.91,.261,.048,.29);
+  pipe(gold,[[side*.97,1.14,-1.73],[side*1.052,1.20,-1.73],[side*1.052,1.70,-1.73],[side*.97,1.75,-1.73]],.020);
+  pipe(gold,[[side*.363,1.46,2.09],[side*.486,1.51,1.91],[side*.517,1.55,1.39],[side*.489,1.55,.97],[side*.46,1.53,.81]],.018);
+  pipe(iron,[[side*.49,1.10,1.82],[side*.66,1.01,1.75],[side*.68,.69,1.93]],.061);
+  const hood=axial(iron,side*.57,1.004,end-.013,.147,.165,12);
+  hood.castShadow=true;
+  axial(brass,side*.57,1.004,end+.067,.128,.045,12);
+  const glass=axial(head,side*.57,1.004,end+.093,.094,.035,12);
+  glass.castShadow=false;
+  axial(enamel,side*.59,.708,end+.089,.097,.24,10);
+  turned(iron,side*.64,.787,-2.36,.097,.103,.071,9);
  }
- box(car,liningStripe,0,.57,end+.018,1.81,.039,.037,false);
- box(car,sill,0,.32,-end-.16,.30,.15,.51,false);
+ box(car,gold,0,2.248,-1.55,.27,.046,.66);
+ box(car,brick,0,.773,end+.038,1.91,.15,.145);
+ box(car,warm,0,.813,end+.114,1.78,.036,.014,false);
+ box(car,iron,0,.668,end+.18,.187,.109,.275);
+ box(car,iron,0,.64,-end-.18,.23,.12,.58);
+ animateGear=AlpenbahnGear.create(THREE,car,box,mat,weldVehicle);
 }
 for(const [i,{w,d,windows}] of stock.entries()){
  const loco=i===0,end=d/2;
@@ -443,6 +480,8 @@ const aim=V(),seatEye=V(),seatDirection=V();
 function update(dt,ride){
  const u=ride.distance/length;
  speed=ride.speed;speedometer.update(speed*9.3);
+ const rolled=previousDistance===null?0:wrap((ride.distance-previousDistance)/length)*length;
+ crank=animateGear(rolled);previousDistance=ride.distance;
  for(let i=0;i<vehicles.length;i++)place(i,u-(i*spacing)/length);
  const mid=loc(u-2.5*spacing/length);
  guide.set(mid.x,mid.y+1.5,mid.z);
@@ -498,17 +537,38 @@ function lightPlatforms(power){
  if(bank!==activeBank){
   activeBank=bank;
   if(bank)for(const [i,light] of platformLights.entries()){
-   light.position.copy(bank[i].position);light.target.position.copy(bank[i].target);
+   const source=bank[i];
+   light.position.copy(source.position);light.target.position.copy(source.target);
+   light.distance=source.distance;light.angle=source.angle;light.penumbra=source.penumbra;
   }
  }
- for(const light of platformLights)light.intensity=bank?51*power:0;
+ platformLights.forEach((light,i)=>{light.intensity=bank?bank[i].power*power:0;});
 }
 for(const side of [-1,1]){
- lamps.push(lamp(vehicles[0],0xffe5b7,415,39,.154,[side*.53,.81,stock[0].d/2+.11],[side*1.8,-1.2,17],quality.headSize,.44));
+ lamps.push(lamp(vehicles[0],0xffe5b7,415,39,.154,[side*.57,1.004,stock[0].d/2+.12],[side*1.8,-1.2,17],quality.headSize,.44));
  lamps.push(lamp(vehicles.at(-1),0xff291b,2.9,3.7,.35,[side*.57,.76,-stock.at(-1).d/2-.06],[side*.65,-.2,-4.8]));
 }
 const platform=mat(0xb9a68a), platformFace=mat(0x8e7962), curb=mat(0xe4d2ad);
 const lampPost=mat(0x4c554d), lampBulb=mat(0xffe4a4);
+const downlightTrim=new THREE.CylinderGeometry(.123,.101,.047,10);
+const downlightGlass=new THREE.CylinderGeometry(.077,.085,.028,10);
+function platformLamp(bank,parent,{power=51,distance=13,angle=.83,position,target,resolution=0,penumbra=.59}){
+ if(mobile){
+  bank.push({power,distance,angle,penumbra,position:parent.localToWorld(V(...position)),target:parent.localToWorld(V(...target))});
+ }else lamps.push(lamp(parent,0xffcb8c,power,distance,angle,position,target,resolution,penumbra));
+}
+function ceilingLights(bank,parent,x,y,span,slope,side){
+ // Five warm lenses share a broad pool so the mobile shader keeps the
+ // same number of live spotlights as before.
+ for(const fraction of [-1,-.5,0,.5,1]){
+  const z=fraction*span;
+  for(const [geo,material,drop] of [[downlightTrim,lampPost,0],[downlightGlass,lampBulb,.030]]){
+   const dot=new THREE.Mesh(geo,material);
+   dot.position.set(x,y-drop,z);dot.rotation.z=slope;dot.receiveShadow=true;parent.add(dot);
+  }
+ }
+ platformLamp(bank,parent,{power:15,distance:5.4,angle:1.04,penumbra:.87,position:[x,y-.068,0],target:[x+side*.31,.11,0],resolution:shadowBudget?512:0});
+}
 function platformStrip(st,inner,outer,y,color,edges=false){
  const pos=[];
  for(let i=0;i<32;i++){
@@ -532,7 +592,9 @@ for(const st of stops){
   const u=(st.at+along)/length,p=loc(u,side*st.side),t=track.getTangentAt(wrap(u)),g=new THREE.Group();
   g.userData.staticArchitecture=true;g.position.set(p.x,p.y+.31,p.z);g.rotation.y=Math.atan2(t.x,t.z);scene.add(g);return g;
  };
- for(const [i,along] of [-27,-20,-15,-5,2].entries()){
+ const roofed=st.style==='shelter'||st.style==='chalet';
+ const posts=roofed?[-27,-20,-5,2]:[-27,-20,-15,-5,2];
+ for(const along of posts){
   const g=place(along,st.width-.43);
   const round=(material,x,y,top,bottom,h,casts=true)=>{
    const m=new THREE.Mesh(new THREE.CylinderGeometry(top,bottom,h,12),material);
@@ -543,10 +605,7 @@ for(const st of stops){
   box(g,lampPost,st.side*.21,2.67,0,.44,.049,.048,false);
   const x=st.side*.44;
   round(lampPost,x,2.655,.105,.23,.105);round(lampBulb,x,2.576,.177,.14,.057,false);
-  if(mobile){
-   g.updateMatrixWorld(true);
-   bank.push({position:g.localToWorld(V(x,2.51,0)),target:g.localToWorld(V(st.side*.85,-.22,0))});
-  }else lamps.push(lamp(g,0xffcb8c,51,13,.83,[x,2.51,0],[st.side*.85,-.22,0],i===2&&shadowBudget?512:0,.59));
+  platformLamp(bank,g,{position:[x,2.51,0],target:[st.side*.85,-.22,0],resolution:along===-15&&shadowBudget?512:0});
  }
  const bench=place(-10.8,st.width-.65);
  for(const z of [-.72,.72]){box(bench,lampPost,0,.19,z,.36,.38,.08);box(bench,lampPost,-st.side*.18,.44,z,.065,.69,.08);}
@@ -566,14 +625,21 @@ for(const st of stops){
   for(const x of [-.65,.65])for(const z of [-1.6,1.6])box(shelter,lampPost,x,1.01,z,.092,2.02,.09);
   box(shelter,wood,-st.side*.64,.95,0,.09,1.85,3.3);
   const roof=box(shelter,shingle,0,2.07,0,1.76,.12,3.8);roof.rotation.z=-st.side*.12;
+  const x=-st.side*.23;
+  ceilingLights(bank,shelter,x,2.07-st.side*x*.12-.085,1.45,-st.side*.12,-st.side);
  }else if(st.style==='chalet'){
-  const house=place(-14,st.width-1.42);
+  const house=place(-14,st.width-1.12);
   box(house,wall,0,1.05,0,2.6,2.1,4.8);box(house,wood,0,.28,0,2.7,.58,4.85);
   for(const side of [-1,1]){
    const roof=box(house,shingle,side*.73,2.29,0,1.70,.13,5.10);roof.rotation.z=-side*.43;
    for(const z of [-1.35,1.35])box(house,lampBulb,side*1.314,1.29,z,.035,.43,.70,false);
   }
-  box(house,wood,st.side*1.323,.76,0,.065,1.52,.64);
+  const porch=-st.side;
+  box(house,wood,porch*1.323,.76,0,.065,1.52,.64);
+  const canopy=box(house,shingle,porch*1.79,1.99,0,1.15,.095,4.87);
+  canopy.rotation.z=-porch*.17;
+  for(const z of [-2.27,2.27])box(house,wood,porch*2.22,.93,z,.084,1.86,.084);
+  ceilingLights(bank,house,porch*1.88,1.90,1.92,-porch*.17,porch);
  }
 }
 batchArchitecture();
@@ -607,7 +673,7 @@ function render(elapsed){
   animateWildlife(elapsed,sunAngle< -4);
  }
  village.update(elapsed,power);
- drawSteam(elapsed,vehicles[0],speed,camera);
+ drawSteam(elapsed,vehicles[0],speed,camera,crank);
  renderer.render(scene,camera);
 }
 const start=performance.now();let last=start;

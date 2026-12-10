@@ -1,43 +1,70 @@
 (function(root){
  'use strict';
+ const TAU=2*Math.PI, CHUFFS=4;
+ const wrap=a=>((a%TAU)+TAU)%TAU;
+ function traits(sequence,motion){
+  let bits=Math.imul(sequence+12345,0x9e3779b9);
+  const pick=()=>{bits^=bits<<13;bits^=bits>>>17;bits^=bits<<5;return (bits>>>0)/4294967296;};
+  const r=pick(), cloud=sequence%11===5||r>.90;
+  return {size:cloud?.92+.37*pick():r<.28?.21+.10*pick():.43+.32*pick(),
+   life:(cloud?3.5:2.5)+.52*pick(), phase:pick()*TAU,
+   lift:.51+.54*pick()+motion*.24, width:.77+.43*pick(), shade:.87+.13*pick(), cloud};
+ }
  function create(THREE,scene,tunnel){
-  const puffs=Array.from({length:28},()=>null);
-  const material=new THREE.MeshLambertMaterial({color:0xe9e3d6,emissive:0x756f63,emissiveIntensity:.24,transparent:true,opacity:.58,depthWrite:false,flatShading:true});
-  const plume=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),material,puffs.length);
+  const puffs=Array.from({length:44},()=>({at:-Infinity,pos:new THREE.Vector3()}));
+  const alpha=new THREE.InstancedBufferAttribute(new Float32Array(puffs.length),1).setUsage(THREE.DynamicDrawUsage);
+  const geometry=new THREE.IcosahedronGeometry(1,0);geometry.setAttribute('puffAlpha',alpha);
+  const material=new THREE.MeshLambertMaterial({color:0xf4eee2,emissive:0xa09282,emissiveIntensity:.31,
+   transparent:true,depthWrite:false,flatShading:true});
+  material.onBeforeCompile=shader=>{
+   shader.vertexShader='attribute float puffAlpha; varying float steamAlpha;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsteamAlpha=puffAlpha;');
+   shader.fragmentShader='varying float steamAlpha;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>','diffuseColor.a*=steamAlpha;\n#include <alphatest_fragment>');
+  };
+  const plume=new THREE.InstancedMesh(geometry,material,puffs.length);
   plume.count=0;plume.frustumCulled=false;plume.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   scene.add(plume);
-  const dummy=new THREE.Object3D(),chimney=new THREE.Vector3(),eye=new THREE.Vector3(),order=[];
-  let next=0,write=0,serial=0;
-  return (time,engine,speed,camera)=>{
-   if(time>=next){
-    chimney.set(0,2.77,1.79);engine.localToWorld(chimney);
-    const interval=.18-.095*Math.min(1,speed/10);
+  const dummy=new THREE.Object3D(),chimney=new THREE.Vector3(),eye=new THREE.Vector3(),tint=new THREE.Color(),order=[];
+  let next=0,write=0,serial=0,previousAngle=null,turn=0;
+  return (time,engine,speed,camera,angle)=>{
+   // The exhaust answers the cylinders, not a metronome. At a stop, the
+   // fire still makes the occasional smaller plume through the blower.
+   const before=Math.floor(turn*CHUFFS/TAU);
+   if(previousAngle!==null)turn=(turn+wrap(previousAngle-angle))%TAU;
+   previousAngle=angle;
+   const chuff=before!==Math.floor(turn*CHUFFS/TAU);
+   if(time>=next&&(chuff||speed<.64)){
+    const motion=Math.min(1,speed/9);
+    chimney.set(0,2.685,1.79);engine.localToWorld(chimney);
     if(!tunnel.inside(chimney)){
-     puffs[write]={at:time,pos:chimney.clone(),size:.13+.09*Math.min(1,speed/10),phase:serial++*2.399963};
+     const p=puffs[write];Object.assign(p,traits(serial++,motion),{at:time});p.pos.copy(chimney);
      write=(write+1)%puffs.length;
     }
-    next=time+interval;
+    next=time+(speed<.64?.43:.063);
    }
    camera.getWorldDirection(eye);
    order.length=0;
    for(const p of puffs){
-    if(!p||time-p.at>=2.2)continue;
+    if(!Number.isFinite(p.at)||time-p.at>=p.life)continue;
     order.push(p);
    }
    order.sort((a,b)=>eye.dot(b.pos)-eye.dot(a.pos));
    let drawn=0;
-   for(const {at,pos,size,phase} of order){
-    const age=time-at,life=age/2.2;
-    const spread=(size+age*.24)*Math.min(1,age*18)*Math.sqrt(1-life);
-    dummy.position.set(pos.x+age*.32+Math.sin(phase+age)*age*.12,
-     pos.y+age*.77+.40*Math.sqrt(age),pos.z-age*.20+Math.cos(phase)*age*.18);
-    dummy.rotation.set(phase+age*.43,phase*.69,phase*.36-age*.33);
-    dummy.scale.set(spread,spread*.94,spread*.84);dummy.updateMatrix();
-    plume.setMatrixAt(drawn++,dummy.matrix);
+   for(const p of order){
+    const age=time-p.at,life=age/p.life;
+    const spread=.055+p.size*(1-Math.exp(-age*2.15))*(.83+.31*life);
+    dummy.position.set(p.pos.x+age*.47+Math.sin(p.phase+age*1.3)*age*.12,
+     p.pos.y+age*p.lift+.53*Math.sqrt(age),p.pos.z-age*.25+Math.cos(p.phase)*age*.24);
+    dummy.rotation.set(p.phase+age*.43,p.phase*.69,p.phase*.36-age*.33);
+    dummy.scale.set(spread*p.width,spread*(p.cloud?.78:1.04),spread*(1.9-p.width));dummy.updateMatrix();
+    plume.setMatrixAt(drawn,dummy.matrix);
+    plume.setColorAt(drawn,tint.setRGB(p.shade,p.shade*.992,p.shade*.98));
+    alpha.setX(drawn,Math.min(1,age*18)*Math.pow(1-life,1.37)*(p.cloud?.60:.74));
+    drawn++;
    }
    plume.count=drawn;
-   if(drawn)plume.instanceMatrix.needsUpdate=true;
+   if(drawn){plume.instanceMatrix.needsUpdate=true;plume.instanceColor.needsUpdate=true;alpha.needsUpdate=true;}
   };
  }
- root.AlpenbahnSteam={create};
+ const api={create,traits};
+ if(typeof module==='object')module.exports=api;else root.AlpenbahnSteam=api;
 })(globalThis);
