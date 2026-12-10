@@ -17,7 +17,9 @@ scene.fog=new THREE.FogExp2(0xacc2bc,.00215);
 const camera=new THREE.PerspectiveCamera(42,1,.045,1100);
 const lighting=AlpenbahnLight.create(THREE,scene,camera);
 const {waypoints,stations,lakes,lakeDistance}=AlpenbahnRoute;
-const track=new THREE.CatmullRomCurve3(waypoints.map(([x,z,y])=>V(x,y,z)),true,'centripetal');
+const {MAX_EARTHWORK}=AlpenbahnAlignment;
+const terrain=AlpenbahnTerrain;
+const track=AlpenbahnAlignment.survey(THREE,waypoints,terrain);
 track.arcLengthDivisions=3600;track.updateArcLengths();
 const length=track.getLength(),samples=Math.ceil(length/.84);
 const route=Array.from({length:samples},(_,i)=>track.getPointAt(i/samples));
@@ -37,6 +39,12 @@ function nearTrack(x,z){
  return {dist:Math.sqrt(d2),rail};
 }
 const dtrack=(x,z)=>nearTrack(x,z).dist;
+function height(x,z){
+ const y=terrain.height(x,z),{dist,rail}=nearTrack(x,z);
+ if(!rail||dist>=3.7||terrain.waterAt(x,z,y))return y;
+ // No lifted terrain. Only a narrow cut where the rails follow a hillside.
+ return mix(Math.min(y,rail.y-.30),y,smooth(1.48,3.7,dist));
+}
 const stops=stations.map(st=>{
  const [x,z]=st.point;
  const index=route.reduce((best,p,i)=>(p.x-x)**2+(p.z-z)**2<(route[best].x-x)**2+(route[best].z-z)**2?i:best,0);
@@ -44,48 +52,6 @@ const stops=stations.map(st=>{
 });
 const service=AlpenbahnMotion.service(length,stops.map(st=>st.at),stops[0].at-AlpenbahnMotion.CRUISE*AlpenbahnMotion.BRAKE_SECONDS/2-13);
 const platformSite=(x,z)=>stops.some(st=>Math.hypot(x-st.point[0],z-st.point[1])<26&&dtrack(x,z)<9);
-const peaks=[
- [-107,-93,72,49,47,.8],[-46,-95,85,51,60,2.6],[6,-99,77,51,57,1.2],[60,-74,79,49,46,3.8],
- [116,-195,107,54,55,2.2],[166,-218,120,70,69,5.1],[244,-163,116,76,80,2.1],
- [260,-75,90,67,61,1.4],[251,41,76,69,58,4.0],[162,108,48,69,65,2.2],[22,104,30,73,55,1.7],
- [-107,115,53,79,68,4.1],[-201,80,83,79,77,.4],[-224,-30,105,73,69,5.1],
- [-225,-132,117,83,82,1.1],[-207,-220,128,81,75,1.5],[-159,-319,139,92,69,2.1],
- [-65,-351,151,84,71,1.3],[37,-364,155,100,81,3.8],[160,-340,135,81,88,5.1],
- [282,-317,151,95,95,2.4],[-316,-289,127,99,81,5.1],[-315,-106,105,92,83,1.1],
- [361,-206,113,97,96,2.6],[351,-24,86,90,86,3.8],[-270,134,74,92,72,1.2]
-];
-function height(x,z){
- let base=-2+.85*Math.sin(x*.076+z*.08)+.75*Math.sin(z*.106)+.7*Math.cos(x*.059-z*.057);
- base+=15*Math.exp(-((x+44)**2/8500+(z+261)**2/7800))
-      +7*Math.exp(-((x+91)**2/4900+(z+153)**2/5200));
- let h=0;
- for(const [cx,cz,a,wx,wz,p] of peaks){const X=(x-cx)/wx,Z=(z-cz)/wz,r=Math.hypot(X,Z);if(r>1.55)continue;const angle=Math.atan2(Z,X);
- const profile=r*(1+.19*Math.sin(5*angle+p)+.08*Math.sin(9*angle-p));const ridge=Math.max(0,1-profile);
- h=Math.max(h,a*(.65*ridge**1.05+.35*ridge**2.5)+Math.max(0,1-r)*2*Math.sin(x*.59+z*.24));
- }
- let y=base+h;
- const {dist,rail}=nearTrack(x,z);
- if(rail)y=mix(rail.y-.30,y,smooth(3.2,rail.y>8?16:12,dist));
- // Shape the dry watershed first. The lakes below are flat planes; the
- // triangulated heightfield, not a drawn shoreline, hides the plane on land.
- for(const lake of lakes){
-  if(Math.abs(x-lake.x)>lake.rx*2||Math.abs(z-lake.z)>lake.rz*2)continue;
-  const d=lakeDistance(lake,x,z);
-  // The watershed rim stays above the plane even at its buried rectangular edge.
-  const extent=Math.max(Math.abs(x-lake.x)/lake.rx,Math.abs(z-lake.z)/lake.rz);
-  y=mix(y,Math.max(y,lake.y+1.25),(1-smooth(1.45,1.82,extent))*smooth(.91,1.23,d));
-  if(d>1.67)continue;
-  const relief=.52*Math.sin(x*.103+z*.14)+.40*Math.cos(z*.32-x*.082)+.34*Math.sin(x*.19);
-  const island=lake.bridge?5.8*Math.exp(-((x-lake.x+20)**2/102+(z-lake.z-14)**2/53)):0;
-  let basin=lake.y-4.1+4.4*d*d+relief+island;
-  if(!lake.bridge&&rail)basin=mix(rail.y-.30,basin,smooth(1.8,7.5,dist));
-  y=mix(basin,y,smooth(1.16,1.67,d));
-  const bank=smooth(.99,1.22,d)*(1-smooth(1.45,1.78,extent));
-  y=mix(y,Math.max(y,lake.y+1.6),bank);
- }
- if(rail)y=mix(Math.min(y,rail.y-.30),y,smooth(2.5,6.8,dist));
- return y;
-}
 const palette={grass:[0x899d5d,0x8c9f5e,0x8b9e5d,0x90a262,0x869b5b,0x8da05e,0x87995b], rock:[0xb09677,0xab9b82,0xb6a48b,0xbeaa8f,0x948878,0xc0ad92],snow:[0xf6efdc,0xf5ecd9,0xeee7d7,0xe4e9e3],scree:[0x9b9f70,0xa8ac80,0xa2a07a,0xa8a184]};
 const clr=c=>new THREE.Color(c);
 function faceColor(a,b,c,detail){
@@ -101,7 +67,7 @@ function faceColor(a,b,c,detail){
  const col=clr(list[Math.floor(rand()*list.length)]);return col.multiplyScalar(range(.98,1.023)+(detail?.065*Math.sin(x*.057+z*.051)*Math.cos(z*.090):0));
 }
 function ground(){
- const X=216,Z=187, left=-432,front=-495, step=4, pts=[];
+ const X=288,Z=249, left=-432,front=-495, step=3, pts=[];
  for(let j=0;j<=Z;j++)for(let i=0;i<=X;i++){const x=left+i*step+(i&&i<X?range(-.88,.88):0), z=front+j*step+(j&&j<Z?range(-.88,.88):0);pts.push([x,height(x,z),z]);}
  const batches=Array.from({length:Math.ceil(X/24)*Math.ceil(Z/24)},()=>({pos:[],col:[]}));
  const across=Math.ceil(X/24);
@@ -141,20 +107,44 @@ function strip(offset,width,y,color){
 strip(0,2.12,-.14,0x6d6251);strip(0,1.82,-.119,0x807460);
 const ties=[];for(let s=0;s<length;s+=1.17){const p=loc(s/length),t=track.getTangentAt(s/length);ties.push([p.x,p.y-.045,p.z,1.86,.13,.20,Math.atan2(t.x,t.z),rand()<.25?0x736047:0x5c4c3b]);}
 batch(boxGeo,mat(0xffffff),ties,false);strip(.59,.105,.093,0xaaa79a);strip(-.59,.105,.093,0xaaa79a);
-// A masonry viaduct takes the railway over Seebrugg reservoir.
-const deck=mat(0x7d786b),stone=mat(0x9a8f7e),cap=mat(0xab9c83);
-let span=0;
-for(let i=0;i<route.length;i+=3){
- const a=route[i],b=route[(i+3)%samples];
- if(a.y-height(a.x,a.z)<1.1||lakeDistance(lakes[1],a.x,a.z)>1.38){span=0;continue;}
- const x=(a.x+b.x)/2,z=(a.z+b.z)/2,y=(a.y+b.y)/2,bottom=height(x,z);
+// Keep the stone lake viaduct, and span smaller dry hollows with open timber
+// supports rather than changing the relief to prop up the ballast.
+const deck=mat(0x7d786b),stone=mat(0x9a8f7e),cap=mat(0xab9c83),timber=mat(0x715741);
+const supports=[], woodDeck=[],woodRails=[],woodPiers=[];
+for(let i=0;i<route.length;i+=2){
+ const a=route[i],b=route[(i+2)%samples];
+ const x=(a.x+b.x)/2,z=(a.z+b.z)/2,y=(a.y+b.y)/2,bottom=terrain.height(x,z);
+ const gap=y-bottom, wet=terrain.waterAt(x,z,bottom);
+ if(gap<.15)continue;
  const angle=Math.atan2(b.x-a.x,b.z-a.z),d=Math.hypot(b.x-a.x,b.z-a.z);
- const obj=box(scene,deck,x,y-.41,z,2.52,.62,d+.05);obj.rotation.y=angle;
- for(const side of [-1,1]){
-  const rail=box(scene,cap,x+side*Math.cos(angle)*1.17,y-.04,z-side*Math.sin(angle)*1.17,.18,.28,d+.06);rail.rotation.y=angle;
+ if(!wet&&gap<MAX_EARTHWORK+.20){
+  // Low stone embankment, tapered to a ground-relative toe.
+  const bodyBottom=y-Math.min(gap+.12,MAX_EARTHWORK+.152);
+  supports.push([x,(bodyBottom+y-.152)/2,z,1.93,Math.max(.05,y-.152-bodyBottom),d+.09,angle,0x897d66]);
+  continue;
  }
- if(span++%3===0){const pier=box(scene,stone,x,(bottom+y-.54)/2,z,1.86,y-.54-bottom,.94);pier.rotation.y=angle;}
+ const overLake=!!wet?.bridge;
+ if(overLake){const obj=box(scene,deck,x,y-.285,z,2.50,.28,d+.055);obj.rotation.y=angle;}
+ else woodDeck.push([x,y-.285,z,2.50,.28,d+.055,angle]);
+ for(const side of [-1,1]){
+  const railX=x+side*Math.cos(angle)*1.15,railZ=z-side*Math.sin(angle)*1.15;
+  if(overLake){const rail=box(scene,cap,railX,y-.058,railZ,.135,.18,d+.065);rail.rotation.y=angle;}
+  else woodRails.push([railX,y-.058,railZ,.135,.18,d+.065,angle]);
+ }
+ if(i%(overLake?10:4)===0){
+  if(overLake){
+   const pier=box(scene,stone,x,(bottom+y-.40)/2,z,1.76,y-.4-bottom,.80);pier.rotation.y=angle;
+   const capital=box(scene,cap,x,y-.49,z,2.15,.22,1.14);capital.rotation.y=angle;
+  }else{
+   for(const side of [-1,1]){
+    const px=x+side*Math.cos(angle)*.84,pz=z-side*Math.sin(angle)*.84,base=height(px,pz);
+    if(base<y-.35)woodPiers.push([px,(base+y-.33)/2,pz,.19,y-.33-base,.19,angle]);
+   }
+  }
+ }
 }
+batch(boxGeo,mat(0xffffff),supports);
+for(const pieces of [woodDeck,woodRails,woodPiers])batch(boxGeo,timber,pieces);
 const trees=[], trunks=[], treeColors=[0x304a30,0x3e5936,0x405636,0x485c3a,0x314934,0x4c6039];
 const groves=[[-28,48,16,10,65],[-63,15,12,24,68],[-15,-47,30,11,113],[61,12,10,26,73],[59,-33,17,14,57],[-76,-41,18,26,88],[86,-47,18,16,58],[-9,9,13,9,29],[25,3,9,12,30],[-102,-64,28,21,75],[101,-31,20,19,69],[-55,83,27,21,75],[39,80,31,20,81],[-112,69,24,28,87],[91,64,15,26,54],[141,63,38,19,100],[211,2,24,44,86],[194,-108,20,35,110],[90,-164,37,18,115],[14,-196,27,42,110],[-120,-282,29,28,95],[-155,-181,30,40,107],[-190,-81,34,32,90],[-118,-34,22,32,76],[-31,-250,24,22,70],[-17,-312,39,22,66],[253,-123,32,31,86]];
 const placed=[];
@@ -168,6 +158,8 @@ crown.computeBoundingSphere();crown.boundingSphere.radius+=1;
 const breeze=AlpenbahnPaper.wind(THREE,crown,trees);
 batch(boxGeo,mat(0xffffff),trunks);
 const rocks=[];for(let i=0;i<360;i++){const x=range(-238,238),z=range(-322,105),y=height(x,z);if(dtrack(x,z)<2.9||lakes.some(l=>y<l.y+.2&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||y>30)continue;const s=range(.25,1.35);rocks.push([x,y+.05,z,s,s*.57,s*.81,range(0,6.28),rand()>.5?0x9c9b7a:0x8c8a6e]);}batch(new THREE.DodecahedronGeometry(1,0),mat(0xffffff),rocks);
+const animateWildlife=AlpenbahnWildlife.create({THREE,scene,height,waterAt:terrain.waterAt,
+ clear:(x,z)=>dtrack(x,z)>2.8&&!platformSite(x,z),box,mat,geometry,batch});
 const red=mat(0xad4938), roof=mat(0x9b5140), redShade=mat(0x963c32), sill=mat(0x482f29),  windowTrim=mat(0xe4cfad), tyre=mat(0x343936), head=mat(0xffe6a3), tail=mat(0x682b25);
 function chamfer(w,d,b){
  const s=new THREE.Shape(),a=w/2,k=d/2;
@@ -410,7 +402,7 @@ const lightFade=AlpenbahnLamps.fade(AlpenbahnSolar.clockAt(0));
 let lit=-1;
 function render(elapsed){
  const solarTime=elapsed+timeOffset;
- lighting.update(solarTime,guide);
+ const sunAngle=lighting.update(solarTime,guide);
  const power=lightFade(AlpenbahnSolar.clockAt(solarTime),elapsed);
  if(power!==lit){
   head.emissiveIntensity=power*1.6;tail.emissiveIntensity=power*.59;lampBulb.emissiveIntensity=power*.92;
@@ -422,6 +414,7 @@ function render(elapsed){
   if(power>0&&light.castShadow&&light.parent===vehicles[0])light.shadow.needsUpdate=true;
  }
  breeze(elapsed);
+ animateWildlife(elapsed,sunAngle< -4);
  renderer.render(scene,camera);
 }
 const start=performance.now();let last=start,motionTime=0;

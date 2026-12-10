@@ -21,7 +21,7 @@ Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/Me
 
 Ein Spieltag dauert **5 echte Minuten**. Die Sonnenbahn steht für **47,3° Nord** und eine feste Sonnendeklination von **+14°**: Die Sonne steigt im Osten auf, erreicht zu Mittag rund **57°** Höhe über dem Südhorizont und geht im Westen unter. Die Berge können sie je nach Blickwinkel verdecken. Schatten folgen der Sonne; in der Dämmerung wird das Licht wärmer, nachts erscheinen Sterne. Die Zug- und Bahnsteiglichter leuchten von **16:00 bis 09:00 Uhr** und blenden in einer echten Sekunde ein oder aus: Sanftes Licht fällt aus jedem Seitenfenster, zwei Scheinwerfer leuchten die Strecke aus, und am Zugschluss glimmen rote Lichter. Der Zug fährt bis zu 60 km/h. Auf jeder Runde hält er in **Alpensee**, **Seebrugg** und **Hochalm** jeweils fünf Sekunden und fährt sanft wieder an.
 
-Der Kameradrehpunkt folgt immer dem Zug. Die Innenkameras sitzen direkt im Führerstand oder im mittleren Wagen; der Blick geht durch große Fensteröffnungen. Die Wagen haben einen eigenen Boden, eine hohe Decke, gepolsterte Sitze und Gepäckablagen. Feine Papierfasern und im Wind schwingende Baumkronen beleben das Diorama. Die Seen schneiden als horizontale Wasserflächen durch die tieferen Teile der Landschaft.
+Der Kameradrehpunkt folgt immer dem Zug. Die Innenkameras sitzen direkt im Führerstand oder im mittleren Wagen; der Blick geht durch große Fensteröffnungen. Die Wagen haben einen eigenen Boden, eine hohe Decke, gepolsterte Sitze und Gepäckablagen. Feine Papierfasern und im Wind schwingende Baumkronen beleben das Diorama. Die Seen schneiden als horizontale Wasserflächen durch die tieferen Teile der Landschaft. Die Gleise folgen dem vorab erzeugten Gelände: sanfte Steigungen, schmale Einschnitte und niedrige Dämme statt künstlich aufgeschütteter Hänge. Wo mehr Luft unter der Strecke bleibt, tragen offene Holzstützen oder der steinerne Seeviadukt die Bahn. Blumenwiesen, Trockenmauern, Rehe, Vogelschwärme und nächtliche Glühwürmchen beleben das Tal.
 
 ## Projekt
 
@@ -29,7 +29,10 @@ Der Kameradrehpunkt folgt immer dem Zug. Die Innenkameras sitzen direkt im Führ
 - `styles/main.css` – Layout und Tag-/Nacht-Oberfläche
 - `src/main.js` – Diorama, Zug und Kamerasteuerung
 - `src/motion.js` – Bremsen, Halt und Anfahrt an der Station
-- `src/route.js` – Streckenprofil, Haltestellen und Seen
+- `src/route.js` – Streckenkorridor, Haltestellen und Seen
+- `src/terrain.js` – unabhängiges Gelände und Wasserflächen
+- `src/alignment.js` – Streckenvermessung und Höhenprofil
+- `src/wildlife.js` – Wiesen, Wanderwegdetails und Tiere
 - `src/interior.js` – Führerstand, Sitzwagen und Innenkameras
 - `src/paper.js` – Papieroberflächen und Wind in den Baumkronen
 - `src/lamps.js` – Lichtzeiten und weiche Übergänge
