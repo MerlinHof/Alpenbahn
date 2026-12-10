@@ -395,6 +395,12 @@ function update(dt,ride){
  offset.set(Math.sin(a)*Math.cos(b)*r,Math.max(4,Math.sin(b)*r),Math.cos(a)*Math.cos(b)*r);
  desired.copy(guide).add(offset);
  desired.y=Math.max(desired.y,height(desired.x,desired.z)+6);
+ // Portrait framing should not strand the following camera behind a ridge.
+ if(compact)for(let i=2;i<=10;i++){
+  const t=i/11, x=mix(guide.x,desired.x,t),z=mix(guide.z,desired.z,t);
+  const ceiling=height(x,z)+1.4;
+  desired.y=Math.max(desired.y,guide.y+(ceiling-guide.y)/t);
+ }
  if(!initialized){camPos.copy(desired);look.copy(guide);initialized=true;}
  camPos.lerp(desired,1-Math.exp(-dt*3.0));look.lerp(guide,1-Math.exp(-dt*4.4));
  camera.position.copy(camPos);camera.lookAt(look);
