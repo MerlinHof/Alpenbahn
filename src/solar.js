@@ -13,5 +13,5 @@
   const clockAt=(elapsed,initialHour=9)=>wrap(initialHour+elapsed*24/DAY_SECONDS);
   const api={DAY_SECONDS,LATITUDE,DECLINATION,solarAt,clockAt};
   if(typeof module==='object')module.exports=api;
-  else root.FirnSolar=api;
+  else root.AlpenbahnSolar=api;
 })(typeof globalThis==='undefined'?this:globalThis);
