@@ -64,7 +64,7 @@
     dummy.scale.set(spread*(1+(p.width-1)*stretch),spread*(1.27+(p.cloud?-.49:-.23)*stretch),spread*(1+(.90-p.width)*stretch));dummy.updateMatrix();
     plume.setMatrixAt(drawn,dummy.matrix);
     plume.setColorAt(drawn,tint.setRGB(p.shade,p.shade*.992,p.shade*.98));
-    alpha.setX(drawn,Math.min(1,age*18)*Math.pow(1-life,1.37)*(p.cloud?.60:.74));
+    alpha.setX(drawn,Math.min(1,age*18)*Math.pow(1-life,1.12)*(p.cloud?.80:.91));
     drawn++;
    }
    plume.count=drawn;
