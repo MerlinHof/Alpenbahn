@@ -107,7 +107,7 @@ function ground(){
  const across=Math.ceil(X/24);
  function tri(batch,a,b,c){const color=faceColor(a,b,c,true);batch.pos.push(...a,...b,...c);for(let n=0;n<3;n++)batch.col.push(color.r,color.g,color.b);}
  for(let j=0;j<Z;j++)for(let i=0;i<X;i++){const k=j*(X+1)+i,a=pts[k],b=pts[k+1],c=pts[k+X+1],d=pts[k+X+2],batch=batches[Math.floor(j/24)*across+Math.floor(i/24)];if(rand()>.5){tri(batch,a,c,b);tri(batch,c,d,b)}else{tri(batch,a,c,d);tri(batch,a,d,b)}}
- const material=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true});
+ const material=AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}),.12);
  for(const {pos,col} of batches){
   const m=new THREE.Mesh(geometry(pos,col),material);m.receiveShadow=true;
   m.castShadow=true;
@@ -123,7 +123,7 @@ for(const lake of lakes){
  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:lake.color}));
  m.position.set(lake.x,lake.y,lake.z);m.receiveShadow=true;scene.add(m);
 }
-const mat=(color)=>new THREE.MeshLambertMaterial({color,flatShading:true});
+const mat=(color)=>AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({color,flatShading:true}));
 const boxGeo=new THREE.BoxGeometry(1,1,1);function box(parent,material,x,y,z,w,h,d,shadow=true){const m=new THREE.Mesh(boxGeo,material);m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=shadow;m.receiveShadow=shadow;parent.add(m);return m;}
 const dummy=new THREE.Object3D();
 function batch(geo,material,items,shadow=true){const m=new THREE.InstancedMesh(geo,material,items.length);for(let i=0;i<items.length;i++){const [x,y,z,sx,sy,sz,a,color]=items[i];dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,a||0,0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);if(color!==undefined)m.setColorAt(i,clr(color));}m.castShadow=shadow;m.receiveShadow=true;scene.add(m);return m;}
@@ -162,9 +162,13 @@ for(const [cx,cz,rx,rz,n] of groves){for(let i=0;i<n;i++){const a=range(0,Math.P
  placed.push([x,z]);const h=range(1.8,5.9),w=h*range(.28,.44),phase=range(0,6.28),color=treeColors[Math.floor(rand()*treeColors.length)];
  trees.push([x,y+h*.54,z,w,h,w,phase,color]);trunks.push([x,y+h*.14,z,.14,h*.28,.14,phase,0x665342]);
 }}
-batch(new THREE.ConeGeometry(.52,1,5),mat(0xffffff),trees);batch(boxGeo,mat(0xffffff),trunks);
+const crown=batch(new THREE.ConeGeometry(.52,1,5),mat(0xffffff),trees);
+crown.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+crown.computeBoundingSphere();crown.boundingSphere.radius+=1;
+const breeze=AlpenbahnPaper.wind(THREE,crown,trees);
+batch(boxGeo,mat(0xffffff),trunks);
 const rocks=[];for(let i=0;i<360;i++){const x=range(-238,238),z=range(-322,105),y=height(x,z);if(dtrack(x,z)<2.9||lakes.some(l=>y<l.y+.2&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||y>30)continue;const s=range(.25,1.35);rocks.push([x,y+.05,z,s,s*.57,s*.81,range(0,6.28),rand()>.5?0x9c9b7a:0x8c8a6e]);}batch(new THREE.DodecahedronGeometry(1,0),mat(0xffffff),rocks);
-const red=mat(0xbb4030), roof=mat(0xc9523e), redShade=mat(0xa63628), sill=mat(0x482f29),  windowTrim=mat(0xe4cfad), tyre=mat(0x343936), head=mat(0xffe6a3), tail=mat(0x682b25);
+const red=mat(0xad4938), roof=mat(0x9b5140), redShade=mat(0x963c32), sill=mat(0x482f29),  windowTrim=mat(0xe4cfad), tyre=mat(0x343936), head=mat(0xffe6a3), tail=mat(0x682b25);
 function chamfer(w,d,b){
  const s=new THREE.Shape(),a=w/2,k=d/2;
  s.moveTo(-a+b,-k);s.lineTo(a-b,-k);s.lineTo(a,-k+b);s.lineTo(a,k-b);s.lineTo(a-b,k);s.lineTo(-a+b,k);s.lineTo(-a,k-b);s.lineTo(-a,-k+b);s.closePath();
@@ -195,12 +199,14 @@ function weldVehicle(car){
 }
 // The waist is open at every window. The upper and lower shells and the
 // narrow pillars form the frame; a softly lit interior sits behind the openings.
+const {stock,sill:windowSill,lintel,ceiling,spacing}=AlpenbahnInterior;
+const paneWidth=.78,windowY=(windowSill+lintel)/2;
 function windowBand(car,material,w,d,windows,loco){
- const half=d/2-.24, end=d/2, x=w/2, z=windows.map(n=>[n-.228,n+.228]);
+ const half=d/2-.24, end=d/2, x=w/2, z=windows.map(n=>[n-paneWidth/2,n+paneWidth/2]);
  for(const side of [-1,1]){
   let from=-half;
   for(const [a,b] of [...z,[half,half]]){
-   if(a>from)box(car,material,side*(x-.027),1.065,(from+a)/2,.054,.31,a-from);
+   if(a>from)box(car,material,side*(x-.027),windowY,(from+a)/2,.054,lintel-windowSill,a-from);
    from=b;
   }
  }
@@ -209,34 +215,48 @@ function windowBand(car,material,w,d,windows,loco){
  for(const i of [0,1,2,4,5,6]){
   if(loco&&i===5)continue;
   const a=corners[i],b=corners[(i+1)%8];
-  for(const [p,y] of [[a,.91],[b,1.22],[b,.91],[a,.91],[a,1.22],[b,1.22]])vertices.push(p[0],y,p[1]);
+  for(const [p,y] of [[a,windowSill],[b,lintel],[b,windowSill],[a,windowSill],[a,lintel],[b,lintel]])vertices.push(p[0],y,p[1]);
  }
  const shell=new THREE.Mesh(geometry(vertices),material);shell.castShadow=true;shell.receiveShadow=true;car.add(shell);
 
 }
-const vehicles=[], windowLayout=[];
-for(let i=0;i<6;i++){
- const loco=i===0,w=loco?1.77:1.67,d=loco?4.00:3.64;
+const vehicles=[], liningStripe=mat(0xcfaa76), roofEdge=mat(0x773b31), folds=mat(0x853b32), hub=mat(0x827363);
+for(const [i,{w,d,windows}] of stock.entries()){
+ const loco=i===0,end=d/2;
  const car=new THREE.Group();scene.add(car);vehicles.push(car);
- box(car,sill,0,.37,0,w*.85,.23,d-.10);
- const material=loco?redShade:red, windows=Array.from({length:loco?3:4},(_,j)=>(j-(loco?2:3)/2)*(loco?.87:.70));
- windowLayout.push({w,windows});
- body(car,chamfer(w,d,.24),material,.46,.45);
- body(car,chamfer(w,d,.24),material,1.22,.23);
+ box(car,sill,0,.37,0,w*.84,.23,d-.10);
+ const material=loco?redShade:red;
+ body(car,chamfer(w,d,.24),material,.46,windowSill-.46);
+ body(car,chamfer(w,d,.24),material,lintel,ceiling+.017-lintel);
  windowBand(car,material,w,d,windows,loco);
- body(car,chamfer(w-.09,d-.03,.27),roof,1.43,.17);
- body(car,chamfer(w-.26,d-.26,.27),roof,1.59,.065);
+ body(car,chamfer(w+.04,d+.045,.27),roofEdge,ceiling,.075);
+ body(car,chamfer(w-.02,d-.05,.28),roof,ceiling+.073,.083);
+ body(car,chamfer(w-.33,d-.18,.29),roof,ceiling+.152,.075);
  for(const side of [-1,1]){
+  const x=side*(w/2+.011);
   for(const z of windows){
-   for(const y of [.91,1.22])box(car,windowTrim,side*(w/2+.003),y,z,.022,.032,.50,false);
-   for(const dz of [-.24,.24])box(car,windowTrim,side*(w/2+.003),1.065,z+dz,.022,.31,.024,false);
+   for(const y of [windowSill,lintel])box(car,windowTrim,x,y,z,.027,.039,paneWidth+.042,false);
+   for(const dz of [-paneWidth/2,paneWidth/2])box(car,windowTrim,x,windowY,z+dz,.027,lintel-windowSill,.032,false);
   }
-  box(car,redShade,side*(w/2+.011),.775,0,.024,.044,d-.55,false);
-  for(const z of [-1.12,1.12]){const m=new THREE.Mesh(wheelGeo,tyre);m.position.set(side*.68,.30,z);car.add(m);}
+  box(car,liningStripe,x,windowSill-.10,0,.025,.024,d-.51,false);
+  box(car,folds,x,.60,0,.024,.044,d-.51,false);
+  for(const z of [-end+.32,end-.32])box(car,folds,x,.78,z,.022,.31,.019,false);
+  for(const z of [-1.52,1.52]){
+   const m=new THREE.Mesh(wheelGeo,tyre);m.position.set(side*.68,.30,z);car.add(m);
+   box(car,hub,side*.758,.30,z,.036,.115,.115,false);
+  }
  }
- if(loco){for(const s of [-1,1])box(car,head,s*.48,.69,d*.51,.20,.14,.05,false);}
- if(i===5)for(const side of [-1,1])box(car,tail,side*.54,.72,-d*.507,.13,.11,.06,false);
- if(i<5)box(car,sill,0,.35,-d*.56,.31,.16,.51,false);
+ if(loco){
+  for(const y of [windowSill,lintel])box(car,windowTrim,0,y,end+.006,w-.49,.044,.032,false);
+  for(const x of [-.737,0,.737])box(car,windowTrim,x,windowY,end+.008,.035,lintel-windowSill,.038,false);
+  for(const side of [-1,1]){
+   box(car,roofEdge,side*.53,.80,end,.25,.175,.094);
+   box(car,head,side*.53,.81,end+.061,.18,.115,.044,false);
+  }
+  box(car,liningStripe,0,.67,end+.013,1.40,.037,.038,false);
+ }
+ if(i===5)for(const side of [-1,1])box(car,tail,side*.57,.76,-end-.027,.13,.11,.06,false);
+ if(i<stock.length-1)box(car,sill,0,.35,-end-.16,.31,.16,.51,false);
 }
 const interior=AlpenbahnInterior.create(THREE,box,mat,vehicles);
 for(const vehicle of vehicles)weldVehicle(vehicle);
@@ -268,15 +288,15 @@ let compact=false;function resize(){const w=world.clientWidth,h=world.clientHeig
 window.addEventListener('resize',resize);resize();
 function place(i,u){
  const p=loc(u),m=vehicles[i];
- const halfTruck=1.12/length,a=loc(u-halfTruck),b=loc(u+halfTruck);
+ const halfTruck=1.52/length,a=loc(u-halfTruck),b=loc(u+halfTruck);
  m.position.set(p.x,.02+p.y,p.z);
  m.rotation.set(-Math.atan2(b.y-a.y,Math.hypot(b.x-a.x,b.z-a.z)),Math.atan2(b.x-a.x,b.z-a.z),0,'YXZ');
 }
 const aim=V(),seatEye=V(),seatDirection=V(),up=V(0,1,0);
 function update(dt,elapsed){
  const u=service.at(elapsed).distance/length;
- for(let i=0;i<vehicles.length;i++)place(i,u-(i*4.13)/length);
- const mid=loc(u-9.9/length);
+ for(let i=0;i<vehicles.length;i++)place(i,u-(i*spacing)/length);
+ const mid=loc(u-2.5*spacing/length);
  guide.set(mid.x,mid.y+1.5,mid.z);
  const v=interior.views[view];
  if(v){
@@ -317,22 +337,22 @@ function lamp(parent,color,power,range,angle,position,target,resolution=0,penumb
 }
 const lamps=[];
 for(const [i,car] of vehicles.entries()){
- const {w,windows}=windowLayout[i];
+ const {w,windows}=stock[i];
  for(const side of [-1,1])for(const z of windows){
   const edge=(w/2+.021)*side;
-  lamps.push(lamp(car,0xffcb8b,4.3,5.3,.235,[edge,1.055,z],[edge+side*2.7,-.29,z],0,.36));
+  lamps.push(lamp(car,0xffcb8b,4.3,5.8,.235,[edge,windowY,z],[edge+side*2.7,-.29,z],0,.36));
  }
 }
 for(const side of [-1,1]){
- lamps.push(lamp(vehicles[0],0xffe5b7,415,39,.154,[side*.48,.69,2.075],[side*1.8,-1.2,17],1024,.44));
- lamps.push(lamp(vehicles.at(-1),0xff291b,2.9,3.7,.35,[side*.54,.72,-1.89],[side*.65,-.2,-4.8]));
+ lamps.push(lamp(vehicles[0],0xffe5b7,415,39,.154,[side*.53,.81,stock[0].d/2+.11],[side*1.8,-1.2,17],1024,.44));
+ lamps.push(lamp(vehicles.at(-1),0xff291b,2.9,3.7,.35,[side*.57,.76,-stock.at(-1).d/2-.06],[side*.65,-.2,-4.8]));
 }
 const platform=mat(0xb9a68a), platformFace=mat(0x8e7962), curb=mat(0xe4d2ad);
 const lampPost=mat(0x4c554d), lampBulb=mat(0xffe4a4);
 function platformStrip(st,inner,outer,y,color,edges=false){
  const pos=[];
  for(let i=0;i<32;i++){
-  const a=(st.at-25+i*29/32)/length,b=(st.at-25+(i+1)*29/32)/length;
+  const a=(st.at-30+i*34/32)/length,b=(st.at-30+(i+1)*34/32)/length;
   const [p,r,s,t]=[loc(a,st.side*inner),loc(a,st.side*outer),loc(b,st.side*inner),loc(b,st.side*outer)];
   const put=(v,h)=>pos.push(v.x,v.y+h,v.z);
   for(const v of [p,r,s,r,t,s])put(v,y);
@@ -344,9 +364,9 @@ function platformStrip(st,inner,outer,y,color,edges=false){
 }
 const signFace=mat(0x567469),wood=mat(0x80634c),wall=mat(0xdac6a0),shingle=mat(0x774632);
 for(const st of stops){
- platformStrip(st,1.13,st.width,.29,platformFace.color,true);
- platformStrip(st,1.15,st.width-.06,.303,platform.color);
- platformStrip(st,1.19,1.30,.31,curb.color);
+ platformStrip(st,1.19,st.width,.29,platformFace.color,true);
+ platformStrip(st,1.21,st.width-.06,.303,platform.color);
+ platformStrip(st,1.24,1.35,.31,curb.color);
  const place=(along,side)=>{
   const u=(st.at+along)/length,p=loc(u,side*st.side),t=track.getTangentAt(wrap(u)),g=new THREE.Group();
   g.position.set(p.x,p.y+.31,p.z);g.rotation.y=Math.atan2(t.x,t.z);scene.add(g);return g;
@@ -386,15 +406,22 @@ for(const st of stops){
  }
 }
 head.emissive.setHex(0xffdfac);tail.emissive.setHex(0xff3020);lampBulb.emissive.setHex(0xffca7d);
-// Lamps stay on. The ambient sunlight naturally changes their apparent contrast.
-head.emissiveIntensity=1.6;tail.emissiveIntensity=.59;lampBulb.emissiveIntensity=.92;
-interior.night(.76);
-for(const {light,power} of lamps)light.intensity=power;
+const lightFade=AlpenbahnLamps.fade(AlpenbahnSolar.clockAt(0));
+let lit=-1;
 function render(elapsed){
- lighting.update(elapsed+timeOffset,guide);
- for(const {light} of lamps){
-  if(light.castShadow&&light.parent===vehicles[0])light.shadow.needsUpdate=true;
+ const solarTime=elapsed+timeOffset;
+ lighting.update(solarTime,guide);
+ const power=lightFade(AlpenbahnSolar.clockAt(solarTime),elapsed);
+ if(power!==lit){
+  head.emissiveIntensity=power*1.6;tail.emissiveIntensity=power*.59;lampBulb.emissiveIntensity=power*.92;
+  interior.night(power);
+  for(const lamp of lamps)lamp.light.intensity=lamp.power*power;
+  lit=power;
  }
+ for(const {light} of lamps){
+  if(power>0&&light.castShadow&&light.parent===vehicles[0])light.shadow.needsUpdate=true;
+ }
+ breeze(elapsed);
  renderer.render(scene,camera);
 }
 const start=performance.now();let last=start,motionTime=0;

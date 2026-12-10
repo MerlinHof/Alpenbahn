@@ -19,9 +19,9 @@ Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/Me
 
 ## Licht und Kamera
 
-Ein Spieltag dauert **5 echte Minuten**. Die Sonnenbahn steht für **47,3° Nord** und eine feste Sonnendeklination von **+14°**: Die Sonne steigt im Osten auf, erreicht zu Mittag rund **57°** Höhe über dem Südhorizont und geht im Westen unter. Die Berge können sie je nach Blickwinkel verdecken. Schatten folgen der Sonne; in der Dämmerung wird das Licht wärmer, nachts erscheinen Sterne. Die Zug- und Bahnsteiglichter bleiben auch tagsüber an: Sanftes Licht fällt aus jedem Seitenfenster, zwei Scheinwerfer leuchten die Strecke aus, und am Zugschluss glimmen rote Lichter. Der Zug fährt bis zu 60 km/h. Auf jeder Runde hält er in **Alpensee**, **Seebrugg** und **Hochalm** jeweils fünf Sekunden und fährt sanft wieder an.
+Ein Spieltag dauert **5 echte Minuten**. Die Sonnenbahn steht für **47,3° Nord** und eine feste Sonnendeklination von **+14°**: Die Sonne steigt im Osten auf, erreicht zu Mittag rund **57°** Höhe über dem Südhorizont und geht im Westen unter. Die Berge können sie je nach Blickwinkel verdecken. Schatten folgen der Sonne; in der Dämmerung wird das Licht wärmer, nachts erscheinen Sterne. Die Zug- und Bahnsteiglichter leuchten von **16:00 bis 09:00 Uhr** und blenden in einer echten Sekunde ein oder aus: Sanftes Licht fällt aus jedem Seitenfenster, zwei Scheinwerfer leuchten die Strecke aus, und am Zugschluss glimmen rote Lichter. Der Zug fährt bis zu 60 km/h. Auf jeder Runde hält er in **Alpensee**, **Seebrugg** und **Hochalm** jeweils fünf Sekunden und fährt sanft wieder an.
 
-Der Kameradrehpunkt folgt immer dem Zug. Die Innenkameras sitzen direkt im Führerstand oder im mittleren Wagen; der Blick geht durch modellierte Fensteröffnungen. Die Seen schneiden als horizontale Wasserflächen durch die tieferen Teile der Landschaft.
+Der Kameradrehpunkt folgt immer dem Zug. Die Innenkameras sitzen direkt im Führerstand oder im mittleren Wagen; der Blick geht durch große Fensteröffnungen. Die Wagen haben einen eigenen Boden, eine hohe Decke, gepolsterte Sitze und Gepäckablagen. Feine Papierfasern und im Wind schwingende Baumkronen beleben das Diorama. Die Seen schneiden als horizontale Wasserflächen durch die tieferen Teile der Landschaft.
 
 ## Projekt
 
@@ -31,6 +31,8 @@ Der Kameradrehpunkt folgt immer dem Zug. Die Innenkameras sitzen direkt im Führ
 - `src/motion.js` – Bremsen, Halt und Anfahrt an der Station
 - `src/route.js` – Streckenprofil, Haltestellen und Seen
 - `src/interior.js` – Führerstand, Sitzwagen und Innenkameras
+- `src/paper.js` – Papieroberflächen und Wind in den Baumkronen
+- `src/lamps.js` – Lichtzeiten und weiche Übergänge
 - `src/solar.js` – Spieluhr und Sonnenposition
 - `src/light.js` – Himmel, Schatten und Lichtstimmung
 - `vendor/` – mitgeliefertes Three.js (MIT, Lizenz separat)
