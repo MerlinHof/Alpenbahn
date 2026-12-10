@@ -6,7 +6,7 @@ function rand(){seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/42
 const range=(a,b)=>mix(a,b,rand());
 const world=q('world');
 let renderer;
-try {renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});} catch {q('assist').hidden=false;return;}
+try {renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});} catch {q('assist').hidden=false;window.alpenbahnReady?.();return;}
 renderer.setClearColor(0xa6bbb3);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
 world.append(renderer.domElement);
@@ -30,25 +30,28 @@ const aperture=AlpenbahnAperture.create(THREE);
 const corridor=new Map(),cell=10,key=(x,z)=>x+':'+z;
 for(const [i,p] of route.entries()){
  const b=route[(i+1)%route.length],k=key(Math.floor(p.x/cell),Math.floor(p.z/cell));
- if(!corridor.has(k))corridor.set(k,[]);corridor.get(k).push([p,b]);
+ if(!corridor.has(k))corridor.set(k,[]);corridor.get(k).push([p,b,i]);
 }
 function nearTrack(x,z){
- const cx=Math.floor(x/cell),cz=Math.floor(z/cell);let d2=19*19,railY=null;
+ const cx=Math.floor(x/cell),cz=Math.floor(z/cell);let d2=19*19,railY=null,along=null,signed=0;
  for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){
   const bin=corridor.get(key(cx+dx,cz+dz));if(!bin)continue;
-  for(const [a,b] of bin){
+  for(const [a,b,i] of bin){
    const ex=b.x-a.x,ez=b.z-a.z,u=clamp(((x-a.x)*ex+(z-a.z)*ez)/(ex*ex+ez*ez),0,1);
    const d=(a.x+u*ex-x)**2+(a.z+u*ez-z)**2;
-   if(d<d2){d2=d;railY=mix(a.y,b.y,u);}
+   if(d<d2){d2=d;railY=mix(a.y,b.y,u);along=(i+u)*length/samples;signed=(ex*(z-a.z)-ez*(x-a.x))/Math.hypot(ex,ez);}
   }
  }
- return {dist:Math.sqrt(d2),railY};
+ return {dist:Math.sqrt(d2),railY,along,signed};
 }
 const dtrack=(x,z)=>nearTrack(x,z).dist;
 function height(x,z){
- const y=terrain.height(x,z),{dist,railY}=nearTrack(x,z);
- if(railY===null||dist>=5.2||tunnel.inside({x,z})||terrain.waterAt(x,z,y))return y;
- return mix(Math.min(y,railY-.38),y,smooth(1.95,5.2,dist));
+ const y=terrain.height(x,z),near=nearTrack(x,z),{dist,railY}=near;
+ if(railY===null||tunnel.inside({x,z})||terrain.waterAt(x,z,y))return y;
+ let ground=mix(Math.min(y,railY-.38),y,smooth(1.95,5.2,dist));
+ const bay=stationBay(near);
+ if(bay)ground=mix(ground,Math.min(ground,railY-.07),bay);
+ return ground;
 }
 const stops=stations.map(st=>{
  const [x,z]=st.point;
@@ -56,7 +59,20 @@ const stops=stations.map(st=>{
  return {...st,at:index*length/samples};
 });
 const service=AlpenbahnMotion.service(length,stops.map(st=>st.at),stops[0].at-AlpenbahnMotion.CRUISE*AlpenbahnMotion.BRAKE_SECONDS/2-13);
-const platformSite=(x,z)=>stops.some(st=>Math.hypot(x-st.point[0],z-st.point[1])<26&&dtrack(x,z)<9);
+function stationBay({along,signed}){
+ if(along===null)return 0;
+ let mask=0;
+ for(const st of stops){
+  const delta=((along-st.at+length*1.5)%length)-length*.5;
+  if(delta< -34.5||delta>8.5)continue;
+  const side=signed*st.side;
+  if(side<.30||side>st.width+2.9)continue;
+  mask=Math.max(mask,smooth(-34.5,-30.8,delta)*(1-smooth(4.8,8.5,delta))*
+   smooth(.30,.86,side)*(1-smooth(st.width+.62,st.width+2.9,side)));
+ }
+ return mask;
+}
+const platformSite=(x,z)=>stationBay(nearTrack(x,z))>.04;
 const palette={grass:[0x899d5d,0x8c9f5e,0x8b9e5d,0x90a262,0x869b5b,0x8da05e,0x87995b], rock:[0xb09677,0xab9b82,0xb6a48b,0xbeaa8f,0x948878,0xc0ad92],snow:[0xf6efdc,0xf5ecd9,0xeee7d7,0xe4e9e3],scree:[0x9b9f70,0xa8ac80,0xa2a07a,0xa8a184]};
 const clr=c=>new THREE.Color(c);
 function faceColor(a,b,c,detail){
@@ -76,7 +92,7 @@ function ground(){
  for(let j=0;j<=Z;j++)for(let i=0;i<=X;i++){const x=left+i*step+(i&&i<X?range(-.88,.88):0), z=front+j*step+(j&&j<Z?range(-.88,.88):0);pts.push([x,height(x,z),z]);}
  const batches=Array.from({length:Math.ceil(X/24)*Math.ceil(Z/24)},()=>({pos:[],col:[]}));
  const across=Math.ceil(X/24);
- const midpoint=(a,b)=>{const x=(a[0]+b[0])/2,z=(a[2]+b[2])/2;return [x,dtrack(x,z)<5.9?height(x,z):(a[1]+b[1])/2,z];};
+ const midpoint=(a,b)=>{const x=(a[0]+b[0])/2,z=(a[2]+b[2])/2;return [x,(dtrack(x,z)<5.9||platformSite(x,z))?height(x,z):(a[1]+b[1])/2,z];};
  function tri(batch,a,b,c,detail){
   if(detail>0){
    const d=midpoint(a,b),e=midpoint(b,c),f=midpoint(c,a);
@@ -86,7 +102,9 @@ function ground(){
  }
  for(let j=0;j<Z;j++)for(let i=0;i<X;i++){
   const k=j*(X+1)+i,a=pts[k],b=pts[k+1],c=pts[k+X+1],d=pts[k+X+2],batch=batches[Math.floor(j/24)*across+Math.floor(i/24)];
-  const detail=dtrack((a[0]+d[0])/2,(a[2]+d[2])/2)<8.7?2:0;
+  const centerX=(a[0]+d[0])/2,centerZ=(a[2]+d[2])/2;
+  const near=nearTrack(centerX,centerZ);
+  const detail=near.dist<9.5||stationBay(near)>.0?2:0;
   if(rand()>.5){tri(batch,a,c,b,detail);tri(batch,c,d,b,detail);}else{tri(batch,a,c,d,detail);tri(batch,a,d,b,detail);}
  }
  const material=tunnel.clip(aperture.enable(AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}),.12)));
@@ -233,6 +251,15 @@ function weldVehicle(car){
 // narrow pillars form the frame; a softly lit interior sits behind the openings.
 const {stock,sill:windowSill,lintel,ceiling,spacing}=AlpenbahnInterior;
 const paneWidth=.78,windowY=(windowSill+lintel)/2;
+function lowerShell(car,material,w,d){
+ const x=w/2,end=d/2,bevel=.24;
+ const ring=[[-x,-end+bevel],[-x+bevel,-end],[x-bevel,-end],[x,-end+bevel],[x,end-bevel],[x-bevel,end],[-x+bevel,end],[-x,end-bevel]];
+ for(const [i,[ax,az]] of ring.entries()){
+  const [bx,bz]=ring[(i+1)%ring.length],dx=bx-ax,dz=bz-az;
+  const m=box(car,material,(ax+bx)/2,.46+(windowSill-.46)/2,(az+bz)/2,.056,windowSill-.46,Math.hypot(dx,dz)+.035);
+  m.rotation.y=Math.atan2(dx,dz);
+ }
+}
 function windowBand(car,material,w,d,windows,loco){
  const half=d/2-.24, end=d/2, x=w/2, z=windows.map(n=>[n-paneWidth/2,n+paneWidth/2]);
  for(const side of [-1,1]){
@@ -258,7 +285,7 @@ for(const [i,{w,d,windows}] of stock.entries()){
  const car=new THREE.Group();scene.add(car);vehicles.push(car);
  box(car,sill,0,.37,0,w*.84,.23,d-.10);
  const material=loco?redShade:red;
- body(car,chamfer(w,d,.24),material,.46,windowSill-.46);
+ lowerShell(car,material,w,d);
  body(car,chamfer(w,d,.24),material,lintel,ceiling+.017-lintel);
  windowBand(car,material,w,d,windows,loco);
  body(car,chamfer(w+.04,d+.045,.27),roofEdge,ceiling,.075);
@@ -292,11 +319,11 @@ for(const [i,{w,d,windows}] of stock.entries()){
 }
 const interior=AlpenbahnInterior.create(THREE,box,mat,vehicles);
 for(const vehicle of vehicles)weldVehicle(vehicle);
-let view=0,yaw=0,pitch=0;
+let view=0;const seatLook=AlpenbahnLook.create();
 const names=['Außenansicht','Führerstand','Fenster links','Fenster rechts'];
 const cameraButton=q('camera-button');
 cameraButton.addEventListener('click',()=>{
- view=(view+1)%interior.views.length;yaw=0;pitch=0;initialized=false;
+ view=(view+1)%interior.views.length;seatLook.reset();initialized=false;
  q('view-name').textContent=names[view];
  cameraButton.title=names[view]+' · Nächste Ansicht: '+names[(view+1)%names.length];
  cameraButton.setAttribute('aria-label','Kamera wechseln. Aktuell: '+names[view]);
@@ -309,7 +336,7 @@ const pointers=new Map(),canvas=renderer.domElement;
 function pinch(){const p=[...pointers.values()];return p.length===2?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0}
 canvas.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,pan:e.button===2||e.button===1||e.shiftKey});canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener('pointermove',e=>{const p=pointers.get(e.pointerId);if(!p)return;const d=pinch(),dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
- if(view){if(pointers.size===1){yaw=clamp(yaw-dx*.003,-.58,.58);pitch=clamp(pitch+dy*.003,-.25,.25);}return;}
+ if(view){if(pointers.size===1)seatLook.drag(dx,dy,Math.min(canvas.clientWidth,canvas.clientHeight),view===1);return;}
  if(pointers.size===2){if(d>4){zoom=clamp(zoom*d/Math.max(4,pinch()),.43,1.64);panX=clamp(panX-dx*.0014,-.17,.17);panY=clamp(panY+dy*.0014,-.12,.12);}}
  else if(pointers.size===1){if(p.pan||e.shiftKey){panX=clamp(panX-dx*.003,-.17,.17);panY=clamp(panY+dy*.003,-.12,.12);}else{azimuth-=dx*.006;elevation=clamp(elevation+dy*.004,-.20,.52);}}
 });
@@ -324,7 +351,7 @@ function place(i,u){
  m.position.set(p.x,.02+p.y,p.z);
  m.rotation.set(-Math.atan2(b.y-a.y,Math.hypot(b.x-a.x,b.z-a.z)),Math.atan2(b.x-a.x,b.z-a.z),0,'YXZ');
 }
-const aim=V(),seatEye=V(),seatDirection=V(),up=V(0,1,0);
+const aim=V(),seatEye=V(),seatDirection=V();
 function update(dt,elapsed){
  const u=service.at(elapsed).distance/length;
  for(let i=0;i<vehicles.length;i++)place(i,u-(i*spacing)/length);
@@ -334,8 +361,8 @@ function update(dt,elapsed){
  if(v){
   const car=vehicles[v.car];car.updateMatrixWorld(true);
   camera.position.copy(car.localToWorld(seatEye.set(...v.eye)));
-  seatDirection.set(...v.aim).sub(seatEye).applyAxisAngle(up,yaw);
-  seatDirection.y+=pitch;
+  seatDirection.set(...v.aim).sub(seatEye);
+  seatDirection.set(...seatLook.direction(dt,seatDirection.x,seatDirection.y,seatDirection.z));
   camera.lookAt(car.localToWorld(aim.copy(seatEye).add(seatDirection)));
   camera.fov=v.fov+(compact?7:0);camera.updateProjectionMatrix();return;
  }
@@ -379,7 +406,7 @@ function platformStrip(st,inner,outer,y,color,edges=false){
  for(let i=0;i<32;i++){
   const a=(st.at-30+i*34/32)/length,b=(st.at-30+(i+1)*34/32)/length;
   const [p,r,s,t]=[loc(a,st.side*inner),loc(a,st.side*outer),loc(b,st.side*inner),loc(b,st.side*outer)];
-  const put=(v,h)=>pos.push(v.x,v.y+h,v.z);
+  const put=(v,h)=>pos.push(v.x,h===-.44?Math.min(v.y-.22,height(v.x,v.z)-.07):v.y+h,v.z);
   for(const v of [p,r,s,r,t,s])put(v,y);
   if(edges)for(const [c,d] of [[p,s],[t,r]]){put(c,y);put(d,y);put(c,-.44);put(d,y);put(d,-.44);put(c,-.44);}
   if(edges&&(i===0||i===31)){const [c,d]=i===0?[r,p]:[s,t];put(c,y);put(d,y);put(c,-.44);put(d,y);put(d,-.44);put(c,-.44);}
@@ -396,11 +423,18 @@ for(const st of stops){
   const u=(st.at+along)/length,p=loc(u,side*st.side),t=track.getTangentAt(wrap(u)),g=new THREE.Group();
   g.position.set(p.x,p.y+.31,p.z);g.rotation.y=Math.atan2(t.x,t.z);scene.add(g);return g;
  };
- for(const along of [-19,-4]){
-  const g=place(along,st.width-.33);
-  box(g,lampPost,0,1.38,0,.085,2.76,.085);box(g,lampPost,0,2.73,0,.38,.08,.28);
-  box(g,lampBulb,0,2.65,0,.24,.085,.20,false);
-  lamps.push(lamp(g,0xffcb8c,62,11,.70,[0,2.60,0],[st.side*.9,-.14,0],768,.48));
+ for(const along of [-27,-20,-15,-5,2]){
+  const g=place(along,st.width-.43);
+  const round=(material,x,y,top,bottom,h,casts=true)=>{
+   const m=new THREE.Mesh(new THREE.CylinderGeometry(top,bottom,h,12),material);
+   m.position.set(x,y,0);m.castShadow=casts;m.receiveShadow=true;g.add(m);
+  };
+  round(lampPost,0,.13,.087,.135,.26);round(lampPost,0,1.43,.040,.057,2.52);
+  // Overhang the platform rather than placing the lamp directly over its post.
+  box(g,lampPost,st.side*.21,2.67,0,.44,.049,.048,false);
+  const x=st.side*.44;
+  round(lampPost,x,2.655,.105,.23,.105);round(lampBulb,x,2.576,.177,.14,.057,false);
+  lamps.push(lamp(g,0xffcb8c,51,13,.83,[x,2.51,0],[st.side*.85,-.22,0],256,.59));
  }
  const bench=place(-10.8,st.width-.65);
  for(const z of [-.72,.72]){box(bench,lampPost,0,.19,z,.36,.38,.08);box(bench,lampPost,-st.side*.18,.44,z,.065,.69,.08);}
@@ -460,5 +494,5 @@ function frame(now){
  const dt=Math.min(.15,Math.max(0,(now-last)/1000));last=now;
  motionTime+=dt;update(dt,motionTime);render((now-start)/1000);requestAnimationFrame(frame);
 }
-update(0,0);render(0);requestAnimationFrame(frame);
+update(0,0);render(0);window.alpenbahnReady?.();requestAnimationFrame(frame);
 })();

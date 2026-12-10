@@ -1,0 +1,24 @@
+(function(root){
+ 'use strict';
+ function create(){
+  let yaw=0,pitch=0,wantYaw=0,wantPitch=0;
+  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  return {
+   reset(){yaw=pitch=wantYaw=wantPitch=0;},
+   drag(dx,dy,span,isCab){
+    if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
+    const gain=1.65/Math.max(170,span);
+    wantYaw=clamp(wantYaw-dx*gain,isCab?-1.27:-2.06,isCab?1.27:2.06);
+    wantPitch=clamp(wantPitch+dy*gain,-1.03,.79);
+   },
+   direction(dt,x,y,z){
+    const blend=1-Math.exp(-Math.max(0,dt)*20);
+    yaw+=(wantYaw-yaw)*blend; pitch+=(wantPitch-pitch)*blend;
+    const az=Math.atan2(x,z)+yaw,el=clamp(Math.atan2(y,Math.hypot(x,z))+pitch,-1.24,1.10);
+    return [Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)];
+   }
+  };
+ }
+ const api={create};
+ if(typeof module==='object')module.exports=api;else root.AlpenbahnLook=api;
+})(globalThis);

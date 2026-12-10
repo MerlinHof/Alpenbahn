@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Alpenbahn</title>
-<link rel="stylesheet" href="./styles/main.css?v=3">
+<link rel="stylesheet" href="./styles/main.css?v=8">
 </head>
-<body><main id="world" aria-label="Interaktive 3D-Alpenlandschaft"></main>
+<body class="loading"><main id="world" aria-label="Interaktive 3D-Alpenlandschaft"></main>
 <div class="toolbar">
 <button id="clock-button" type="button" aria-label="Eine Stunde vorspulen" title="+1 Spielstunde">
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><time id="clock">09:00</time>
@@ -15,18 +15,75 @@
 </div>
 <div class="assist" id="assist" hidden><div class="panel error"><strong>3D-Ansicht nicht verfügbar</strong>Öffne Alpenbahn in einem Browser mit aktiviertem WebGL.</div></div>
 
-<script src="./vendor/three.min.js"></script>
-<script src="./src/solar.js"></script>
-<script src="./src/light.js?v=3"></script>
-<script src="./src/motion.js?v=3"></script>
-<script src="./src/route.js?v=5"></script>
-<script src="./src/interior.js?v=7"></script>
-<script src="./src/paper.js"></script>
-<script src="./src/lamps.js"></script>
-<script src="./src/terrain.js"></script>
-<script src="./src/alignment.js?v=6"></script>
-<script src="./src/wildlife.js"></script>
-<script src="./src/aperture.js?v=7"></script>
-<script src="./src/tunnel.js"></script>
-<script src="./src/main.js?v=6"></script>
+<section id="loading" role="status" aria-live="polite">
+ <div class="loading-card">
+  <svg width="244" height="90" viewBox="0 0 244 90" aria-hidden="true">
+   <path fill="#d2a970" d="M183 9a13 13 0 1 1 0 26 13 13 0 0 1 0-26Z"/>
+   <path fill="#a4ac7b" d="m0 72 45-42 21 21 44-46 65 64 28-28 41 34v13H0Z"/>
+   <path fill="#7c8969" d="m0 76 45-18 25 14 42-19 25 18 42-8 65 12v15H0Z"/>
+   <path stroke="#514d3c" stroke-width="2" d="M62 79h112"/>
+   <path fill="#a74e3d" d="M70 57h35v19H70zm38 0h39v19h-39zm42 0h18l7 7v12h-25z"/>
+   <path fill="#e7d6a9" d="M75 61h8v6h-8zm15 0h8v6h-8zm23 0h8v6h-8zm15 0h9v6h-9zm27 0h7l5 6h-12z"/>
+  </svg>
+  <h1>Alpenbahn</h1>
+  <p id="load-status">Die Fahrt beginnt gleich …</p>
+  <progress id="load-progress" aria-label="Ladefortschritt"></progress>
+  <noscript>Zum Mitfahren muss JavaScript aktiviert sein.</noscript>
+ </div>
+</section>
+<script>
+(() => {
+ const jobs = [
+  "./vendor/three.min.js",
+  "./src/solar.js",
+  "./src/light.js?v=3",
+  "./src/motion.js?v=3",
+  "./src/route.js?v=5",
+  "./src/interior.js?v=8",
+  "./src/paper.js",
+  "./src/lamps.js",
+  "./src/terrain.js",
+  "./src/alignment.js?v=8",
+  "./src/wildlife.js",
+  "./src/aperture.js?v=7",
+  "./src/tunnel.js?v=8",
+  "./src/look.js",
+  "./src/main.js?v=8"
+];
+ const status=document.getElementById('load-status'), progress=document.getElementById('load-progress');
+ let failure;
+ window.alpenbahnReady=()=>{
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   document.body.classList.remove('loading');
+   document.getElementById('loading').hidden=true;
+  }));
+ };
+ function script(src){
+  return new Promise((resolve,reject)=>{
+   const node=document.createElement('script');node.src=src;node.onload=resolve;node.onerror=()=>reject(new Error(src));
+   document.head.append(node);
+  });
+ }
+ async function start(){
+  const error=e=>{failure=e.error??new Error(e.message);};
+  window.addEventListener('error',error);
+  try{
+   progress.max=jobs.length;progress.value=0;
+   for(const [i,src] of jobs.entries()){
+    if(i===jobs.length-1){
+     status.textContent='Landschaft und Zug werden aufgebaut …';
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    }
+    await script(src);
+    if(failure)throw failure;
+    progress.value=i+1;
+   }
+  }catch(e){
+   console.error(e);progress.hidden=true;status.textContent='Alpenbahn konnte nicht geladen werden. Bitte lade die Seite neu.';
+  }finally{window.removeEventListener('error',error);}
+ }
+ // Let the document finish loading and paint the lightweight screen first.
+ window.addEventListener('load',()=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(start,0))),{once:true});
+})();
+</script>
 </body></html>

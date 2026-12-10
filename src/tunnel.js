@@ -7,7 +7,7 @@
   let start=0,end=0;
   for(let d=0;d<length;d+=.5){
    const p=track.getPointAt(d/length);
-   if(p.x< -142&&p.z>=-107&&p.z<=-71){if(!start)start=d;end=d;}
+   if(p.x< -142&&p.z>=-110&&p.z<=-67){if(!start)start=d;end=d;}
   }
   const n=Math.ceil((end-start)/3);
   for(let i=0;i<=n;i++)points.push(track.getPointAt((start+i*(end-start)/n)/length));
@@ -22,10 +22,10 @@
      float u=clamp(dot(p.xz-a.xz,e)/dot(e,e),0.,1.);
      vec3 q=p-mix(a,b,u);
      float n=length(q.xz), r=max(0.,q.y-1.42);
-     return q.y>-.68 && n*n+r*r<2.14*2.14;
+     return q.y>-.68 && n*n+r*r<2.58*2.58;
    }
    void clipBore(vec3 p){
-     if(p.x<${(loX-2.2).toFixed(4)}||p.x>${(hiX+2.2).toFixed(4)}||p.z<${(loZ-2.2).toFixed(4)}||p.z>${(hiZ+2.2).toFixed(4)}) return;
+     if(p.x<${(loX-3.1).toFixed(4)}||p.x>${(hiX+3.1).toFixed(4)}||p.z<${(loZ-3.1).toFixed(4)}||p.z>${(hiZ+3.1).toFixed(4)}) return;
      ${lines}
    }
   `;
@@ -39,23 +39,33 @@
    material.customProgramCacheKey=()=>key+':ridgeBore';
    return material;
   }
-  const inside=p=>p.x>loX-2.25&&p.x<hiX+2.25&&p.z>loZ+.55&&p.z<hiZ-.55;
+  const inside=p=>p.x>loX-3.15&&p.x<hiX+3.15&&p.z>loZ+.55&&p.z<hiZ-.55;
   function build(scene,geometry,mat,box,loc){
-   const ring=[[-1.85,-.29],[-1.85,1.42]];
-   for(let j=1;j<=9;j++){const a=Math.PI*j/9;ring.push([-1.85*Math.cos(a),1.42+1.85*Math.sin(a)]);}
-   ring.push([1.85,-.29]);
+   const ring=radius=>{
+    const out=[[-radius,-.36],[-radius,1.42]];
+    for(let j=1;j<=16;j++){const a=Math.PI*j/16;out.push([-radius*Math.cos(a),1.42+radius*Math.sin(a)]);}
+    out.push([radius,-.36]);return out;
+   };
+   const inner=ring(2.14),outer=ring(2.94);
    const point=(d,[x,y])=>{const p=loc(d/length,x);return [p.x,p.y+y,p.z];};
-   const coords=[];
-   // A narrow overlap beyond each portal covers the seam at the rock face.
-   for(let d=start;d<end;d+=1.35){
-    for(let i=1;i<ring.length;i++){
-     const a=point(d,ring[i-1]),b=point(d,ring[i]),c=point(Math.min(end,d+1.35),ring[i-1]),e=point(Math.min(end,d+1.35),ring[i]);
-     coords.push(...a,...c,...b,...c,...e,...b);
+   const coords=[],masonry=[];
+   const quad=(mesh,a,b,c,d)=>mesh.push(...a,...c,...b,...c,...d,...b);
+   for(let d=start;d<end;d+=1){
+    const t=Math.min(end,d+1);
+    for(let i=1;i<inner.length;i++){
+     quad(coords,point(d,inner[i-1]),point(d,inner[i]),point(t,inner[i-1]),point(t,inner[i]));
+     quad(masonry,point(d,outer[i-1]),point(d,outer[i]),point(t,outer[i-1]),point(t,outer[i]));
     }
    }
+   for(const d of [start,end]){
+    // Close the arch between the inner and outer rings; the outer edge overlaps uncut rock.
+    for(let i=1;i<inner.length;i++)quad(masonry,point(d,inner[i-1]),point(d,inner[i]),point(d,outer[i-1]),point(d,outer[i]));
+   }
+   const stoneMat=mat(0x887d6a);stoneMat.side=THREE.DoubleSide;
+   const stoneShell=new THREE.Mesh(geometry(masonry),stoneMat);stoneShell.castShadow=true;stoneShell.receiveShadow=true;scene.add(stoneShell);
    const ballast=[];
    for(let d=start-.8;d<end+.8;d+=.65){
-    const t=Math.min(end+.8,d+.65),a=point(d,[-2.23,-.27]),b=point(d,[2.23,-.27]),c=point(t,[-2.23,-.27]),e=point(t,[2.23,-.27]);
+    const t=Math.min(end+.8,d+.65),a=point(d,[-2.68,-.27]),b=point(d,[2.68,-.27]),c=point(t,[-2.68,-.27]),e=point(t,[2.68,-.27]);
     ballast.push(...a,...c,...b,...c,...e,...b);
    }
    const floorMat=mat(0x615849);floorMat.side=THREE.DoubleSide;
@@ -66,14 +76,14 @@
    for(const d of [start,end]){
     const p=loc(d/length),t=track.getTangentAt(d/length),g=new THREE.Group();
     g.position.copy(p);g.rotation.y=Math.atan2(t.x,t.z);scene.add(g);
-    for(const side of [-1,1])for(let i=0;i<4;i++)box(g,stones[i%3],side*2.0,.07+i*.40,0,.37,.40,.62);
+    for(const side of [-1,1])for(let i=0;i<4;i++)box(g,stones[i%3],side*2.36,.07+i*.40,0,.37,.40,.62);
     for(let j=0;j<11;j++){
      const a=(j+.5)/11*Math.PI;
-     const m=box(g,stones[j%3],2.01*Math.cos(a),1.42+2.01*Math.sin(a),0,.41,.42,.64);
+     const m=box(g,stones[j%3],2.34*Math.cos(a),1.42+2.34*Math.sin(a),0,.41,.42,.64);
      m.rotation.z=a-Math.PI/2;
     }
-    box(g,coping,0,3.54,0,1.86,.19,.75);
-    box(g,plaque,0,3.38,-.37,.64,.20,.045);
+    box(g,coping,0,3.97,0,1.86,.19,.75);
+    box(g,plaque,0,3.81,-.37,.64,.20,.045);
    }
   }
   function approaching(p){

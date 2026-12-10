@@ -6,7 +6,7 @@
 
 <strong><a href="https://merlinhof.github.io/Alpenbahn/" target="_blank" rel="noopener noreferrer">Alpenbahn direkt im Browser spielen</a></strong>
 
-Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/MerlinHof/Alpenbahn/archive/refs/heads/main.zip) und **`index.html`** in einem Browser mit WebGL öffnen. Kein Build, Server oder Internetzugang nötig.
+Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/MerlinHof/Alpenbahn/archive/refs/heads/main.zip) und **`index.html`** in einem Browser mit WebGL öffnen. Kein Build, Server oder Internetzugang nötig. Der Ladebildschirm erscheint, bevor die 3D-Szene geladen und aufgebaut wird.
 
 | Steuerung | Aktion |
 | --- | --- |
@@ -36,6 +36,7 @@ Der Kameradrehpunkt folgt immer dem Zug. Die Innenkameras sitzen direkt im Führ
 - `src/interior.js` – Führerstand, Sitzwagen und Innenkameras
 - `src/paper.js` – Papieroberflächen und Wind in den Baumkronen
 - `src/lamps.js` – Lichtzeiten und weiche Übergänge
+- `src/look.js` – sanftes Umschauen im Zug
 - `src/tunnel.js` – Felsentunnel und gemauerte Portale
 - `src/aperture.js` – Lichtbänder und rechteckige Fensteröffnungen
 - `src/solar.js` – Spieluhr und Sonnenposition

@@ -55,14 +55,65 @@
    return v(x/w,0,z/w);
   });
   const distances=horizontal.map((p,i)=>p.distanceTo(horizontal[(i+1)%n]));
+  const ridge=p=>p.x< -139&&p.z>=-110&&p.z<=-67;
   const raw=horizontal.map((p,i)=>picked[i].bridge?2.45:terrain.height(p.x,p.z)+BED);
   let profile=raw.map((y,i)=>(y*3+raw[(i+n-1)%n]+raw[(i+1)%n])/5);
-  for(let cycle=0;cycle<220;cycle++){
-   for(let i=0;i<n;i++){
-    const j=(i+1)%n,d=distances[i]*MAX_GRADE*.81,diff=profile[j]-profile[i];
-    if(Math.abs(diff)>d){const excess=(diff-Math.sign(diff)*d)*.5;profile[i]+=excess;profile[j]-=excess;}
+  const ascent=MAX_GRADE*.76;
+  function limitGrade(target){
+   for(let cycle=0;cycle<180;cycle++){
+    for(let i=0;i<n;i++){
+     const j=(i+1)%n,d=distances[i]*ascent,diff=target[j]-target[i];
+     if(Math.abs(diff)>d){const excess=(diff-Math.sign(diff)*d)*.5;target[i]+=excess;target[j]-=excess;}
+    }
    }
   }
+  limitGrade(profile);
+  const surveyed=profile.slice();
+  const stations=typeof module==='object'?require('./route.js').stations:root.AlpenbahnRoute.stations;
+  const indexes=stations.map(st=>{
+   const [x,z]=st.point;
+   return horizontal.reduce((best,p,i)=>(p.x-x)**2+(p.z-z)**2<(horizontal[best].x-x)**2+(horizontal[best].z-z)**2?i:best,0);
+  });
+  const targets=profile.map((y,i)=>{
+   const p=horizontal[i];
+   if(picked[i].bridge||ridge(p))return y;
+   const prev=horizontal[(i-1+n)%n],next=horizontal[(i+1)%n],dx=next.x-prev.x,dz=next.z-prev.z;
+   const f=Math.hypot(dx,dz)||1;
+   let needed=Math.min(y+2.35,(raw[(i+n-1)%n]+raw[i]*2+raw[(i+1)%n])*.25-.16);
+   indexes.forEach((start,k)=>{
+    const step=(i-start+n)%n,Delta=step>n/2?step-n:step,st=stations[k];
+    if(Delta< -7||Delta>1)return;
+    for(const edge of [1.8,st.width*.56,st.width]){
+     const x=p.x-dz/f*edge*st.side,z=p.z+dx/f*edge*st.side;
+     if(!terrain.waterAt(x,z))needed=Math.max(needed,Math.min(y+2.55,terrain.height(x,z)+.02));
+    }
+   });
+   return Math.max(y,needed);
+  });
+  // Carry each higher shelf's approach backward and forward at a capped grade.
+  // Leave the surveyed reservoir deck and ridge tunnel at their existing levels.
+  for(let cycle=0;cycle<2;cycle++){
+   for(let i=0;i<n;i++){
+    const j=(i+1)%n;
+    targets[j]=Math.max(targets[j],targets[i]-distances[i]*ascent);
+   }
+   for(let i=n-1;i>=0;i--){
+    const j=(i+1)%n;
+    targets[i]=Math.max(targets[i],targets[j]-distances[i]*ascent);
+   }
+  }
+  profile=targets.map((y,i)=>{
+   const p=horizontal[i];
+   let nearby=Infinity;
+   for(let j=-13;j<=13;j++){
+    const k=(i+j+n)%n;
+    if(picked[k].bridge||ridge(horizontal[k]))nearby=Math.min(nearby,Math.abs(j));
+   }
+   const f=Math.min(1,nearby/10);
+   return surveyed[i]+(y-surveyed[i])*f*f*(3-2*f);
+  });
+  for(let pass=0;pass<3;pass++)profile=profile.map((y,i)=>(2*y+profile[(i+n-1)%n]+profile[(i+1)%n])*.25);
+  limitGrade(profile);
   horizontal.forEach((p,i)=>p.y=profile[i]);
   return new THREE.CatmullRomCurve3(horizontal,true,'centripetal');
  }
