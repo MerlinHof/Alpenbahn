@@ -345,11 +345,16 @@ function steamEngine(car,w,d){
  box(car,brass,.037,1.358,2.426,.154,.034,.025,false).rotation.z=.62;
  for(const y of [1.115,1.504])box(car,iron,-.355,y,2.39,.18,.047,.05);
  // Tapered chimney with a rolled lip, two domes and twin safety valves.
- turned(enamel,0,1.875,1.79,.215,.255,.17);
+ // Lower the saddle into the round smokebox: the flange meets the
+ // surface across its full width, not just at the top centerline.
+ turned(enamel,0,1.820,1.79,.195,.242,.23);
+ turned(iron,0,1.751,1.79,.246,.254,.067);
  turned(enamel,0,2.251,1.79,.131,.184,.69);
  turned(iron,0,2.596,1.79,.191,.144,.105);
  turned(enamel,0,2.658,1.79,.193,.193,.029);
- turned(enamel,0,2.673,1.79,.124,.124,.009);
+ const lip=new THREE.Mesh(new THREE.RingGeometry(.128,.194,16),iron);
+ lip.rotation.x=-Math.PI/2;lip.position.set(0,2.675,1.79);car.add(lip);
+ turned(mat(0x171d1a),0,2.648,1.79,.124,.124,.012);
  turned(tank,0,1.972,.38,.163,.239,.28);
  turned(gold,0,2.135,.38,.149,.169,.059);
  turned(tank,0,1.945,-.25,.134,.21,.23);

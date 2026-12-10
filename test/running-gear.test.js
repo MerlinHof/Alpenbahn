@@ -26,3 +26,10 @@ test('the chimney alternates wisps and full clouds without uniform lifetimes',()
  assert.ok(puffs.some(p=>p.size>.43&&p.size<.73));
  assert.ok(new Set(puffs.map(p=>p.life)).size>40);
 });
+test('even a large cloud leaves the stack narrow and only grows after launch',()=>{
+ const {expansion}=require('../src/steam');
+ assert.equal(expansion(0,1.3),expansion(0,.23));
+ assert.equal(expansion(.09,1.3),expansion(0,1.3));
+ assert.ok(expansion(1,1.3)>.9);
+ assert.ok(expansion(2,1.3)>expansion(1,1.3));
+});

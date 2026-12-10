@@ -10,6 +10,11 @@
    life:(cloud?3.5:2.5)+.52*pick(), phase:pick()*TAU,
    lift:.51+.54*pick()+motion*.24, width:.77+.43*pick(), shade:.87+.13*pick(), cloud};
  }
+ function expansion(age,size){
+  // Neck stays narrow at the lip; the shape expands only after climbing.
+  const bloom=Math.max(0,age-.095);
+  return .047+(size-.047)*(1-Math.exp(-bloom*1.52));
+ }
  function create(THREE,scene,tunnel){
   const puffs=Array.from({length:44},()=>({at:-Infinity,pos:new THREE.Vector3()}));
   const alpha=new THREE.InstancedBufferAttribute(new Float32Array(puffs.length),1).setUsage(THREE.DynamicDrawUsage);
@@ -51,11 +56,12 @@
    let drawn=0;
    for(const p of order){
     const age=time-p.at,life=age/p.life;
-    const spread=.055+p.size*(1-Math.exp(-age*2.15))*(.83+.31*life);
+    const spread=expansion(age,p.size);
     dummy.position.set(p.pos.x+age*.47+Math.sin(p.phase+age*1.3)*age*.12,
-     p.pos.y+age*p.lift+.53*Math.sqrt(age),p.pos.z-age*.25+Math.cos(p.phase)*age*.24);
+     p.pos.y+age*p.lift+.61*Math.sqrt(age),p.pos.z-age*.25+Math.cos(p.phase)*age*.24);
     dummy.rotation.set(p.phase+age*.43,p.phase*.69,p.phase*.36-age*.33);
-    dummy.scale.set(spread*p.width,spread*(p.cloud?.78:1.04),spread*(1.9-p.width));dummy.updateMatrix();
+    const stretch=Math.min(1,age/.35);
+    dummy.scale.set(spread*(1+(p.width-1)*stretch),spread*(1.27+(p.cloud?-.49:-.23)*stretch),spread*(1+(.90-p.width)*stretch));dummy.updateMatrix();
     plume.setMatrixAt(drawn,dummy.matrix);
     plume.setColorAt(drawn,tint.setRGB(p.shade,p.shade*.992,p.shade*.98));
     alpha.setX(drawn,Math.min(1,age*18)*Math.pow(1-life,1.37)*(p.cloud?.60:.74));
@@ -65,6 +71,6 @@
    if(drawn){plume.instanceMatrix.needsUpdate=true;plume.instanceColor.needsUpdate=true;alpha.needsUpdate=true;}
   };
  }
- const api={create,traits};
+ const api={create,traits,expansion};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnSteam=api;
 })(globalThis);
