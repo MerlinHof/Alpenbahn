@@ -47,12 +47,12 @@
    if(loco){
     seat(car,-.36,1.03);
     trim(car,instrument,0,1.10,1.97,1.38,.16,.50);
-    const panel=trim(car,walnut,-.26,1.228,1.94,.97,.027,.31);panel.rotation.x=.39;
+    const panel=trim(car,walnut,-.26,1.228,1.94,.97,.027,.31);panel.rotation.x=-.34;
     trim(car,walnut,0,1.008,1.98,1.34,.075,.47);
     trim(car,lining,0,.79,2.185,1.38,.40,.051);
     trim(car,cream,0,1.79,2.195,1.49,.033,.24);
     for(const x of [-.64,-.42,-.20,.02]){
-     const m=new THREE.Mesh(dialGeo,dialMat);m.rotation.x=-Math.PI*.5+.39;m.position.set(x,1.257,1.94);car.add(m);
+     const m=new THREE.Mesh(dialGeo,dialMat);m.rotation.x=-Math.PI*.5-.34;m.position.set(x,1.257,1.94);car.add(m);
     }
     for(const x of [.36,.49])trim(car,brass,x,1.197,1.83,.051,.035,.067);
     const lever=trim(car,iron,.51,1.257,2,.042,.17,.041);lever.rotation.x=-.24;
