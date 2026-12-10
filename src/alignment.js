@@ -1,24 +1,25 @@
 (function(root){
  'use strict';
- const MAX_GRADE=.048, BED=.32, MAX_EARTHWORK=.85;
+ const MAX_GRADE=Math.tan(9*Math.PI/180), BED=.32, MAX_EARTHWORK=.85;
  // Survey a fixed landscape on either side of the valley alignment. The
  // second pass limits grade on the resulting closed chain, including the seam.
- function survey(THREE,waypoints,terrain){
+ function survey(THREE,waypoints,terrain,{stations=[],crossings=[],tunnels=[]}={}){
+  const zone=(items,p)=>items.find(q=>p.x>q.minX&&p.x<q.maxX&&p.z>=q.minZ&&p.z<=q.maxZ);
   const v=(x,y,z)=>new THREE.Vector3(x,y,z);
   const template=new THREE.CatmullRomCurve3(waypoints.map(([x,z])=>v(x,0,z)),true,'centripetal');
   template.arcLengthDivisions=3600;
-  const length=template.getLength(),n=Math.ceil(length/5),step=length/n;
+  const length=template.getLength(),n=Math.ceil(length/5);
   const options=[];
   for(let i=0;i<n;i++){
    const p=template.getPointAt(i/n), t=template.getTangentAt(i/n);
-   const bridge=p.x>39&&p.x<176&&p.z< -100&&p.z> -137;
-   const locked=i===0||Math.hypot(p.x-21,p.z-31)<9||Math.hypot(p.x-194,p.z+57)<3||Math.hypot(p.x+58,p.z+271)<3;
+   const bridge=zone(crossings,p);
+   const locked=i===0||stations.some(({point:[x,z]})=>Math.hypot(p.x-x,p.z-z)<6);
    const row=[];
    for(let j=locked||bridge?0:-7;j<=(locked||bridge?0:7);j++){
     const d=j*3.4,x=p.x-t.z*d,z=p.z+t.x*d;
     const floor=terrain.height(x,z), wet=terrain.waterAt(x,z,floor);
     for(let k=bridge||i===0?0:-7;k<=(bridge||i===0?0:7);k++){
-     const y=bridge?2.45:floor+BED+k*.30;
+     const y=bridge?bridge.deck:floor+BED+k*.30;
      row.push({x,z,y,d,bridge,cost:.0015*d*d+1.6*(k*.30)**2+(wet&&!bridge?900:0)});
     }
    }
@@ -55,65 +56,46 @@
    return v(x/w,0,z/w);
   });
   const distances=horizontal.map((p,i)=>p.distanceTo(horizontal[(i+1)%n]));
-  const ridge=p=>p.x< -139&&p.z>=-110&&p.z<=-67;
-  const raw=horizontal.map((p,i)=>picked[i].bridge?2.45:terrain.height(p.x,p.z)+BED);
-  let profile=raw.map((y,i)=>(y*3+raw[(i+n-1)%n]+raw[(i+1)%n])/5);
-  const ascent=MAX_GRADE*.76;
-  function limitGrade(target){
-   for(let cycle=0;cycle<180;cycle++){
-    for(let i=0;i<n;i++){
-     const j=(i+1)%n,d=distances[i]*ascent,diff=target[j]-target[i];
-     if(Math.abs(diff)>d){const excess=(diff-Math.sign(diff)*d)*.5;target[i]+=excess;target[j]-=excess;}
-    }
-   }
-  }
-  limitGrade(profile);
-  const surveyed=profile.slice();
-  const stations=typeof module==='object'?require('./route.js').stations:root.AlpenbahnRoute.stations;
-  const indexes=stations.map(st=>{
+  const ridge=p=>zone(tunnels,p);
+  const nearest=stations.map(st=>{
    const [x,z]=st.point;
    return horizontal.reduce((best,p,i)=>(p.x-x)**2+(p.z-z)**2<(horizontal[best].x-x)**2+(horizontal[best].z-z)**2?i:best,0);
   });
-  const targets=profile.map((y,i)=>{
-   const p=horizontal[i];
-   if(picked[i].bridge||ridge(p))return y;
-   const prev=horizontal[(i-1+n)%n],next=horizontal[(i+1)%n],dx=next.x-prev.x,dz=next.z-prev.z;
-   const f=Math.hypot(dx,dz)||1;
-   let needed=Math.min(y+2.35,(raw[(i+n-1)%n]+raw[i]*2+raw[(i+1)%n])*.25-.16);
-   indexes.forEach((start,k)=>{
-    const step=(i-start+n)%n,Delta=step>n/2?step-n:step,st=stations[k];
-    if(Delta< -7||Delta>1)return;
-    for(const edge of [1.8,st.width*.56,st.width]){
-     const x=p.x-dz/f*edge*st.side,z=p.z+dx/f*edge*st.side;
-     if(!terrain.waterAt(x,z))needed=Math.max(needed,Math.min(y+2.55,terrain.height(x,z)+.02));
-    }
-   });
-   return Math.max(y,needed);
+  const cumulative=[0];
+  for(const d of distances)cumulative.push(cumulative.at(-1)+d);
+  const lap=cumulative.at(-1),delta=(i,j)=>((cumulative[i]-cumulative[j]+lap*1.5)%lap)-lap*.5;
+  const raw=horizontal.map((p,i)=>{
+   if(picked[i].bridge)return picked[i].bridge.deck;
+   const bed=terrain.height(p.x,p.z)+BED;
+   const bore=ridge(p);
+   if(bore)return Math.min(bed,bore.ceilingProfile);
+   const a=horizontal[(i-1+n)%n],b=horizontal[(i+1)%n],span=Math.hypot(b.x-a.x,b.z-a.z);
+   for(const [k,at] of nearest.entries()){
+    if(delta(i,at)<-32||delta(i,at)>7)continue;
+    const st=stations[k],s=st.side;
+    const side=st.width*.65,x=p.x-(b.z-a.z)/span*side*s,z=p.z+(b.x-a.x)/span*side*s;
+    // Favor the platform side of the site without lifting the whole valley.
+    return bed*.57+(terrain.height(x,z)+.24)*.43;
+   }
+   return bed;
   });
-  // Carry each higher shelf's approach backward and forward at a capped grade.
-  // Leave the surveyed reservoir deck and ridge tunnel at their existing levels.
-  for(let cycle=0;cycle<2;cycle++){
+  let profile=raw.map((y,i)=>(y*4+raw[(i+n-1)%n]*2+raw[(i+1)%n]*2+raw[(i+n-2)%n]+raw[(i+2)%n])/10);
+  const pinned=horizontal.map((p,i)=>picked[i].bridge||ridge(p));
+  // Keep the reservoir crossing safely above water and the bore below the ridge.
+  for(let i=0;i<n;i++)if(pinned[i])profile[i]=picked[i].bridge?picked[i].bridge.deck:Math.min(profile[i],ridge(horizontal[i]).ceilingProfile-.25);
+  for(let cycle=0;cycle<180;cycle++){
    for(let i=0;i<n;i++){
     const j=(i+1)%n;
-    targets[j]=Math.max(targets[j],targets[i]-distances[i]*ascent);
-   }
-   for(let i=n-1;i>=0;i--){
-    const j=(i+1)%n;
-    targets[i]=Math.max(targets[i],targets[j]-distances[i]*ascent);
+    let bound=MAX_GRADE*.73;
+    if(nearest.some(at=>delta(i,at)>-29&&delta(i,at)<4))bound=.045;
+    const d=distances[i]*bound,diff=profile[j]-profile[i];
+    if(Math.abs(diff)<=d)continue;
+    const excess=diff-Math.sign(diff)*d;
+    if(pinned[i]&&!pinned[j])profile[j]-=excess;
+    else if(!pinned[i]&&pinned[j])profile[i]+=excess;
+    else {profile[i]+=excess*.5;profile[j]-=excess*.5;}
    }
   }
-  profile=targets.map((y,i)=>{
-   const p=horizontal[i];
-   let nearby=Infinity;
-   for(let j=-13;j<=13;j++){
-    const k=(i+j+n)%n;
-    if(picked[k].bridge||ridge(horizontal[k]))nearby=Math.min(nearby,Math.abs(j));
-   }
-   const f=Math.min(1,nearby/10);
-   return surveyed[i]+(y-surveyed[i])*f*f*(3-2*f);
-  });
-  for(let pass=0;pass<3;pass++)profile=profile.map((y,i)=>(2*y+profile[(i+n-1)%n]+profile[(i+1)%n])*.25);
-  limitGrade(profile);
   horizontal.forEach((p,i)=>p.y=profile[i]);
   return new THREE.CatmullRomCurve3(horizontal,true,'centripetal');
  }

@@ -7,8 +7,8 @@
    reset(){yaw=pitch=wantYaw=wantPitch=0;},
    drag(dx,dy,span,isCab){
     if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
-    const gain=1.65/Math.max(170,span);
-    wantYaw=clamp(wantYaw-dx*gain,isCab?-1.27:-2.06,isCab?1.27:2.06);
+    const gain=2.15/Math.max(170,span);
+    wantYaw=clamp(wantYaw-dx*gain,isCab?-1.51:-2.55,isCab?1.51:2.55);
     wantPitch=clamp(wantPitch+dy*gain,-1.03,.79);
    },
    direction(dt,x,y,z){

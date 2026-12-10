@@ -24,7 +24,7 @@ const lighting=AlpenbahnLight.create(THREE,scene,camera);
 const {waypoints,stations,lakes,lakeDistance}=AlpenbahnRoute;
 const {MAX_EARTHWORK}=AlpenbahnAlignment;
 const terrain=AlpenbahnTerrain;
-const track=AlpenbahnAlignment.survey(THREE,waypoints,terrain);
+const track=AlpenbahnAlignment.survey(THREE,waypoints,terrain,AlpenbahnRoute);
 track.arcLengthDivisions=3600;track.updateArcLengths();
 const length=track.getLength(),samples=Math.ceil(length/.84);
 const route=Array.from({length:samples},(_,i)=>track.getPointAt(i/samples));
@@ -331,7 +331,8 @@ let view=0;const seatLook=AlpenbahnLook.create();
 const names=['Außenansicht','Führerstand','Fenster links','Fenster rechts'];
 const cameraButton=q('camera-button');
 cameraButton.addEventListener('click',()=>{
- view=(view+1)%interior.views.length;seatLook.reset();initialized=false;
+ view=(view+1)%interior.views.length;gestures.reset();seatLook.reset();initialized=false;
+ document.body.dataset.view=view?"inside":"outside";
  q('view-name').textContent=names[view];
  cameraButton.title=names[view]+' · Nächste Ansicht: '+names[(view+1)%names.length];
  cameraButton.setAttribute('aria-label','Kamera wechseln. Aktuell: '+names[view]);
@@ -340,15 +341,27 @@ let azimuth=0,elevation=0,zoom=1,panX=0,panY=0,timeOffset=0;
 const guide=V(),desired=V(),look=V(),camPos=V(),trainDir=V(),offset=V();
 let initialized=false;
 q('clock-button').addEventListener('click',()=>{timeOffset=(timeOffset+AlpenbahnSolar.DAY_SECONDS/24)%AlpenbahnSolar.DAY_SECONDS;});
-const pointers=new Map(),canvas=renderer.domElement;
-function pinch(){const p=[...pointers.values()];return p.length===2?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0}
-canvas.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,pan:e.button===2||e.button===1||e.shiftKey});canvas.setPointerCapture(e.pointerId);});
-canvas.addEventListener('pointermove',e=>{const p=pointers.get(e.pointerId);if(!p)return;const d=pinch(),dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
- if(view){if(pointers.size===1)seatLook.drag(dx,dy,Math.min(canvas.clientWidth,canvas.clientHeight),view===1);return;}
- if(pointers.size===2){if(d>4){zoom=clamp(zoom*d/Math.max(4,pinch()),.43,1.64);panX=clamp(panX-dx*.0014,-.17,.17);panY=clamp(panY+dy*.0014,-.12,.12);}}
- else if(pointers.size===1){if(p.pan||e.shiftKey){panX=clamp(panX-dx*.003,-.17,.17);panY=clamp(panY+dy*.003,-.12,.12);}else{azimuth-=dx*.006;elevation=clamp(elevation+dy*.004,-.20,.52);}}
+const canvas=renderer.domElement;
+canvas.setAttribute('aria-label','Zugansicht. Ziehen oder Pfeiltasten zum Umschauen im Zug.');
+canvas.tabIndex=0;
+const gestures=AlpenbahnGestures.create(canvas,{move({dx,dy,before,after,pan,count,primary}){
+ if(view){
+  if(primary)seatLook.drag(dx,dy,Math.min(canvas.clientWidth,canvas.clientHeight),view===1);
+ }else if(count===2&&before>4){
+  zoom=clamp(zoom*before/Math.max(4,after),.43,1.64);
+  panX=clamp(panX-dx*.0014,-.17,.17);panY=clamp(panY+dy*.0014,-.12,.12);
+ }else if(count===1){
+  if(pan){panX=clamp(panX-dx*.003,-.17,.17);panY=clamp(panY+dy*.003,-.12,.12);}
+  else{azimuth-=dx*.006;elevation=clamp(elevation+dy*.004,-.20,.52);}
+ }
+}});
+window.addEventListener('keydown',e=>{
+ if(!view||e.altKey||e.ctrlKey||e.metaKey)return;
+ const step={ArrowLeft:[28,0],ArrowRight:[-28,0],ArrowUp:[0,28],ArrowDown:[0,-28]}[e.key];
+ if(!step&&e.key!=='Home')return;
+ e.preventDefault();
+ if(step)seatLook.drag(...step,390,view===1);else seatLook.reset();
 });
-for(const e of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(e,ev=>pointers.delete(ev.pointerId));
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(!view)zoom=clamp(zoom*Math.exp(e.deltaY*.0011),.43,1.64);},{passive:false});
 let compact=false;function resize(){const w=world.clientWidth,h=world.clientHeight;compact=w/h<.9;camera.aspect=w/Math.max(h,1);camera.fov=compact?51:45;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,compact?1.65:1.75,Math.sqrt(2350000/(w*h))));renderer.setSize(w,h,false);}

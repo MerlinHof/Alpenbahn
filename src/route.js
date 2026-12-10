@@ -13,8 +13,8 @@
   [-115,4],[-107,25],[-88,33],[-67,35]
  ];
  const stations=[
-  {name:'Alpensee',point:[21,31],side:1,width:3.3,style:'bench'},
-  {name:'Seebrugg',point:[192,-57],side:1,width:4.7,style:'shelter'},
+  {name:'Alpensee',point:[21,31],side:-1,width:3.3,style:'bench'},
+  {name:'Seebrugg',point:[184,-40],side:1,width:4.7,style:'shelter'},
   {name:'Hochalm',point:[-56,-270],side:-1,width:5.7,style:'chalet'}
  ];
  const lakes=[
@@ -27,6 +27,10 @@
   const u=(x-lake.x)/lake.rx,v=(z-lake.z)/lake.rz;
   return Math.hypot(u,v)/boundary(lake,Math.atan2(v,u));
  }
- const api={waypoints,stations,lakes,boundary,lakeDistance};
+ // Geographic infrastructure corridors are map data; grade, clearance and
+ // station fit rules are shared by every railway using the planner.
+ const crossings=[{minX:39,maxX:176,minZ:-137,maxZ:-100,deck:2.45}];
+ const tunnels=[{minX:-Infinity,maxX:-139,minZ:-110,maxZ:-67,ceilingProfile:5.25}];
+ const api={waypoints,stations,lakes,boundary,lakeDistance,crossings,tunnels};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnRoute=api;
 })(globalThis);

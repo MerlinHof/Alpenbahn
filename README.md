@@ -15,7 +15,7 @@ Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/Me
 | Scrollen / mit zwei Fingern zoomen | Abstand zum Zug ändern |
 | Auf die Uhr klicken oder tippen | Eine Spielstunde vorspulen |
 | Kamerataste | Außenansicht, Führerstand, Fenster links und Fenster rechts wechseln |
-| In einer Innenansicht ziehen | Den Blick am Sitzplatz drehen |
+| In einer Innenansicht ziehen | Den Blick am Sitzplatz drehen (auch mit den Pfeiltasten; Pos1 richtet ihn wieder aus) |
 
 ## Licht und Kamera
 

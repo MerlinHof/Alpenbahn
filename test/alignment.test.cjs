@@ -1,18 +1,19 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const THREE=require('../vendor/three.min.js');
-const {waypoints,lakes}=require('../src/route.js');
+const map=require('../src/route.js');
+const {waypoints,lakes,stations}=map;
 const terrain=require('../src/terrain.js');
 const {survey}=require('../src/alignment.js');
-const trace=survey(THREE,waypoints,terrain);
+const trace=survey(THREE,waypoints,terrain,map);
 trace.arcLengthDivisions=3600;
-test('the surveyed circuit stays below six percent grade, including the seam',()=>{
+test('the surveyed circuit stays below ten degrees, including the seam',()=>{
  assert.ok(trace.getLength()>1100);
  assert.ok(trace.getPointAt(0).distanceTo(trace.getPointAt(1))<.001);
  let climb=0;
  for(let i=0;i<2400;i++){
   const t=trace.getTangentAt(i/2400);
-  assert.ok(Math.abs(t.y)/Math.hypot(t.x,t.z)<.06);
+  assert.ok(Math.abs(t.y)/Math.hypot(t.x,t.z)<Math.tan(10*Math.PI/180));
   climb+=Math.max(0,t.y);
  }
  assert.ok(climb>10);
@@ -32,5 +33,30 @@ test('no local kink exceeds five degrees over a one-unit length, including at th
   const a=trace.getTangentAt(i/n),b=trace.getTangentAt(((i+1)%n)/n);
   const angle=Math.atan2(Math.abs(a.x*b.z-a.z*b.x),a.x*b.x+a.z*b.z);
   assert.ok(angle<5*Math.PI/180);
+ }
+});
+test('platforms sit on natural terraces and never require a tall retaining wall',()=>{
+ const length=trace.getLength(),n=Math.ceil(length/.55);
+ const points=Array.from({length:n},(_,i)=>trace.getPointAt(i/n));
+ for(const st of stations){
+  const [x,z]=st.point;
+  const nearest=points.reduce((best,p,i)=>(p.x-x)**2+(p.z-z)**2<(points[best].x-x)**2+(points[best].z-z)**2?i:best,0)*length/n;
+  let gap=0;
+  for(let offset=-30;offset<=4;offset+=.4)for(let side=1.2;side<=st.width;side+=.2){
+   const u=(nearest+offset)/length,p=trace.getPointAt(u),t=trace.getTangentAt(u),n=Math.hypot(t.x,t.z);
+   const py=terrain.height(p.x-st.side*side*t.z/n,p.z+st.side*side*t.x/n);
+   gap=Math.max(gap,p.y+.31-py);
+  }
+  assert.ok(gap<.95,st.name+': '+gap.toFixed(2));
+ }
+});
+test('the same planner accepts a separate map without named stations or structures',()=>{
+ const path=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6)*72,Math.sin(i*Math.PI/6)*72]);
+ const surveyLand={height:x=>x*.085,waterAt:()=>null};
+ const next=survey(THREE,path,surveyLand,{stations:[{point:[0,72],side:1,width:3.2}]});
+ for(let i=0;i<80;i++){
+  const p=next.getPointAt(i/80),d=next.getTangentAt(i/80);
+  assert.ok(Math.abs(p.y-surveyLand.height(p.x,p.z))<1.6);
+  assert.ok(Math.asin(Math.abs(d.y))<Math.PI/18);
  }
 });
