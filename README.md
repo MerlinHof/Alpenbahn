@@ -4,7 +4,7 @@
 
 ## Spielen
 
-**[Alpenbahn direkt im Browser spielen](https://merlinhof.github.io/Alpenbahn/)**
+<strong><a href="https://merlinhof.github.io/Alpenbahn/" target="_blank" rel="noopener noreferrer">Alpenbahn direkt im Browser spielen</a></strong>
 
 Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/MerlinHof/Alpenbahn/archive/refs/heads/main.zip) und **`index.html`** in einem Browser mit WebGL öffnen. Kein Build, Server oder Internetzugang nötig.
 
