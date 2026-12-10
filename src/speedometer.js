@@ -31,7 +31,7 @@
    const value=Math.round(kmh);
    if(value!==reading){
     reading=value;
-    needle.setAttribute('transform',`rotate(${-114+228*Math.max(0,Math.min(1,value/120))} 20 20)`);
+    needle.setAttribute('transform',`rotate(${-114+228*Math.max(0,Math.min(1,value/AlpenbahnMotion.TOP_KMH))} 20 20)`);
     readout.textContent=String(value);
    }
   }};

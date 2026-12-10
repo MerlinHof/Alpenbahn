@@ -38,7 +38,21 @@
      cursor=z+half;
     }
     box(g,siding,x,(bottom+top)/2,(cursor+d/2)/2,.11,top-bottom,d/2-cursor);
-    box(g,siding,0,h/2,direction*(d/2-.05),w-.2,h,.10);
+    if(direction<0)box(g,siding,0,h/2,-(d/2-.05),w-.2,h,.10);
+   else{
+    const doorWidth=.75,doorTop=1.56,wallZ=d/2-.052;
+    for(const side of [-1,1])box(g,siding,side*(w+doorWidth-.2)/4,h/2,wallZ,(w-doorWidth-.2)/2,h,.104);
+    box(g,siding,0,(doorTop+h)/2,wallZ,doorWidth,h-doorTop,.104);
+    box(g,cedar,0,.81,wallZ,.681,1.365,.082);
+    for(const side of [-1,1]){
+     box(g,dark,side*.351,.84,wallZ,.055,1.44,.15);
+     const face=wallZ+side*.046;
+     for(const p of [-.21,-.064,.081,.226])box(g,dark,p,.82,face,.012,1.29,.014,false);
+     box(g,trim,.222,.88,wallZ+side*.067,.071,.047,.034,false);
+    }
+    box(g,dark,0,1.541,wallZ,.759,.078,.152);
+    box(g,foundation,0,.11,wallZ+.032,.765,.11,.214);
+   }
    }
    box(g,dark,0,.14,0,w-.21,.10,d-.21);
    box(g,cedar,0,h-.055,0,w-.18,.065,d-.18);
@@ -59,6 +73,19 @@
    }
    for(const [x,z] of [[-.17,.13],[.16,.33]])box(g,fabric,x,.72,z,.10,.079,.095);
    box(g,tiles[0],0,.201,.72,w*.46,.018,d*.31);
+   for(let j=0;j<7;j++)box(g,trim,(j-3)*w*.059,.216,.73,w*.012,.006,d*.289,false);
+   const stoveX=-w*.32,stoveZ=d*.31;
+   box(g,lampMetal,stoveX,.47,stoveZ,.40,.48,.41);
+   box(g,dark,stoveX,.47,stoveZ-.21,.27,.25,.041);
+   box(g,trim,stoveX+.077,.52,stoveZ-.24,.074,.034,.027);
+   box(g,lampMetal,stoveX,.716,stoveZ,.45,.041,.44);
+   box(g,lampMetal,stoveX,1.20,stoveZ+.081,.121,.94,.13);
+   box(g,shutter,-.13,.77,.36,.19,.014,.14,false);
+   box(g,cream,-.13,.782,.36,.174,.012,.124,false);
+   box(g,trim,-.02,1.31,-d*.437,.38,.31,.053);
+   box(g,shutter,-.02,1.31,-d*.421,.32,.25,.033,false);
+   box(g,cream,.019,1.34,-d*.400,.23,.112,.012,false);
+   for(const side of [-1,1])box(g,dark,side*.42,.695,.63,.24,.062,.28);
    const lampY=h-.26;
    box(g,dark,0,lampY+.12,0,.038,.15,.037);
    box(g,lampShade,0,lampY,0,.195,.133,.188,false);
@@ -105,7 +132,7 @@
     box(g,lampMetal,lx,ly-.102,lz,.143,.032,.136);
     outside.push({from:g.localToWorld(new THREE.Vector3(lx,ly-.13,lz)),aim:g.localToWorld(new THREE.Vector3(lx,.08,lz+.92)),power:tall?19:8});
    }
-   box(g,dark,0,.54,d/2+.037,.57,1.08,.088);
+
    box(g,foundation,0,.04,d/2+.20,.71,.22,.37);
    const chimneyX=w*.26,chimneyZ=-d*.19;
    box(g,dark,chimneyX,h+.42,chimneyZ,.28,.82,.29);
@@ -127,9 +154,42 @@
     fences.push([px,py+.30,pz,.085,.60,.085,r,0x927758]);
     if(j<4)fences.push([px+.32*Math.cos(r),py+.35,pz-.32*Math.sin(r),.67,.08,.065,r,0xa18a65]);
    }
-   if(plaster)for(let j=0;j<6;j++){
-    const px=x-.95+j*.12,pz=z-d*.66;
-    if(canPlace(px,pz))stacks.push([px,height(px,pz)+.10+Math.floor(j/3)*.10,pz,.104,.12,.48,r,0x968063]);
+   // Yard objects sit on the actual terrain. Styled clusters vary with
+   // house type: food gardens, wood piles, repair bench, or a wash line.
+   const yard=(type,a,b,h,w,sy,d,color,yaw=0)=>{
+    const px=x+Math.cos(r)*a*s+Math.sin(r)*b*s,pz=z-Math.sin(r)*a*s+Math.cos(r)*b*s;
+    if(!canPlace(px,pz))return;
+    type.push([px,height(px,pz)+h*s,pz,w*s,sy*s,d*s,r+yaw,color]);
+   };
+   const yardSide=i%2?1:-1;
+   for(let j=0;j<8;j++){
+    const xx=yardSide*(w*.5+.85),zz=d*.68+1.6-j*.66;
+    yard(fences,xx,zz,.33,.083,.66,.085,0x927759);
+    if(j<7)for(const y of [.24,.49])yard(fences,xx,zz-.33,y,.061,.079,.70,0xa28462);
+   }
+   for(let row=0;row<3;row++)for(let log=0;log<5-row;log++){
+    const lx=-w*.63+(log-.5*(4-row))*.16,lz=-d*.53-.46,y=.09+row*.14;
+    yard(stacks,lx,lz,y,.143,.146,.54,0x795b43);
+    for(const edge of [-1,1])yard(stacks,lx,lz+edge*.268,y,.128,.131,.02,0xc3a17a);
+   }
+   for(const n of [0,1,2]){
+    const bx=yardSide*(w*.5+1.55),bz=.37+n*.72;
+    if(kind===0){
+     yard(stacks,bx,bz,.088,.54,.16,.56,0x785946);
+     for(const a of [-.12,.12])for(const b of [-.13,.13])yard(stacks,bx+a,bz+b,.19,.106,.133,.114,n===2?0xa9a44f:0x68804c);
+    }else if(kind===1){
+     yard(stacks,bx,bz,.21,.38,.42,.40,n===2?0x656b63:0x9a7850);
+     yard(stacks,bx,bz,.428,.404,.051,.421,0x65523b);
+    }else{
+     yard(stacks,bx,bz,.075,.36,.14,.48,0xb2946d);
+     yard(stacks,bx-.08,bz+.03,.17,.14,.08,.28,0x677956);
+    }
+   }
+   if(i%3===0){
+    const zz=d*.5+2.6;
+    for(const a of [-1.25,1.23])yard(stacks,a,zz,.62,.068,1.24,.068,0x876b4d);
+    yard(stacks,0,zz,1.19,2.52,.019,.019,0x998365);
+    for(const [a,c] of [[-.71,0xe9dbc0],[.02,0xb16858],[.72,0x829397]])yard(stacks,a,zz,.985,.41,.42,.026,c);
    }
   }
   // At each lowland lake find a gentle shoreline with wet land ahead and

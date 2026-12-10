@@ -23,7 +23,7 @@ test('the railway crosses the reservoir above the water without sinking into any
  for(let i=0;i<2000;i++){
   const p=trace.getPointAt(i/2000),water=terrain.waterAt(p.x,p.z);
   if(water===lakes[1])crossing++;
-  if(water)assert.ok(p.y>water.y+.58);
+  if(water)assert.ok(p.y>(typeof water.y==='function'?water.y(p.z):water.y)+.58);
  }
  assert.ok(crossing*trace.getLength()/2000>55);
 });
@@ -60,12 +60,16 @@ test('the same planner accepts a separate map without named stations or structur
   assert.ok(Math.asin(Math.abs(d.y))<Math.PI/18);
  }
 });
-test('the expanded map has ten times the old footprint and a dry-to-wet coastline',()=>{
- const {world,coast,coastline}=map;
+test('the large lake has dry land on all sides and the tributaries have dry banks',()=>{
+ const {world,greatLake,streams}=map;
  assert.ok((world.right-world.left)*(world.back-world.front)>=10*864*747);
- for(const z of [190,420,545,680,850]){
-  const shore=coastline(z);
-  assert.notEqual(terrain.waterAt(shore-25,z),coast);
-  assert.equal(terrain.waterAt(shore+28,z),coast);
+ assert.equal(terrain.waterAt(greatLake.x,greatLake.z),greatLake);
+ for(const [x,z] of [[world.right,507],[765,507],[1070,920],[1070,40]]){
+  assert.notEqual(terrain.waterAt(x,z),greatLake);
+ }
+ for(const s of streams){
+  const z=(s.from+s.to)/2,x=s.x(z);
+  assert.equal(terrain.waterAt(x,z),s);
+  assert.notEqual(terrain.waterAt(x+3*s.width,z),s);
  }
 });

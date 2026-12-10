@@ -19,15 +19,6 @@
   shadow.map?.dispose();shadow.map=null;
   shadow.mapSize.set(n,n);shadow.needsUpdate=true;
  }
- function nearestBank(banks,point,maxRange=44){
-  let bank=null,best=maxRange**2;
-  for(const entry of banks)for(const source of entry){
-   const dx=source.position.x-point.x,dz=source.position.z-point.z;
-   const d=dx*dx+dz*dz;
-   if(d<best){bank=entry;best=d;}
-  }
-  return bank;
- }
  function cadence(interval){
   let last=-Infinity;
   return (time,force=false)=>{
@@ -35,6 +26,6 @@
    last=time;return true;
   };
  }
- const api={profile,defaultPreset,isPreset,pixelRatio,sizeShadow,nearestBank,cadence};
+ const api={profile,defaultPreset,isPreset,pixelRatio,sizeShadow,cadence};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnPerformance=api;
 })(globalThis);

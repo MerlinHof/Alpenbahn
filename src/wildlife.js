@@ -40,7 +40,7 @@
   batch(new THREE.DodecahedronGeometry(1,0),mat(0xffffff),stones);
   const feather=mat(0x5a554c), soft=mat(0xe4d8bc), wings=new THREE.MeshLambertMaterial({color:0x66625c,side:THREE.DoubleSide});
   const wing=geometry([0,0,.15,0,0,-.26,.51,.025,-.13,0,0,.15,.51,.025,-.13,1.05,.09,-.34]);
-  const roosts=[[4,-6],[113,-101],[-61,-257],[273,618],[824,645],[747,412],[-492,798]];
+  const roosts=[[4,-6],[113,-101],[-61,-257],[273,618],[877,711],[790,470],[-492,798],[-760,323],[-1034,-178],[465,-285],[1098,524],[-370,-475]];
   const birds=[];
   for(let f=0;f<roosts.length;f++)for(let i=0;i<4;i++){
    const g=new THREE.Group(),w=[];
@@ -50,7 +50,7 @@
   }
   const deer=[];
   const hide=mat(0xa67249), underside=mat(0xdac29a), hooves=mat(0x5e4937);
-  for(const [cx,cz] of [[-35,46],[60,36],[170,-65],[-60,-253],[-345,342],[-533,565],[-466,784],[155,825],[644,721],[720,470]]){
+  for(const [cx,cz] of [[-35,46],[60,36],[170,-65],[-60,-253],[-345,342],[-533,565],[-466,784],[155,825],[644,721],[720,470],[-718,291],[-990,-220],[-294,-446],[485,-233],[994,890],[1241,225],[-501,-582]]){
    for(let i=0;i<2;i++){
     const x=cx+i*3,z=cz+i*2,y=height(x,z);
     if(waterAt(x,z,y)||!clear(x,z))continue;

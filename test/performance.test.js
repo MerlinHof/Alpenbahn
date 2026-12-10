@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {profile,pixelRatio,nearestBank,cadence,defaultPreset,sizeShadow}=require('../src/performance.js');
+const {profile,pixelRatio,cadence,defaultPreset,sizeShadow}=require('../src/performance.js');
 test('the mobile canvas and shadow maps stay within budget in both orientations',()=>{
  const mobile=profile(defaultPreset(true));
  for(const [w,h] of [[402,874],[874,402],[1024,1366]]){
@@ -10,13 +10,6 @@ test('the mobile canvas and shadow maps stay within budget in both orientations'
  }
  assert.equal(pixelRatio(1000,700,1,mobile),1);
  assert.equal(mobile.sunSize**2,profile(defaultPreset(false)).sunSize**2/4);
-});
-test('only the nearest reachable bank of platform lights is active',()=>{
- const a=[{position:{x:0,z:30}},{position:{x:0,z:5}}];
- const b=[{position:{x:0,z:130}},{position:{x:0,z:105}}];
- assert.equal(nearestBank([a,b],{x:0,z:0}),a);
- assert.equal(nearestBank([a,b],{x:0,z:140}),b);
- assert.equal(nearestBank([a,b],{x:0,z:300}),null);
 });
 test('shadow refresh is bounded but jumps in scene lighting can force an update',()=>{
  const update=cadence(1/24);

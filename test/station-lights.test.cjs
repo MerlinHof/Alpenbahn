@@ -1,0 +1,20 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const THREE=require('../vendor/three.min.js');
+require('../src/interior.js');require('../src/aperture.js');
+test('station lights remain present with the train absent and both before and after dusk',()=>{
+ const aperture=AlpenbahnAperture.create(THREE);
+ const station=(x,z)=>Array.from({length:5},(_,i)=>({position:new THREE.Vector3(x,3,z+i),target:new THREE.Vector3(x,0,z+i),distance:13,angle:.28,power:12}));
+ aperture.registerStation(station(50,30));
+ aperture.registerStation(station(780,450));
+ const material=aperture.enable(new THREE.MeshLambertMaterial());
+ const shader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader,fragmentShader:THREE.ShaderLib.lambert.fragmentShader};
+ material.onBeforeCompile(shader);
+ const {stationCenters,stationLamps}=shader.uniforms;
+ assert.deepEqual(stationCenters.value.slice(0,2).map(p=>p.w),[5,5]);
+ const initial=stationLamps.value.map(p=>p.toArray());
+ const camera=new THREE.Vector3(780,20,450),train=new THREE.Vector3(-420,9,-500);
+ aperture.update([],1,camera,train);aperture.update([],0,train,camera);
+ assert.deepEqual(stationLamps.value.map(p=>p.toArray()),initial);
+ assert.ok(initial[0][3]>0&&initial[9][3]>0);
+});

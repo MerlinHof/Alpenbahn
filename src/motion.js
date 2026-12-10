@@ -1,5 +1,6 @@
 (function(root){
   'use strict';
+  const TOP_KMH=250;
   const CRUISE=60/9.3, BRAKE_SECONDS=8, WAIT_SECONDS=5, DEPART_SECONDS=10;
   const ramp=t=>t*t*(3-2*t);
   const area=t=>t*t*t*(1-t/2);
@@ -35,13 +36,13 @@
       const {t,p}=current(elapsed);
       if(p.name!=='cruise')return 0;
       // Leave room to ease back to cruise before normal station braking.
-      return ramp(Math.min(1,(p.end-t)/5.5));
+      return ramp(Math.min(1,(p.end-t)/13));
     }
     return {at,lap,offset,boostEnvelope};
   }
   function playback(service){
     let elapsed=0, extra=0;
-    const gain=50/60;
+    const gain=TOP_KMH/60-1;
     const rate=()=>1+extra*gain*service.boostEnvelope(elapsed);
     const state=()=>{
       const plan=service.at(elapsed);
@@ -52,13 +53,13 @@
       let left=Math.max(0,Math.min(.25,dt));
       while(left>1e-8){
         const h=Math.min(left,1/120), target=held?1:0;
-        extra+=Math.max(-h/.85,Math.min(h/1.5,target-extra));
+        extra+=Math.max(-h/1.6,Math.min(h/3.2,target-extra));
         elapsed+=h*rate();left-=h;
       }
       return state();
     }};
 
   }
-  const api={service,playback,CRUISE,BRAKE_SECONDS,WAIT_SECONDS,DEPART_SECONDS};
+  const api={service,playback,TOP_KMH,CRUISE,BRAKE_SECONDS,WAIT_SECONDS,DEPART_SECONDS};
   if(typeof module==='object')module.exports=api;else root.AlpenbahnMotion=api;
 })(globalThis);

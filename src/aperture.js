@@ -32,13 +32,34 @@
    }
    roomMin.value.addScalar(-9);roomMax.value.addScalar(9);
   }
+  const stationSize=6, fixtures=9;
+  const stationCenters={value:Array.from({length:stationSize},()=>new THREE.Vector4())};
+  const stationLamps={value:Array.from({length:stationSize*fixtures},()=>new THREE.Vector4())};
+  const stationStyles={value:Array.from({length:stationSize*fixtures},()=>new THREE.Vector4())};
+  let stationCount=0;
+  // All fixture positions stay fixed. Group bounds avoid testing every lamp
+  // on every landscape fragment; the train is not involved in selection.
+  function registerStation(bank){
+   const slot=stationCount++;
+   if(slot>=stationSize||bank.length>fixtures)throw new RangeError('Station light capacity exceeded');
+   const c=new THREE.Vector3();
+   for(const lamp of bank)c.add(lamp.position);
+   c.divideScalar(bank.length);
+   const radius=Math.max(...bank.map(l=>c.distanceTo(l.position)+l.distance));
+   stationCenters.value[slot].set(c.x,c.z,radius**2,bank.length);
+   for(const [i,l] of bank.entries()){
+    const k=slot*fixtures+i,d=l.target.clone().sub(l.position).normalize();
+    stationLamps.value[k].set(l.position.x,l.position.y,l.position.z,l.power);
+    stationStyles.value[k].set(d.x,d.y,d.z,Math.cos(l.angle));
+   }
+  }
   function enable(material){
    const old=material.onBeforeCompile,key=material.customProgramCacheKey.bind(material)();
    material.onBeforeCompile=shader=>{
     old.call(material,shader);
     shader.uniforms.cabinFrames=frameUniform;shader.uniforms.cabinPower=power;
     shader.uniforms.cabinMin=low;shader.uniforms.cabinMax=high;
-    Object.assign(shader.uniforms,{roomFrames,roomShape,roomWindows,roomCount,roomMin,roomMax});
+    Object.assign(shader.uniforms,{roomFrames,roomShape,roomWindows,roomCount,roomMin,roomMax,stationCenters,stationLamps,stationStyles});
     shader.vertexShader='varying vec3 railWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',`
      vec4 railPoint=vec4(transformed,1.0);
      #ifdef USE_INSTANCING
@@ -56,6 +77,8 @@
      uniform vec4 roomShape[${maxRooms}], roomWindows[${maxRooms}];
      uniform int roomCount;
      uniform vec3 roomMin,roomMax;
+     uniform vec4 stationCenters[${stationSize}];
+     uniform vec4 stationLamps[${stationSize*fixtures}],stationStyles[${stationSize*fixtures}];
      float houseWindow(vec3 local,vec4 shape,vec4 windows){
       float extent=abs(local.x);
       if(extent<shape.x||extent>8.0||abs(local.z)>8.0||abs(local.y-shape.y)>7.0)return 0.0;
@@ -113,6 +136,25 @@
        reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.61,.29)*cabinPower*mask*facing*rangeFade*4.4/r2;
       }
      }
+     for(int i=0;i<${stationSize};i++){
+      vec4 site=stationCenters[i];
+      vec2 distanceToSite=railWorld.xz-site.xy;
+      if(dot(distanceToSite,distanceToSite)>site.z)continue;
+      for(int j=0;j<${fixtures};j++){
+       if(float(j)>=site.w)break;
+       int k=i*${fixtures}+j;
+       vec4 lamp=stationLamps[k],style=stationStyles[k];
+       vec3 delta=lamp.xyz-railWorld;
+       float r2=max(.05,dot(delta,delta));
+       float range=style.w>.9?4.2:13.0;
+       if(r2>range*range)continue;
+       vec3 direction=delta*inversesqrt(r2);
+       float cone=smoothstep(style.w,mix(style.w,1.,.51),dot(-direction,style.xyz));
+       float facing=max(0.,dot(normal,mat3(viewMatrix)*direction));
+       float falloff=1.-smoothstep(.48,1.,r2/(range*range));
+       reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.69,.38)*cone*facing*falloff*lamp.w/(3.8*r2);
+      }
+     }
      if(cabinPower>.001&&all(greaterThan(railWorld,roomMin))&&all(lessThan(railWorld,roomMax))){
       for(int room=0;room<${maxRooms};room++){
        if(room>=roomCount)break;
@@ -135,7 +177,7 @@
    material.customProgramCacheKey=()=>key+':window-transport';
    return material;
   }
-  return {enable,registerHouse,update(cars,level,camera,focus){
+  return {enable,registerHouse,registerStation,update(cars,level,camera,focus){
    power.value=level;
    if(level<=0)return;
    updateHouses(camera,focus);

@@ -114,15 +114,15 @@
     trim(car,frost,0,1.933,-1.49,.164,.034,1.34);
     continue;
    }
-   trim(car,walnut,0,floor,0,w-.12,.06,d-.37);
-   trim(car,ceilingLiner,0,ceiling-.032,0,w-.085,.045,d-.12);
-   for(const z of [-1.76,-.88,0,.88,1.76])trim(car,lining,0,ceiling-.068,z,w-.115,.025,.039);
+   trim(car,walnut,0,floor,0,w-.16,.06,d-.51);
+   trim(car,ceilingLiner,0,ceiling-.032,0,w-.16,.045,d-.51);
+   for(const z of [-1.76,-.88,0,.88,1.76])trim(car,lining,0,ceiling-.068,z,w-.18,.025,.039);
    for(const side of [-1,1]){
     const x=(w/2-.055)*side;
-    trim(car,lining,x-.021*side,.772,0,.022,.394,d-.35);
-    trim(car,walnut,x*.973,1.003,0,.075,.043,d-.34);
-    trim(car,cream,x-.022*side,1.909,0,.025,.221,d-.36);
-    trim(car,walnut,x,1.784,0,.058,.036,d-.35);
+    trim(car,lining,x-.021*side,.772,0,.022,.394,d-.53);
+    trim(car,walnut,x*.973,1.003,0,.075,.043,d-.53);
+    trim(car,cream,x-.022*side,1.909,0,.025,.221,d-.53);
+    trim(car,walnut,x,1.784,0,.058,.036,d-.53);
     for(const z of windows.slice(1).map((z,i)=>(z+windows[i])/2)){
      trim(car,lining,x,(sill+lintel)/2,z,.046,lintel-sill,.139);
      trim(car,darkWood,x*.964,(sill+lintel)/2,z,.017,lintel-sill,.023);
@@ -131,7 +131,9 @@
    for(const side of [-1,1]){
     const z=side*(end-.12);
     trim(car,lining,0,1.28,z,w-.37,1.56,.084,true);
-    for(const x of [-.815,.815])trim(car,lining,x,1.28,side*(end-.254),.29,1.56,.245);
+    // Taper inside the diagonal body corners; these pieces are entirely
+    // inside the coach instead of protruding past its chamfer.
+    for(const x of [-.783,.783])trim(car,lining,x,1.278,side*(end-.385),.195,1.536,.158);
     trim(car,walnut,0,1.23,z-side*.064,.59,1.34,.048);
     trim(car,brass,.202,1.22,z-side*.098,.078,.040,.026);
    }
@@ -154,9 +156,10 @@
     trim(car,brass,side*.89,1.34,.09,.024,.15,.032);
    }
    const bandLength=d-2*lightBand.inset;
-   trim(car,walnut,0,lightBand.y+.018,0,lightBand.width+.11,.055,bandLength+.048);
-   trim(car,frost,0,lightBand.y-.022,0,lightBand.width+.016,.045,bandLength);
-   for(const z of [-bandLength*.498,bandLength*.498])trim(car,brass,0,lightBand.y-.015,z,.198,.059,.067);
+   trim(car,walnut,0,lightBand.y+.021,0,lightBand.width+.11,.046,bandLength+.05);
+   const cap=.080;
+   trim(car,frost,0,lightBand.y-.028,0,lightBand.width+.016,.032,bandLength-2*cap-.008);
+   for(const side of [-1,1])trim(car,brass,0,lightBand.y-.025,side*(bandLength-cap)/2,.198,.039,cap);
   }
   function night(power){
    stripPower.value=power;
