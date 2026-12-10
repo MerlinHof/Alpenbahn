@@ -1,10 +1,10 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {advance,linkage,TAU,RADIUS,ROD,PISTON_Y}=require('../src/running-gear');
+const {advance,linkage,TAU,RADIUS,PILOT_RADIUS,ROD,PISTON_Y}=require('../src/running-gear');
 const {traits}=require('../src/steam');
 test('wheel rotation follows rail distance, and a stopped engine does not creep',()=>{
  const turn=advance(0,Math.PI*RADIUS/2);
- assert.ok(Math.abs(turn-TAU*.75)<1e-10);
+ assert.ok(Math.abs(turn-TAU*.25)<1e-10);
  assert.equal(advance(turn,0),turn);
  assert.ok(Math.abs(advance(turn,RADIUS*TAU)-turn)<1e-10);
 });
@@ -32,4 +32,14 @@ test('even a large cloud leaves the stack narrow and only grows after launch',()
  assert.equal(expansion(.09,1.3),expansion(0,1.3));
  assert.ok(expansion(1,1.3)>.9);
  assert.ok(expansion(2,1.3)>expansion(1,1.3));
+});
+
+test('the leading and driving wheels counter forward travel at their own rolling radius',()=>{
+ for(const r of [RADIUS,PILOT_RADIUS]){
+  const distance=.12;
+  const roll=advance(0,distance,r);
+  assert.ok(roll>0&&roll<Math.PI/2);
+  // At the contact patch +X rotation produces negative Z velocity.
+  assert.ok(Math.abs(distance+(-r)*roll)<1e-10);
+ }
 });

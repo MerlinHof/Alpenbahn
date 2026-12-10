@@ -34,7 +34,7 @@
    // The exhaust answers the cylinders, not a metronome. At a stop, the
    // fire still makes the occasional smaller plume through the blower.
    const before=Math.floor(turn*CHUFFS/TAU);
-   if(previousAngle!==null)turn=(turn+wrap(previousAngle-angle))%TAU;
+   if(previousAngle!==null)turn=(turn+wrap(angle-previousAngle))%TAU;
    previousAngle=angle;
    const chuff=before!==Math.floor(turn*CHUFFS/TAU);
    if(time>=next&&(chuff||speed<.64)){
