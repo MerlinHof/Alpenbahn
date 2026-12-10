@@ -3,7 +3,7 @@
  function create({THREE,scene,height,waterAt,clear,box,mat,geometry,batch}){
   let seed=50119;
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-  const patches=[[-30,29,44,16],[50,32,28,21],[-30,53,60,21],[-113,2,23,29],[175,-43,32,43],[158,-93,27,25],[28,-178,23,27],[-52,-263,49,32],[-125,-205,24,36]];
+  const patches=[[-30,29,44,16],[50,32,28,21],[-30,53,60,21],[-113,2,23,29],[175,-43,32,43],[158,-93,27,25],[28,-178,23,27],[-52,-263,49,32],[-125,-205,24,36],[-361,374,60,30],[-532,529,52,30],[-503,754,53,43],[-236,865,56,30],[189,838,47,36],[381,768,48,29],[660,743,48,37],[772,453,43,32],[689,258,58,27],[410,120,67,26]];
   const blades=[],blooms=[],stems=[];
   for(const [cx,cz,rx,rz] of patches)for(let i=0;i<220;i++){
    const a=rand()*Math.PI*2,r=Math.sqrt(rand()),x=cx+Math.cos(a)*rx*r,z=cz+Math.sin(a)*rz*r;
@@ -40,8 +40,9 @@
   batch(new THREE.DodecahedronGeometry(1,0),mat(0xffffff),stones);
   const feather=mat(0x5a554c), soft=mat(0xe4d8bc), wings=new THREE.MeshLambertMaterial({color:0x66625c,side:THREE.DoubleSide});
   const wing=geometry([0,0,.15,0,0,-.26,.51,.025,-.13,0,0,.15,.51,.025,-.13,1.05,.09,-.34]);
+  const roosts=[[4,-6],[113,-101],[-61,-257],[273,618],[824,645],[747,412],[-492,798]];
   const birds=[];
-  for(let f=0;f<3;f++)for(let i=0;i<4;i++){
+  for(let f=0;f<roosts.length;f++)for(let i=0;i<4;i++){
    const g=new THREE.Group(),w=[];
    box(g,soft,0,0,0,.20,.14,.56,false);box(g,feather,0,.045,.30,.15,.13,.19,false);
    for(const side of [-1,1]){const m=new THREE.Mesh(wing,wings);m.scale.x=side;w.push(m);g.add(m);}
@@ -49,7 +50,7 @@
   }
   const deer=[];
   const hide=mat(0xa67249), underside=mat(0xdac29a), hooves=mat(0x5e4937);
-  for(const [cx,cz] of [[-35,46],[60,36],[170,-65],[-60,-253]]){
+  for(const [cx,cz] of [[-35,46],[60,36],[170,-65],[-60,-253],[-345,342],[-533,565],[-466,784],[155,825],[644,721],[720,470]]){
    for(let i=0;i<2;i++){
     const x=cx+i*3,z=cz+i*2,y=height(x,z);
     if(waterAt(x,z,y)||!clear(x,z))continue;
@@ -81,17 +82,18 @@
    const [cx,cz]=flySites[i%flySites.length],a=i*2.399963,reach=2+(i*7%12);
    return [cx+Math.sin(a)*reach,cz+Math.cos(a)*reach];
   });
-  return (time,night)=>{
+  return (time,night,focus)=>{
    for(const {g,w,f,i} of birds){
-    const c=[[4,-6],[113,-101],[-61,-257]][f], a=time*(.091+f*.014)+f*2.7+i*.135;
+    const c=roosts[f], a=time*(.091+f*.014)+f*2.7+i*.135;
     const x=c[0]+Math.cos(a)*(27+i*1.6),z=c[1]+Math.sin(a)*(16+i*.9);
-    g.visible=!night; if(night)continue;
+    g.visible=!night&&Math.hypot(x-focus.x,z-focus.z)<330; if(!g.visible)continue;
     g.position.set(x,Math.max(9+f*3,height(x,z)+8)+Math.sin(a*2+i)*1.9,z);
     g.rotation.y=Math.atan2(-Math.sin(a)*(27+i*1.6),Math.cos(a)*(16+i*.9));
     const flap=Math.sin(time*5.7+i*.82)*(.40+.23*Math.sin(time*.66+i));
     w[0].rotation.z=-flap;w[1].rotation.z=flap;
    }
    for(const {g,head,legs,x,z,phase} of deer){
+    g.visible=Math.hypot(x-focus.x,z-focus.z)<155;if(!g.visible)continue;
     const a=time*.25+phase, px=x+Math.sin(a)*1.75,pz=z+Math.cos(a*.71)*1.25;
     const walk=clear(px,pz)&&!waterAt(px,pz);
     g.position.set(walk?px:x,height(walk?px:x,walk?pz:z),walk?pz:z);

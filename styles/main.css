@@ -50,3 +50,5 @@ body[data-night=true] #speed-button:not([aria-pressed=true]){background:linear-g
 #graphics-panel input{accent-color:#78845d;margin:0}
 #graphics-panel small{display:block;font-size:10px;font-weight:500;opacity:.76}
 @media (pointer:coarse),(max-width:490px){#graphics-button{min-width:44px}}
+
+canvas.house-target{cursor:pointer}

@@ -42,3 +42,9 @@ test('graphics presets step up resolution and update dynamically with a GPU cap'
  assert.equal(disposals,1);assert.equal(shadow.mapSize.x,2048);assert.equal(shadow.map,null);
  assert.equal(shadow.needsUpdate,true);
 });
+test('Ultra stays opt-in and raises all moving shadow resolutions',()=>{
+ const ultra=profile('ultra'),high=profile('high');
+ assert.equal(defaultPreset(true),'medium');assert.equal(defaultPreset(false),'high');
+ assert.ok(ultra.sunSize>high.sunSize&&ultra.headSize>high.headSize&&ultra.cabinSize>high.cabinSize);
+ assert.equal(ultra.sunInterval,0);assert.equal(ultra.headInterval,0);
+});

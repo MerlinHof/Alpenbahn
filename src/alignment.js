@@ -7,7 +7,7 @@
   const zone=(items,p)=>items.find(q=>p.x>q.minX&&p.x<q.maxX&&p.z>=q.minZ&&p.z<=q.maxZ);
   const v=(x,y,z)=>new THREE.Vector3(x,y,z);
   const template=new THREE.CatmullRomCurve3(waypoints.map(([x,z])=>v(x,0,z)),true,'centripetal');
-  template.arcLengthDivisions=3600;
+  template.arcLengthDivisions=Math.max(3600,waypoints.length*140);
   const length=template.getLength(),n=Math.ceil(length/5);
   const options=[];
   for(let i=0;i<n;i++){

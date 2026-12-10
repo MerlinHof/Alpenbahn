@@ -8,7 +8,7 @@ test('the Alpine sun rises in the east, peaks due south, and sets in the west',(
  assert(solarAt(0).elevation< -25);
  for(let h=0;h<24;h+=.1){const {x,y,z}=solarAt(h);assert(Math.abs(Math.hypot(x,y,z)-1)<1e-10);}
 });
-test('five real minutes is one full day',()=>{
- assert.equal(DAY_SECONDS,300);assert.equal(clockAt(150),21);assert.equal(clockAt(300),9);
+test('twenty-five real minutes is one full day',()=>{
+ assert.equal(DAY_SECONDS,1500);assert.equal(clockAt(750),21);assert.equal(clockAt(1500),9);
  assert.equal(clockAt(0),9);
 });

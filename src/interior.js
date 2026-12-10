@@ -84,8 +84,8 @@
     trim(car,walnut,0,1.46,-2.259,.69,1.10,.033);
     trim(car,brass,.23,1.34,-2.227,.09,.04,.027);
     for(const side of [-1,1]){
-     trim(car,walnut,side*.894,1.03,-1.54,.038,.29,1.60);
-     trim(car,walnut,side*.895,1.21,-1.53,.086,.073,1.49);
+     trim(car,walnut,side*.878,1.03,-1.54,.038,.29,1.60);
+     trim(car,walnut,side*.877,1.21,-1.53,.086,.073,1.49);
     }
     trim(car,walnut,-.58,1.02,-1.88,.34,.28,.37,true);
     trim(car,green,-.58,1.162,-1.88,.39,.062,.39,true);
@@ -104,13 +104,13 @@
     continue;
    }
    trim(car,walnut,0,floor,0,w-.12,.06,d-.37);
-   trim(car,ceilingLiner,0,ceiling-.021,0,w-.085,.045,d-.12);
-   for(const z of [-1.76,-.88,0,.88,1.76])trim(car,lining,0,ceiling-.053,z,w-.115,.025,.039);
+   trim(car,ceilingLiner,0,ceiling-.032,0,w-.085,.045,d-.12);
+   for(const z of [-1.76,-.88,0,.88,1.76])trim(car,lining,0,ceiling-.068,z,w-.115,.025,.039);
    for(const side of [-1,1]){
     const x=(w/2-.055)*side;
-    trim(car,lining,x,.782,0,.038,.434,d-.35);
+    trim(car,lining,x-.021*side,.772,0,.022,.394,d-.35);
     trim(car,walnut,x*.973,1.003,0,.075,.043,d-.34);
-    trim(car,cream,x,1.90,0,.045,.24,d-.36);
+    trim(car,cream,x-.022*side,1.909,0,.025,.221,d-.36);
     trim(car,walnut,x,1.784,0,.058,.036,d-.35);
     for(const z of windows.slice(1).map((z,i)=>(z+windows[i])/2)){
      trim(car,lining,x,(sill+lintel)/2,z,.046,lintel-sill,.139);
@@ -119,7 +119,7 @@
    }
    for(const side of [-1,1]){
     const z=side*(end-.12);
-    trim(car,lining,0,1.28,z,w-.32,1.56,.092,true);
+    trim(car,lining,0,1.28,z,w-.37,1.56,.084,true);
     for(const x of [-.815,.815])trim(car,lining,x,1.28,side*(end-.254),.29,1.56,.245);
     trim(car,walnut,0,1.23,z-side*.064,.59,1.34,.048);
     trim(car,brass,.202,1.22,z-side*.098,.078,.040,.026);

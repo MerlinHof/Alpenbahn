@@ -3,7 +3,8 @@
  const presets=Object.freeze({
   low:Object.freeze({pixelRatio:1.05,pixels:450000,sunSize:1024,cabinSunSize:1024,sunInterval:1/18,headSize:256,headInterval:1/18,cabinSize:256,cabinInterval:1/30}),
   medium:Object.freeze({pixelRatio:1.35,pixels:850000,sunSize:2048,cabinSunSize:2048,sunInterval:1/30,headSize:512,headInterval:1/30,cabinSize:512,cabinInterval:0}),
-  high:Object.freeze({pixelRatio:1.75,pixels:2350000,sunSize:4096,cabinSunSize:4096,sunInterval:0,headSize:1024,headInterval:0,cabinSize:1024,cabinInterval:0})
+  high:Object.freeze({pixelRatio:1.75,pixels:2350000,sunSize:4096,cabinSunSize:4096,sunInterval:0,headSize:1024,headInterval:0,cabinSize:1024,cabinInterval:0}),
+  ultra:Object.freeze({pixelRatio:2.5,pixels:4200000,sunSize:8192,cabinSunSize:8192,sunInterval:0,headSize:2048,headInterval:0,cabinSize:2048,cabinInterval:0})
  });
  const isPreset=name=>Object.hasOwn(presets,name);
  const profile=name=>presets[isPreset(name)?name:'medium'];

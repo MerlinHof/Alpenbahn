@@ -8,10 +8,24 @@
    [155,-78,0,.92],[178,-37,-.31,1.08],[184,-29,.45,.82],[172,-30,.30,.67],
    [-60,-253,-.35,1.02],[-51,-255,-.29,.75],[-71,-245,.70,.78],[-122,-202,.28,.84]
   ];
-  const chimneys=[];
+  const chimneys=[],houses=[],outside=[];
+  const lightPool=Array.from({length:3},()=>{
+   const lamp=new THREE.SpotLight(0xffcf91,0,10,.64,.65,2);scene.add(lamp,lamp.target);return lamp;
+  });
+  const lampMetal=mat(0x46534c),lampGlass=mat(0xf4daad);
+  const settlements=[
+   ['Tannenried',-373,375,-.56],['Waldhöhe',-476,792,.44],
+   ['Seewind',769,463,.1],['Birkenau',102,235,.78],
+   ['Hinterwald',-566,581,-.2],['Möwenbucht',745,655,1.1],
+   ['Wiesenrain',242,815,.16],['Steinbach',603,204,.78]
+  ];
+  for(const [name,x,z,r] of settlements)for(let i=0;i<8;i++){
+   const a=(i*.123+i*.618)%1*6.28318,d=10+i*3.67;
+   homes.push([x+d*Math.cos(a+r),z+d*Math.sin(a+r),r+(i%3)*.51,.85+(i%5)*.11,name]);
+  }
   const solidGeo=new THREE.IcosahedronGeometry(1,0);
   const canPlace=(x,z)=>dtrack(x,z)>6&&!platformSite(x,z)&&!terrain.waterAt(x,z,height(x,z));
-  function fitRoom(g,{w,d,h,siding,roof,centers=[-d*.26,d*.26],planters=false}){
+  function fitRoom(g,{w,d,h,siding,roof,centers=[-d*.26,d*.26],planters=false,kind=0}){
    // Build walls around the apertures instead of decorating a solid block.
    const wallX=w/2-.055, bottom=.875,top=1.365,half=.25;
    for(const direction of [-1,1]){
@@ -32,13 +46,26 @@
    for(const x of [-.235,.235])for(const z of [-.17,.63])box(g,dark,x,.41,z,.068,.42,.074);
    box(g,dark,0,.36,-.59,.77,.34,.29);
    box(g,trim,0,.50,.23,.72,.03,1.15);
+   const fabric=kind===2?shutter:trim;
+   if(kind===1){
+    box(g,dark,-w*.31,.47,-d*.29,.49,.59,.79);
+    box(g,shutter,-w*.31,.78,-d*.29,.45,.071,.73);
+   }else if(kind===2){
+    box(g,cedar,w*.26,.27,-d*.21,.65,.24,.89);
+    box(g,fabric,w*.26,.414,-d*.21,.61,.087,.87);
+   }else{
+    box(g,cedar,w*.29,.56,-d*.29,.33,.84,.83);
+    for(const dy of [.31,.59,.89])box(g,trim,w*.24,dy,-d*.29,.34,.042,.82);
+   }
+   for(const [x,z] of [[-.17,.13],[.16,.33]])box(g,fabric,x,.72,z,.10,.079,.095);
+   box(g,tiles[0],0,.201,.72,w*.46,.018,d*.31);
    const lampY=h-.26;
    box(g,dark,0,lampY+.12,0,.038,.15,.037);
    box(g,lampShade,0,lampY,0,.195,.133,.188,false);
    registerHouse(g,{w,d,lampY,centers,bottom,top,half});
-   const roofDX=w*.55;
+   const roofDX=w*.55,pitch=kind===2?.29:kind===1?.59:.45;
    for(const e of [-1,1]){
-    const panel=box(g,roof,e*roofDX*.51,h+.31,0,roofDX*1.18,.12,d+.42);panel.rotation.z=-e*.45;
+    const panel=box(g,roof,e*roofDX*.51,h+roofDX*.51*Math.tan(pitch),0,roofDX*1.18,.12,d+.42);panel.rotation.z=-e*pitch;
     for(const z of centers){
      for(const dy of [-.25,.25])box(g,dark,e*(w/2+.018),1.12+dy,z,.079,.049,.59);
      for(const dz of [-.257,.257])box(g,dark,e*(w/2+.018),1.12,z+dz,.079,.53,.048);
@@ -51,20 +78,33 @@
     }
    }
    for(const side of [-1,1]){
-    const face=new THREE.Mesh(geometry([-w/2,h,side*d/2,w/2,h,side*d/2,0,h+.66,side*d/2]),roof);
+    const face=new THREE.Mesh(geometry([-w/2,h,side*d/2,w/2,h,side*d/2,0,h+roofDX*1.04*Math.tan(pitch),side*d/2]),roof);
     face.material.side=THREE.DoubleSide;face.castShadow=true;g.add(face);
    }
   }
   const fences=[],paths=[],stacks=[];
-  for(const [i,[x,z,r,s]] of homes.entries()){
+  for(const [i,[x,z,r,s,town]] of homes.entries()){
    if(!canPlace(x,z))continue;
-   const y=height(x,z),g=new THREE.Group();
+   const y=height(x,z);
+   if(Math.abs(y-height(x+1.5,z))>.84||Math.abs(y-height(x,z+1.5))>.84)continue;
+   const g=new THREE.Group();
    g.userData.staticArchitecture=true;
    g.position.set(x,y+.17,z);g.rotation.y=r;g.scale.setScalar(s);scene.add(g);
-   const plaster=i%3!==2, roof=tiles[i%tiles.length], w=plaster?2.9:2.25,d=plaster?3.5:2.68,h=plaster?2.02:1.55;
+   const kind=i%3,plaster=kind!==2,roof=tiles[i%tiles.length],w=kind===1?3.25:kind===2?2.76:2.95,d=kind===1?4.12:kind===2?3.12:3.65,h=kind===1?2.25:kind===2?2.01:2.16;
    box(g,foundation,0,-.32,0,w+.12,.83,d+.12);
    const siding=plaster?cream:cedar;
-   fitRoom(g,{w,d,h,siding,roof,planters:plaster});
+   fitRoom(g,{w,d,h,siding,roof,planters:plaster,kind});
+   houses.push({g,w,d,h,kind,name:town?['Bauernhaus','Forsthaus','Fischerhütte'][kind]+' · '+town:['Bauernhaus','Forsthaus','Almhütte'][kind]});
+   // Towns mix path posts, wall lanterns and dark porches.
+   if(i%4!==2){
+    const tall=Boolean(town)&&i%4===0,lx=tall?-w*.64:-w*.29,lz=d/2+(tall?1.26:.13),ly=tall?2.61:1.62;
+    if(tall)box(g,lampMetal,lx,ly*.5,lz,.082,ly,.082);
+    else box(g,lampMetal,lx,ly+.07,lz-.078,.045,.045,.225);
+    box(g,lampMetal,lx,ly+.12,lz,.224,.068,.207);
+    box(g,lampGlass,lx,ly,lz,.125,.178,.117,false);
+    box(g,lampMetal,lx,ly-.102,lz,.143,.032,.136);
+    outside.push({from:g.localToWorld(new THREE.Vector3(lx,ly-.13,lz)),aim:g.localToWorld(new THREE.Vector3(lx,.08,lz+.92)),power:tall?19:8});
+   }
    box(g,dark,0,.54,d/2+.037,.57,1.08,.088);
    box(g,foundation,0,.04,d/2+.20,.71,.22,.37);
    const chimneyX=w*.26,chimneyZ=-d*.19;
@@ -128,7 +168,7 @@
   function ellipsoid(g,material,x,y,z,w,h,d){
    const part=new THREE.Mesh(duckGeo,material);part.scale.set(w,h,d);part.position.set(x,y,z);g.add(part);
   }
-  for(const [li,l] of lakes.entries()){
+  for(const [li,l] of lakes.filter(l=>!l.sea).entries()){
    for(let j=0;j<(li===1?6:4);j++){
     const g=new THREE.Group();scene.add(g);
     const duckling=j>1, hen=j===1;
@@ -150,10 +190,18 @@
   smoke.frustumCulled=false;scene.add(smoke);
   const puff=new THREE.Object3D();
   let night=-1;
-  return {fitRoom,update(time,power){
+  return {fitRoom,houses,update(time,power,focus){
+   if(power>0&&focus){
+    outside.sort((a,b)=>a.from.distanceToSquared(focus)-b.from.distanceToSquared(focus));
+    for(let i=0;i<lightPool.length;i++){
+     const lamp=lightPool[i],source=outside[i];
+     if(source&&source.from.distanceToSquared(focus)<115**2){lamp.position.copy(source.from);lamp.target.position.copy(source.aim);lamp.intensity=source.power*power;}
+     else lamp.intensity=0;
+    }
+   }else for(const lamp of lightPool)lamp.intensity=0;
    if(power!==night){
     lampShade.emissive.setHex(0xffbf73);lampShade.emissiveIntensity=power*1.65;
-    night=power;
+    lampGlass.emissive.setHex(0xffbc73);lampGlass.emissiveIntensity=power*1.25;night=power;
    }
    for(const {g,l,j,li,wake} of ducks){
     const a=time*(.097-li*.014)+li*1.6-j*.097,rx=l.rx*(li===1?.36:.48),rz=l.rz*.31;

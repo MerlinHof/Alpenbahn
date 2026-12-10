@@ -6,9 +6,9 @@ const {waypoints,lakes,stations}=map;
 const terrain=require('../src/terrain.js');
 const {survey}=require('../src/alignment.js');
 const trace=survey(THREE,waypoints,terrain,map);
-trace.arcLengthDivisions=3600;
+trace.arcLengthDivisions=12000;trace.updateArcLengths();
 test('the surveyed circuit stays below ten degrees, including the seam',()=>{
- assert.ok(trace.getLength()>1100);
+ assert.ok(trace.getLength()>4200);
  assert.ok(trace.getPointAt(0).distanceTo(trace.getPointAt(1))<.001);
  let climb=0;
  for(let i=0;i<2400;i++){
@@ -25,7 +25,7 @@ test('the railway crosses the reservoir above the water without sinking into any
   if(water===lakes[1])crossing++;
   if(water)assert.ok(p.y>water.y+.58);
  }
- assert.ok(crossing>100);
+ assert.ok(crossing*trace.getLength()/2000>55);
 });
 test('no local kink exceeds five degrees over a one-unit length, including at the seam',()=>{
  const n=Math.ceil(trace.getLength());
@@ -43,7 +43,7 @@ test('platforms sit on natural terraces and never require a tall retaining wall'
   const nearest=points.reduce((best,p,i)=>(p.x-x)**2+(p.z-z)**2<(points[best].x-x)**2+(points[best].z-z)**2?i:best,0)*length/n;
   let gap=0;
   for(let offset=-30;offset<=4;offset+=.4)for(let side=1.2;side<=st.width;side+=.2){
-   const u=(nearest+offset)/length,p=trace.getPointAt(u),t=trace.getTangentAt(u),n=Math.hypot(t.x,t.z);
+   const u=((nearest+offset+length)%length)/length,p=trace.getPointAt(u),t=trace.getTangentAt(u),n=Math.hypot(t.x,t.z);
    const py=terrain.height(p.x-st.side*side*t.z/n,p.z+st.side*side*t.x/n);
    gap=Math.max(gap,p.y+.31-py);
   }
@@ -58,5 +58,14 @@ test('the same planner accepts a separate map without named stations or structur
   const p=next.getPointAt(i/80),d=next.getTangentAt(i/80);
   assert.ok(Math.abs(p.y-surveyLand.height(p.x,p.z))<1.6);
   assert.ok(Math.asin(Math.abs(d.y))<Math.PI/18);
+ }
+});
+test('the expanded map has ten times the old footprint and a dry-to-wet coastline',()=>{
+ const {world,coast,coastline}=map;
+ assert.ok((world.right-world.left)*(world.back-world.front)>=10*864*747);
+ for(const z of [190,420,545,680,850]){
+  const shore=coastline(z);
+  assert.notEqual(terrain.waterAt(shore-25,z),coast);
+  assert.equal(terrain.waterAt(shore+28,z),coast);
  }
 });

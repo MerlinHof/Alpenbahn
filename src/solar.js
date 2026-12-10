@@ -1,6 +1,6 @@
 (function(root){
   'use strict';
-  const DAY_SECONDS=300, LATITUDE=47.3, DECLINATION=14;
+  const DAY_SECONDS=1500, LATITUDE=47.3, DECLINATION=14;
   const radians=Math.PI/180, latitude=LATITUDE*radians, dec=DECLINATION*radians;
   const wrap=h=>((h%24)+24)%24;
   function solarAt(hour){

@@ -24,7 +24,7 @@
   }
   const taupe=[0xa0927e,0x897e6c,0xa9a08c,0xb6ab92],petals=[0xe6bf57,0xe9dbab,0xaa81b2,0xce8185];
   // Small named-by-place details dot both sides of the entire loop.
-  const every=Math.max(1,Math.floor(route.length/35));
+  const every=Math.max(1,Math.floor(route.length/155));
   for(let i=8;i<route.length;i+=every){
    const p=route[i],q=route[(i+2)%route.length],a=Math.atan2(q.x-p.x,q.z-p.z);
    const cx=p.x+Math.cos(a)*(i%2?1:-1)*10,cz=p.z-Math.sin(a)*(i%2?1:-1)*10;
