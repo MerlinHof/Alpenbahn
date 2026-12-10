@@ -31,3 +31,22 @@ test('a tour stops exactly five seconds at each of three platforms in order',()=
   assert.equal(ride.at(s.when+5.01).phase,'depart');
  }
 });
+test('hold boost reaches 110 km/h, returns to 60 on release, and still stops five seconds',()=>{
+ const {playback}=require('../src/motion.js');
+ const run=playback(service(1050,[55,330,700],900)),kmh=s=>s.speed*9.3;
+ let state;
+ for(let i=0;i<120;i++)state=run.step(1/60,true);
+ assert.ok(Math.abs(kmh(state)-110)<.01);
+ for(let i=0;i<70;i++)state=run.step(1/60,false);
+ assert.ok(Math.abs(kmh(state)-60)<.01);
+ const visits=[];
+ let stopped=0;
+ for(let i=0;i<60*225;i++){
+  state=run.step(1/60,true);
+  assert.ok(kmh(state)<=110.001);
+  if(state.phase==='stop'){assert.equal(state.speed,0);stopped++;}
+  else if(stopped){visits.push(stopped/60);stopped=0;}
+ }
+ assert.ok(visits.length>=3);
+ assert.ok(visits.every(t=>Math.abs(t-5)<.018),JSON.stringify(visits));
+});

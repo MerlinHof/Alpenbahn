@@ -64,6 +64,7 @@ const stops=stations.map(st=>{
  return {...st,at:index*length/samples};
 });
 const service=AlpenbahnMotion.service(length,stops.map(st=>st.at),stops[0].at-AlpenbahnMotion.CRUISE*AlpenbahnMotion.BRAKE_SECONDS/2-13);
+const throttle=AlpenbahnMotion.playback(service),speedometer=AlpenbahnSpeedometer.create(q('speed-button'));
 function stationBay({along,signed}){
  if(along===null)return 0;
  let mask=0;
@@ -373,8 +374,9 @@ function place(i,u){
  m.rotation.set(-Math.atan2(b.y-a.y,Math.hypot(b.x-a.x,b.z-a.z)),Math.atan2(b.x-a.x,b.z-a.z),0,'YXZ');
 }
 const aim=V(),seatEye=V(),seatDirection=V();
-function update(dt,elapsed){
- const u=service.at(elapsed).distance/length;
+function update(dt,ride){
+ const u=ride.distance/length;
+ speedometer.update(ride.speed*9.3);
  for(let i=0;i<vehicles.length;i++)place(i,u-(i*spacing)/length);
  const mid=loc(u-2.5*spacing/length);
  guide.set(mid.x,mid.y+1.5,mid.z);
@@ -511,12 +513,12 @@ function render(elapsed){
  village.update(elapsed,power);
  renderer.render(scene,camera);
 }
-const start=performance.now();let last=start,motionTime=0;
+const start=performance.now();let last=start;
 function frame(now){
  const dt=Math.min(.15,Math.max(0,(now-last)/1000));last=now;
- motionTime+=dt;update(dt,motionTime);render((now-start)/1000);requestAnimationFrame(frame);
+ update(dt,throttle.step(dt,speedometer.held()));render((now-start)/1000);requestAnimationFrame(frame);
 }
-update(0,0);render(0);
+update(0,throttle.state());render(0);
 if(renderErrors.size){
  console.warn('Alpenbahn: using the simpler WebGL lighting path',...renderErrors);
  renderer.shadowMap.enabled=false;renderErrors.clear();render(0);

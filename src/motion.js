@@ -22,13 +22,43 @@
       phase(cruise/CRUISE,stop+departure,()=>CRUISE,f=>cruise*f,'cruise');
     }
     const offset=-wrap(ordered[0]-braking-initial)/CRUISE;
-    function at(elapsed){
+    function current(elapsed){
       const t=((elapsed+offset)%lap+lap)%lap;
       const p=phases.find(p=>t<p.end)??phases[0], f=(t-p.from)/(p.end-p.from);
+      return {t,p,f};
+    }
+    function at(elapsed){
+      const {p,f}=current(elapsed);
       return {distance:wrap(p.start+p.distance(f)),speed:p.speed(f),phase:p.name};
     }
-    return {at,lap,offset};
+    function boostEnvelope(elapsed){
+      const {t,p}=current(elapsed);
+      if(p.name!=='cruise')return 0;
+      // Leave room to ease back to cruise before normal station braking.
+      return ramp(Math.min(1,(p.end-t)/5.5));
+    }
+    return {at,lap,offset,boostEnvelope};
   }
-  const api={service,CRUISE,BRAKE_SECONDS,WAIT_SECONDS,DEPART_SECONDS};
+  function playback(service){
+    let elapsed=0, extra=0;
+    const gain=50/60;
+    const rate=()=>1+extra*gain*service.boostEnvelope(elapsed);
+    const state=()=>{
+      const plan=service.at(elapsed);
+      return {...plan,speed:plan.speed*rate()};
+    };
+    return {state,step(dt,held){
+      // Small substeps prevent a dropped frame from stepping over a stop.
+      let left=Math.max(0,Math.min(.25,dt));
+      while(left>1e-8){
+        const h=Math.min(left,1/120), target=held?1:0;
+        extra+=Math.max(-h/.85,Math.min(h/1.5,target-extra));
+        elapsed+=h*rate();left-=h;
+      }
+      return state();
+    }};
+
+  }
+  const api={service,playback,CRUISE,BRAKE_SECONDS,WAIT_SECONDS,DEPART_SECONDS};
   if(typeof module==='object')module.exports=api;else root.AlpenbahnMotion=api;
 })(globalThis);
