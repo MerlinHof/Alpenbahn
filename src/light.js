@@ -6,9 +6,9 @@
     const sun=new THREE.DirectionalLight(0xffe9c8,2.4);
     const moon=new THREE.DirectionalLight(0x9fbbf5,.36);moon.position.set(65,90,-110);
     sun.target.position.set(0,0,-20);
-    sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
-    Object.assign(sun.shadow.camera,{left:-153,right:153,top:153,bottom:-153,near:3,far:410});
-    sun.shadow.bias=-.00043;sun.shadow.normalBias=.24;sun.shadow.radius=1;
+    sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);
+    Object.assign(sun.shadow.camera,{left:-119,right:119,top:119,bottom:-119,near:3,far:410});
+    sun.shadow.bias=-.00043;sun.shadow.normalBias=.10;sun.shadow.radius=.65;
     scene.add(ambient,sun,sun.target,moon);
     const uniforms={low:{value:new THREE.Color()},high:{value:new THREE.Color()},tint:{value:new THREE.Color()},sun:{value:sunDir},night:{value:0},glow:{value:0},disk:{value:0}};
     const sky=new THREE.Mesh(new THREE.SphereGeometry(425,32,20),new THREE.ShaderMaterial({
@@ -54,7 +54,8 @@ void main(){
       sun.position.copy(sunDir).multiplyScalar(175).add(sun.target.position);
       sun.color.copy(sunWhite).lerp(sunRed,(1-smooth(0,27,h))*.83);
       sun.intensity=2.48*smooth(-.3,15,h);
-      sun.castShadow=sun.intensity>.015;
+      // Keep the shadowed shader variant stable through dusk and dawn.
+      sun.shadow.autoUpdate=h>-.3;
       ambient.intensity=THREE.MathUtils.lerp(.47,1.07,day);
       ambient.color.copy(nightAmb).lerp(dayAmb,day).lerp(duskAmb,dusk*.28);
       ambient.groundColor.copy(groundNight).lerp(groundDay,day);
@@ -67,7 +68,7 @@ void main(){
         lastMinute=minute;clock.textContent=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
       }
       const dark=h< -3;if(dark!==wasNight){wasNight=dark;document.body.dataset.night=String(dark);}
-      return 1-day;
+      return h;
     }
     return {update};
   }

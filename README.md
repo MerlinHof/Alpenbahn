@@ -17,7 +17,7 @@ Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/Me
 
 ## Licht und Kamera
 
-Ein Spieltag dauert **5 echte Minuten**. Die Sonnenbahn steht für **47,3° Nord** und eine feste Sonnendeklination von **+14°**: Die Sonne steigt im Osten auf, erreicht zu Mittag rund **57°** Höhe über dem Südhorizont und geht im Westen unter. Die Berge können sie je nach Blickwinkel verdecken. Schatten folgen der Sonne; in der Dämmerung wird das Licht wärmer, nachts erscheinen Sterne und der Zug beleuchtet die Strecke: warmes Licht aus den Fenstern und ein Scheinwerferkegel mit Schatten. Der Zug fährt durchgehend 60 km/h.
+Ein Spieltag dauert **5 echte Minuten**. Die Sonnenbahn steht für **47,3° Nord** und eine feste Sonnendeklination von **+14°**: Die Sonne steigt im Osten auf, erreicht zu Mittag rund **57°** Höhe über dem Südhorizont und geht im Westen unter. Die Berge können sie je nach Blickwinkel verdecken. Schatten folgen der Sonne; in der Dämmerung wird das Licht wärmer, nachts erscheinen Sterne und der Zug beleuchtet die Strecke: Sanftes Licht fällt aus jedem Seitenfenster, zwei Scheinwerfer leuchten die Strecke aus, und am Zugschluss glimmen rote Lichter. Der Zug fährt bis zu 60 km/h. Auf jeder Runde bremst er am beleuchteten Bahnsteig **Alpensee** ab, hält fünf Sekunden und fährt sanft wieder an.
 
 Der Kameradrehpunkt folgt immer dem Zug. Verschieben ändert den Bildausschnitt, ohne die Kamera an der Landschaft zu verankern.
 
@@ -26,6 +26,7 @@ Der Kameradrehpunkt folgt immer dem Zug. Verschieben ändert den Bildausschnitt,
 - `index.html` – Einstieg und Bedienoberfläche
 - `styles/main.css` – Layout und Tag-/Nacht-Oberfläche
 - `src/main.js` – Diorama, Zug und Kamerasteuerung
+- `src/motion.js` – Bremsen, Halt und Anfahrt an der Station
 - `src/solar.js` – Spieluhr und Sonnenposition
 - `src/light.js` – Himmel, Schatten und Lichtstimmung
 - `vendor/` – mitgeliefertes Three.js (MIT, Lizenz separat)
