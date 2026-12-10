@@ -10,6 +10,11 @@ try {renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-perf
 renderer.setClearColor(0xa6bbb3);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
 world.append(renderer.domElement);
+const shadowBudget=renderer.capabilities.maxTextures>=16?3:0;
+const renderErrors=new Set();
+renderer.debug.onShaderError=(gl,program,vertex,fragment)=>{
+ renderErrors.add([gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment)].filter(Boolean).join(' '));
+};
 renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();q('assist').hidden=false;});
 renderer.domElement.addEventListener('webglcontextrestored',()=>{q('assist').hidden=true;});
 const scene=new THREE.Scene();
@@ -181,23 +186,37 @@ for(let i=0;i<route.length;i+=2){
 batch(boxGeo,mat(0xffffff),supports);
 for(const pieces of [woodDeck,woodRails,woodPiers])batch(boxGeo,timber,pieces);
 tunnel.build(scene,geometry,mat,box,loc);
-const trees=[], trunks=[], treeColors=[0x304a30,0x3e5936,0x405636,0x485c3a,0x314934,0x4c6039];
+const trees=[], larches=[], birches=[], trunks=[], treeColors=[0x304a30,0x3e5936,0x405636,0x485c3a,0x314934,0x4c6039];
 const groves=[[-28,48,16,10,65],[-63,15,12,24,68],[-15,-47,30,11,113],[61,12,10,26,73],[59,-33,17,14,57],[-76,-41,18,26,88],[86,-47,18,16,58],[-9,9,13,9,29],[25,3,9,12,30],[-102,-64,28,21,75],[101,-31,20,19,69],[-55,83,27,21,75],[39,80,31,20,81],[-112,69,24,28,87],[91,64,15,26,54],[141,63,38,19,100],[211,2,24,44,86],[194,-108,20,35,110],[90,-164,37,18,115],[14,-196,27,42,110],[-120,-282,29,28,95],[-155,-181,30,40,107],[-190,-81,34,32,90],[-118,-34,22,32,76],[-31,-250,24,22,70],[-17,-312,39,22,66],[253,-123,32,31,86]];
 const placed=[];
 for(const [cx,cz,rx,rz,n] of groves){for(let i=0;i<n;i++){const a=range(0,Math.PI*2),r=Math.sqrt(rand()),x=cx+Math.cos(a)*rx*r,z=cz+Math.sin(a)*rz*r,y=height(x,z);if(y>35||lakes.some(l=>y<l.y+.2&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||dtrack(x,z)<3.3||placed.some(p=>(p[0]-x)**2+(p[1]-z)**2<2.8))continue;
  placed.push([x,z]);const h=range(1.8,5.9),w=h*range(.28,.44),phase=range(0,6.28),color=treeColors[Math.floor(rand()*treeColors.length)];
- trees.push([x,y+h*.54,z,w,h,w,phase,color]);trunks.push([x,y+h*.14,z,.14,h*.28,.14,phase,0x665342]);
+ const kind=(i+Math.round(cx*31))%9;
+ if(kind===1||kind===-1){
+  birches.push([x,y+h*.66,z,w*1.14,h*.70,w*.92,phase,[0x889c5d,0x9ea763,0x7d985c][i%3]]);
+  trunks.push([x,y+h*.27,z,.115,h*.54,.115,phase,0xcec6a9]);
+ }else if(Math.abs(kind)===3||Math.abs(kind)===5){
+  larches.push([x,y+h*.54,z,w,h,w,phase,[0x637b42,0x788749,0x586e3c][i%3]]);
+  trunks.push([x,y+h*.18,z,.14,h*.36,.14,phase,0x665342]);
+ }else{
+  trees.push([x,y+h*.54,z,w,h,w,phase,color]);trunks.push([x,y+h*.14,z,.14,h*.28,.14,phase,0x665342]);
+ }
 }}
-const crown=batch(new THREE.ConeGeometry(.52,1,5),mat(0xffffff),trees);
-crown.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-crown.computeBoundingSphere();crown.boundingSphere.radius+=1;
-const breeze=AlpenbahnPaper.wind(THREE,crown,trees);
+const tiered=new THREE.LatheGeometry([
+ new THREE.Vector2(.03,-.49),new THREE.Vector2(.49,-.40),new THREE.Vector2(.28,-.35),
+ new THREE.Vector2(.44,-.15),new THREE.Vector2(.22,-.13),new THREE.Vector2(.34,.08),
+ new THREE.Vector2(.15,.10),new THREE.Vector2(.23,.25),new THREE.Vector2(.0,.50)
+],7);
+const winds=[[new THREE.ConeGeometry(.52,1,5),trees],[tiered,larches],[new THREE.IcosahedronGeometry(.55,0),birches]].map(([geo,items])=>{
+ const crown=batch(geo,mat(0xffffff),items);crown.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+ crown.computeBoundingSphere();crown.boundingSphere.radius+=1;return AlpenbahnPaper.wind(THREE,crown,items);
+});
+const breeze=time=>winds.forEach(wind=>wind(time));
 batch(boxGeo,mat(0xffffff),trunks);
 const rocks=[];for(let i=0;i<360;i++){const x=range(-238,238),z=range(-322,105),y=height(x,z);if(dtrack(x,z)<2.9||lakes.some(l=>y<l.y+.2&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||y>30)continue;const s=range(.25,1.35);rocks.push([x,y+.05,z,s,s*.57,s*.81,range(0,6.28),rand()>.5?0x9c9b7a:0x8c8a6e]);}batch(new THREE.DodecahedronGeometry(1,0),mat(0xffffff),rocks);
 const animateWildlife=AlpenbahnWildlife.create({THREE,scene,height,waterAt:terrain.waterAt,
  clear:(x,z)=>dtrack(x,z)>2.8&&!platformSite(x,z),box,mat,geometry,batch});
 // A little railway history: lineside huts and red-tipped boundary posts.
-const ochre=mat(0xc5ad87), larch=mat(0x775641), slate=mat(0x575955), porcelain=mat(0xdac99f);
 const post=[];for(let d=38;d<length;d+=52){
  const p=loc(d/length,-2.14),y=height(p.x,p.z);
  if(!terrain.waterAt(p.x,p.z,y)&&!tunnel.inside(p)&&Math.abs(y-p.y)<.8){
@@ -206,18 +225,7 @@ const post=[];for(let d=38;d<length;d+=52){
  }
 }
 batch(boxGeo,mat(0xffffff),post);
-for(const [x,z,r] of [[-13,43,.22],[155,-78,0],[-60,-265,-.35]]){
- const y=height(x,z);if(dtrack(x,z)<4||terrain.waterAt(x,z,y))continue;
- const hut=new THREE.Group();hut.position.set(x,y+.04,z);hut.rotation.y=r;scene.add(hut);
- box(hut,larch,0,.18,0,1.95,.36,2.77);
- box(hut,ochre,0,1.12,0,1.83,1.60,2.63);
- box(hut,larch,0,.81,1.33,.56,1.32,.055);
- for(const side of [-1,1]){
-  const panel=box(hut,slate,side*.54,1.99,0,1.23,.113,2.98);panel.rotation.z=-side*.37;
-  box(hut,porcelain,side*.925,1.29,-.48,.06,.43,.58);
- }
- box(hut,slate,.51,2.18,.57,.23,.47,.23);
-}
+const village=AlpenbahnVillage.create({THREE,scene,height,terrain,lakes,dtrack,platformSite,mat,box,geometry,batch});
 const red=mat(0xad4938), roof=mat(0x9b5140), redShade=mat(0x963c32), sill=mat(0x482f29),  windowTrim=mat(0xe4cfad), tyre=mat(0x343936), head=mat(0xffe6a3), tail=mat(0x682b25);
 function chamfer(w,d,b){
  const s=new THREE.Shape(),a=w/2,k=d/2;
@@ -385,7 +393,7 @@ function update(dt,elapsed){
 function lamp(parent,color,power,range,angle,position,target,resolution=0,penumbra=.45){
  const light=new THREE.SpotLight(color,0,range,angle,penumbra,2);
  light.position.set(...position);light.target.position.set(...target);
- if(resolution){
+ if(resolution&&(shadowBudget||parent===vehicles[0])){
   light.castShadow=true;light.shadow.autoUpdate=false;light.shadow.needsUpdate=true;
   light.shadow.mapSize.set(resolution,resolution);
   Object.assign(light.shadow.camera,{near:.16,far:range});
@@ -423,7 +431,7 @@ for(const st of stops){
   const u=(st.at+along)/length,p=loc(u,side*st.side),t=track.getTangentAt(wrap(u)),g=new THREE.Group();
   g.position.set(p.x,p.y+.31,p.z);g.rotation.y=Math.atan2(t.x,t.z);scene.add(g);return g;
  };
- for(const along of [-27,-20,-15,-5,2]){
+ for(const [i,along] of [-27,-20,-15,-5,2].entries()){
   const g=place(along,st.width-.43);
   const round=(material,x,y,top,bottom,h,casts=true)=>{
    const m=new THREE.Mesh(new THREE.CylinderGeometry(top,bottom,h,12),material);
@@ -434,7 +442,7 @@ for(const st of stops){
   box(g,lampPost,st.side*.21,2.67,0,.44,.049,.048,false);
   const x=st.side*.44;
   round(lampPost,x,2.655,.105,.23,.105);round(lampBulb,x,2.576,.177,.14,.057,false);
-  lamps.push(lamp(g,0xffcb8c,51,13,.83,[x,2.51,0],[st.side*.85,-.22,0],256,.59));
+  lamps.push(lamp(g,0xffcb8c,51,13,.83,[x,2.51,0],[st.side*.85,-.22,0],i===2&&shadowBudget?512:0,.59));
  }
  const bench=place(-10.8,st.width-.65);
  for(const z of [-.72,.72]){box(bench,lampPost,0,.19,z,.36,.38,.08);box(bench,lampPost,-st.side*.18,.44,z,.065,.69,.08);}
@@ -487,6 +495,7 @@ function render(elapsed){
  aperture.update(vehicles,power);
  breeze(elapsed);
  animateWildlife(elapsed,sunAngle< -4);
+ village.update(elapsed,power);
  renderer.render(scene,camera);
 }
 const start=performance.now();let last=start,motionTime=0;
@@ -494,5 +503,14 @@ function frame(now){
  const dt=Math.min(.15,Math.max(0,(now-last)/1000));last=now;
  motionTime+=dt;update(dt,motionTime);render((now-start)/1000);requestAnimationFrame(frame);
 }
-update(0,0);render(0);window.alpenbahnReady?.();requestAnimationFrame(frame);
+update(0,0);render(0);
+if(renderErrors.size){
+ console.warn('Alpenbahn: using the simpler WebGL lighting path',...renderErrors);
+ renderer.shadowMap.enabled=false;renderErrors.clear();render(0);
+}
+if(renderErrors.size){
+ console.error('Alpenbahn: WebGL shader initialization failed',...renderErrors);
+ q('assist').hidden=false;world.hidden=true;window.alpenbahnReady?.();return;
+}
+window.alpenbahnReady?.();requestAnimationFrame(frame);
 })();

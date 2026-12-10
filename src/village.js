@@ -1,0 +1,155 @@
+(function(root){
+ 'use strict';
+ function create({THREE,scene,height,terrain,lakes,dtrack,platformSite,mat,box,geometry,batch}){
+  const cream=mat(0xcdb795),cedar=mat(0x886047),dark=mat(0x634638),trim=mat(0xe4c895);
+  const tiles=[mat(0x985442),mat(0x6d6453),mat(0x8e6e4c)], foundation=mat(0x948975), window=mat(0xa29d76), shutter=mat(0x637656);
+  const homes=[
+   [-13,43,.22,.85],[26,47,-.25,1.10],[49,45,.34,.81],[52,50,.29,.69],
+   [155,-78,0,.92],[178,-37,-.31,1.08],[184,-29,.45,.82],[172,-30,.30,.67],
+   [-60,-253,-.35,1.02],[-51,-255,-.29,.75],[-71,-245,.70,.78],[-122,-202,.28,.84]
+  ];
+  const lamps=[], chimneys=[];
+  const solidGeo=new THREE.IcosahedronGeometry(1,0);
+  const canPlace=(x,z)=>dtrack(x,z)>6&&!platformSite(x,z)&&!terrain.waterAt(x,z,height(x,z));
+  const fences=[],paths=[],stacks=[];
+  for(const [i,[x,z,r,s]] of homes.entries()){
+   if(!canPlace(x,z))continue;
+   const y=height(x,z),g=new THREE.Group();
+   g.position.set(x,y+.17,z);g.rotation.y=r;g.scale.setScalar(s);scene.add(g);
+   const plaster=i%3!==2, roof=tiles[i%tiles.length], w=plaster?2.9:2.25,d=plaster?3.5:2.68,h=plaster?2.02:1.55;
+   box(g,foundation,0,-.32,0,w+.12,.83,d+.12);
+   box(g,plaster?cream:cedar,0,h*.50,0,w,h,d);
+   box(g,dark,0,.54,d/2+.037,.57,1.08,.088);
+   box(g,foundation,0,.04,d/2+.20,.71,.22,.37);
+   const roofDX=w*.55;
+   for(const e of [-1,1]){
+    const panel=box(g,roof,e*roofDX*.51,h+.31,0,roofDX*1.18,.12,d+.42);panel.rotation.z=-e*.45;
+    for(const z of [-d*.26,d*.26]){
+     box(g,dark,e*(w/2+.019),1.08,z,.06,.65,.66);
+     box(g,window,e*(w/2+.058),1.09,z,.048,.49,.50,false);
+     for(const delta of [-.35,.35])box(g,shutter,e*(w/2+.049),1.10,z+delta,.075,.56,.14);
+     box(g,trim,e*(w/2+.089),1.09,z,.015,.48,.024,false);
+     if(plaster){
+      box(g,cedar,e*(w/2+.10),.79,z,.17,.13,.60);
+      for(const delta of [-.17,.03,.19])box(g,tiles[0],e*(w/2+.135),.881,z+delta,.073,.095,.082,false);
+     }
+    }
+   }
+   for(const side of [-1,1]){
+    const face=new THREE.Mesh(geometry([-w/2,h,side*d/2,w/2,h,side*d/2,0,h+.66,side*d/2]),mat(plaster?0xb28762:0x9b6b4d));
+    face.material.side=THREE.DoubleSide;face.castShadow=true;g.add(face);
+   }
+   const chimneyX=w*.26,chimneyZ=-d*.19;
+   box(g,dark,chimneyX,h+.42,chimneyZ,.28,.82,.29);
+   box(g,foundation,chimneyX,h+.83,chimneyZ,.34,.13,.35);
+   if(i%3===0)chimneys.push({x:x+s*(chimneyX*Math.cos(r)+chimneyZ*Math.sin(r)),z:z+s*(-chimneyX*Math.sin(r)+chimneyZ*Math.cos(r)),y:y+s*(h+.90)});
+   // One small indirect pool across the doorstep, underneath the warm windows.
+   const glow=new THREE.MeshBasicMaterial({color:0xffc475,transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+   const shape=new THREE.CircleGeometry(1,18);
+   const patch=new THREE.Mesh(shape,glow);patch.rotation.x=-Math.PI/2;patch.scale.set(.86,.61,1);
+   const px=x+Math.sin(r)*(d/2+.71)*s,pz=z+Math.cos(r)*(d/2+.71)*s;
+   patch.position.set(px,height(px,pz)+.035,pz);scene.add(patch);lamps.push(glow);
+   for(let j=0;j<7;j++){
+    const bend=Math.sin(j*.29)*.32,t=(d/2+.8+j*.63)*s;
+    const px=x+Math.cos(r)*bend+Math.sin(r)*t,pz=z-Math.sin(r)*bend+Math.cos(r)*t;
+    if(!canPlace(px,pz))continue;
+    paths.push([px,height(px,pz)+.019,pz,.34,.036,.23,r+j*.27,0xb09d77]);
+   }
+   for(let j=0;j<5;j++){
+    const px=x+Math.cos(r)*(3.1+j*.68),pz=z-Math.sin(r)*(3.1+j*.68);
+    if(!canPlace(px,pz))continue;
+    const py=height(px,pz);
+    fences.push([px,py+.30,pz,.085,.60,.085,r,0x927758]);
+    if(j<4)fences.push([px+.32*Math.cos(r),py+.35,pz-.32*Math.sin(r),.67,.08,.065,r,0xa18a65]);
+   }
+   if(plaster)for(let j=0;j<6;j++){
+    const px=x-.95+j*.12,pz=z-d*.66;
+    if(canPlace(px,pz))stacks.push([px,height(px,pz)+.10+Math.floor(j/3)*.10,pz,.104,.12,.48,r,0x968063]);
+   }
+  }
+  // At each lowland lake find a gentle shoreline with wet land ahead and
+  // a clear walk back from it, then lay the jetty across the actual waterline.
+  for(const [li,l] of lakes.slice(0,2).entries()){
+   const candidates=[];
+   for(let j=0;j<52;j++){
+    const a=2*Math.PI*j/52,dx=Math.cos(a),dz=Math.sin(a);
+    for(let k=9;k<27;k++){
+     const x=l.x+dx*l.rx*k/22,z=l.z+dz*l.rz*k/22;
+     const y=height(x,z);
+     if(terrain.waterAt(x,z,y)||!canPlace(x,z)||Math.abs(y-l.y)>.68)continue;
+     if(terrain.waterAt(x-dx*2.35,z-dz*2.35)!==l)continue;
+     candidates.push({x,z,dx,dz,score:Math.abs(y-l.y)+.27*Math.abs(dx)+(dz<0?1:0)});
+    }
+   }
+   candidates.sort((a,b)=>a.score-b.score);
+   if(!candidates.length)continue;
+   const {x,z,dx,dz}=candidates[0], pier=new THREE.Group();
+   pier.position.set(x,l.y+.20,z);pier.rotation.y=Math.atan2(-dx,-dz);scene.add(pier);
+   for(let i=0;i<11;i++)box(pier,i%3===0?dark:cedar,0,.025,i*.33,1.26,.105,.315);
+   for(const side of [-1,1])for(const d of [.29,1.8,3.35]){
+    box(pier,dark,side*.54,-.27,d,.11,.73,.11);
+    if(d>2)box(pier,trim,side*.53,.17,d,.11,.24,.11);
+   }
+   box(pier,dark,0,.11,3.56,1.21,.085,.10);
+   if(li===1){
+    const rowboat=box(pier,tiles[0],1.13,-.126,2.52,.46,.17,1.12,false);
+    rowboat.rotation.y=.17;
+    box(pier,trim,1.12,-.03,2.50,.39,.042,.65,false);
+   }
+  }
+  batch(new THREE.BoxGeometry(),mat(0xffffff),fences);
+  batch(new THREE.BoxGeometry(),mat(0xffffff),stacks);
+  batch(solidGeo,mat(0xffffff),paths,false);
+  const ducks=[],body=mat(0x9c8d70),wing=mat(0x777566),white=mat(0xdfd5b9),green=mat(0x537360),beak=mat(0xd3a354),ring=mat(0xf0e0b0),eye=mat(0x28362a);
+  const duckGeo=new THREE.IcosahedronGeometry(1,1);
+  function ellipsoid(g,material,x,y,z,w,h,d){
+   const part=new THREE.Mesh(duckGeo,material);part.scale.set(w,h,d);part.position.set(x,y,z);g.add(part);
+  }
+  for(const [li,l] of lakes.entries()){
+   for(let j=0;j<(li===1?6:4);j++){
+    const g=new THREE.Group();scene.add(g);
+    const duckling=j>1, hen=j===1;
+    g.scale.setScalar(duckling?.60+j*.031:1.14);
+    ellipsoid(g,hen||duckling?body:white,0,.175,0,.235,.173,.40);
+    ellipsoid(g,wing,0,.212,-.169,.234,.100,.275);
+    ellipsoid(g,hen||duckling?body:green,0,.353,.229,.121,.133,.137);
+    ellipsoid(g,ring,0,.28,.222,.102,.040,.104);
+    box(g,beak,0,.32,.363,.107,.041,.134,false);
+    for(const x of [-.096,.096])ellipsoid(g,eye,x,.378,.281,.029,.028,.021);
+    const wakeMat=new THREE.MeshBasicMaterial({color:0x9fcbbe,transparent:true,opacity:.43,depthWrite:false,side:THREE.DoubleSide});
+    const wake=new THREE.Mesh(geometry([-.06,0,.07,-.32,0,-.67,-.37,0,-.64,.06,0,.07,.37,0,-.64,.32,0,-.67]),wakeMat);
+    scene.add(wake);
+    ducks.push({g,l,j,li,wake});
+   }
+  }
+  const smokeMat=new THREE.MeshBasicMaterial({color:0xcdc6b6,transparent:true,opacity:.24,depthWrite:false});
+  const smoke=new THREE.InstancedMesh(solidGeo,smokeMat,chimneys.length*5);
+  smoke.frustumCulled=false;scene.add(smoke);
+  const puff=new THREE.Object3D();
+  let night=-1;
+  return {update(time,power){
+   if(power!==night){
+    window.emissive.setHex(0xffbb67);window.emissiveIntensity=power*1.28;
+    for(const light of lamps)light.opacity=power*.15;
+    night=power;
+   }
+   for(const {g,l,j,li,wake} of ducks){
+    const a=time*(.097-li*.014)+li*1.6-j*.097,rx=l.rx*(li===1?.36:.48),rz=l.rz*.31;
+    const x=l.x+Math.cos(a)*rx,z=l.z+Math.sin(a)*rz-((li===1)?6:0);
+    const wet=terrain.waterAt(x,z);
+    g.visible=wake.visible=wet===l;
+    g.position.set(x,l.y+.012+Math.sin(time*2.7+j)*.024,z);
+    g.rotation.y=Math.atan2(-Math.sin(a)*rx,Math.cos(a)*rz);
+    g.rotation.z=Math.sin(time*2.1+j)*.045;
+    wake.position.set(x,l.y+.022,z);wake.rotation.y=g.rotation.y;wake.scale.setScalar(j>1?.62:1.08);
+   }
+   for(const [j,c] of chimneys.entries())for(let i=0;i<5;i++){
+    const f=(time*.24+i*.2+j*.37)%1;
+    puff.position.set(c.x+f*f*1.21,c.y+f*2.63,c.z+f*.42);
+    puff.scale.setScalar((.104+.25*f)*Math.sin(f*Math.PI));puff.updateMatrix();smoke.setMatrixAt(j*5+i,puff.matrix);
+   }
+   smoke.instanceMatrix.needsUpdate=true;
+  }};
+ }
+ root.AlpenbahnVillage={create};
+})(globalThis);

@@ -20,11 +20,33 @@
   ctx.fillStyle='#e6c684';ctx.beginPath();ctx.arc(128,128,9,0,Math.PI*2);ctx.fill();
   const texture=new THREE.CanvasTexture(dial);texture.colorSpace=THREE.SRGBColorSpace;
   const dialMat=new THREE.MeshLambertMaterial({map:texture});
+  const leather=mat(0x9a6844), ink=mat(0x4c5d54), wool=mat(0x9a5c4c);
+  const poster=document.createElement('canvas');poster.width=256;poster.height=320;
+  const pc=poster.getContext('2d');pc.fillStyle='#efe2b9';pc.fillRect(0,0,256,320);
+  pc.fillStyle='#8caaab';pc.fillRect(15,15,226,228);pc.fillStyle='#deb778';pc.beginPath();pc.arc(181,67,25,0,Math.PI*2);pc.fill();
+  pc.fillStyle='#65795a';pc.beginPath();pc.moveTo(15,197);pc.lineTo(97,57);pc.lineTo(156,159);pc.lineTo(197,110);pc.lineTo(241,183);pc.lineTo(241,243);pc.lineTo(15,243);pc.fill();
+  pc.fillStyle='#f0e2bc';pc.beginPath();pc.moveTo(97,57);pc.lineTo(124,104);pc.lineTo(98,92);pc.lineTo(78,108);pc.fill();
+  pc.fillStyle='#a14d3c';pc.fillRect(49,191,126,21);pc.fillStyle='#f0e2bc';for(let i=0;i<5;i++)pc.fillRect(58+i*23,195,13,9);
+  pc.fillStyle='#43574a';pc.font='bold 31px Georgia';pc.textAlign='center';pc.fillText('ALPENBAHN',128,280);
+  pc.font='13px Georgia';pc.fillText('ALPENSEE · HOCHALM',128,303);
+  const posterTex=new THREE.CanvasTexture(poster);posterTex.colorSpace=THREE.SRGBColorSpace;
+  const posterMat=new THREE.MeshLambertMaterial({map:posterTex,emissive:0x9b8054,emissiveIntensity:.11});
+  function wallPrint(car,side,z){
+   trim(car,darkWood,side*.894,1.43,z,.035,.28,.218);
+   const p=new THREE.Mesh(new THREE.PlaneGeometry(.184,.239),posterMat);p.position.set(side*.872,1.43,z);p.rotation.y=-side*Math.PI/2;car.add(p);
+  }
+  function caseOnRack(car,side,z,material){
+   const x=side*.685;
+   trim(car,material,x,1.958,z,.239,.089,.40);
+   for(const dz of [-.128,.134])trim(car,brass,x,2.009,z+dz,.236,.014,.022);
+   trim(car,darkWood,x,2.018,z,.10,.018,.026);
+  }
   function seat(car,x,z){
    trim(car,iron,x,.62,z,.23,.22,.33);
    trim(car,green,x,.77,z,.51,.145,.45);
    const back=trim(car,green,x,.98,z-.215,.51,.47,.12);back.rotation.x=.075;
    trim(car,piping,x,1.202,z-.221,.50,.037,.119);
+   for(const d of [-.15,0,.15])trim(car,piping,x+d,.985,z-.152,.009,.245,.01);
    trim(car,upholstery,x,1.127,z-.156,.30,.104,.018);
    for(const side of [-1,1])trim(car,walnut,x+side*.245,.907,z,.032,.037,.31);
   }
@@ -60,6 +82,16 @@
     trim(car,green,.51,1.34,1.98,.081,.036,.064);
    }else{
     trim(car,darkWood,0,.547,0,.45,.022,d-.65);
+    for(const side of [-1,1])trim(car,brass,side*.196,.56,0,.016,.005,d-.72);
+    for(const side of [-1,1]){
+     wallPrint(car,side,0);
+     caseOnRack(car,side,side>0?-1.26:.96,side>0?leather:ink);
+     const z=side>0?.77:-.94;
+     trim(car,wool,side*.66,.85,z,.16,.063,.20);
+    }
+    const routeCard=new THREE.Mesh(new THREE.PlaneGeometry(.31,.387),posterMat);
+    routeCard.position.set(-.58,1.50,-end+.133);car.add(routeCard);
+    trim(car,brass,.177,1.22,-end+.162,.058,.040,.026);
     for(const x of [-.54,.54])for(const z of [-1.52,-.58,seatZ,1.27])seat(car,x,z);
     for(const side of [-1,1]){
      trim(car,walnut,side*.70,1.912,0,.35,.035,d-.70);
