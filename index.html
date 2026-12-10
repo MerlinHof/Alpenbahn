@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Alpenbahn</title>
-<link rel="stylesheet" href="./styles/main.css?v=11">
+<link rel="stylesheet" href="./styles/main.css?v=12">
 </head>
 <body class="loading"><main id="world" aria-label="Interaktive 3D-Alpenlandschaft"></main>
 <div class="toolbar">
@@ -22,6 +22,17 @@
  </svg>
  <span class="speed-label"><span data-speed>60</span><small>km/h</small></span>
 </button>
+<div class="graphics-control">
+ <button id="graphics-button" type="button" aria-label="Grafikeinstellungen" aria-expanded="false" aria-controls="graphics-panel" title="Grafik">
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h3m4 0h9M4 12h10m4 0h2M4 17h4m4 0h8M9 5v4m7 1v4m-6 1v4"/></svg>
+ </button>
+ <fieldset id="graphics-panel" hidden aria-label="Grafikqualität">
+  <strong>Grafikqualität</strong>
+  <label><input type="radio" name="graphics" value="low" data-label="Niedrig"><span>Niedrig<small>Weniger Last</small></span></label>
+  <label><input type="radio" name="graphics" value="medium" data-label="Mittel"><span>Mittel<small>Ausgewogen</small></span></label>
+  <label><input type="radio" name="graphics" value="high" data-label="Hoch"><span>Hoch<small>Scharfe Schatten · jedes Bild</small></span></label>
+ </fieldset>
+</div>
 </div>
 <div class="assist" id="assist" hidden><div class="panel error"><strong>3D-Ansicht nicht verfügbar</strong>Öffne Alpenbahn in einem Browser mit aktiviertem WebGL.</div></div>
 
@@ -46,26 +57,27 @@
  const jobs = [
   "./vendor/three.min.js",
   "./src/solar.js",
-  "./src/performance.js?v=1",
-  "./src/light.js?v=5",
+  "./src/performance.js?v=2",
+  "./src/graphics.js?v=1",
+  "./src/light.js?v=6",
   "./src/motion.js?v=11",
   "./src/route.js?v=10",
-  "./src/interior.js?v=11",
+  "./src/interior.js?v=12",
   "./src/paper.js?v=2",
   "./src/lamps.js",
   "./src/terrain.js",
   "./src/alignment.js?v=10",
   "./src/wildlife.js",
   "./src/landscape-detail.js?v=1",
-  "./src/aperture.js?v=9",
+  "./src/aperture.js?v=10",
   "./src/tunnel.js?v=9",
-  "./src/look.js?v=13",
+  "./src/look.js?v=14",
   "./src/gestures.js?v=1",
-  "./src/village.js?v=11",
+  "./src/village.js?v=12",
   "./src/speedometer.js?v=2",
   "./src/running-gear.js?v=2",
   "./src/steam.js?v=5",
-  "./src/main.js?v=20"
+  "./src/main.js?v=21"
 ];
  const status=document.getElementById('load-status'), progress=document.getElementById('load-progress');
  let failure;

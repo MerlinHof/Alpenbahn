@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- function create({THREE,scene,height,terrain,lakes,dtrack,platformSite,mat,box,geometry,batch,houseShadows}){
+ function create({THREE,scene,height,terrain,lakes,dtrack,platformSite,mat,box,geometry,batch,registerHouse}){
   const cream=mat(0xcdb795),cedar=mat(0x886047),dark=mat(0x634638),trim=mat(0xe4c895);
   const tiles=[mat(0x985442),mat(0x6d6453),mat(0x8e6e4c)], foundation=mat(0x948975), lampShade=mat(0xe4c893), shutter=mat(0x637656);
   const homes=[
@@ -8,24 +8,10 @@
    [155,-78,0,.92],[178,-37,-.31,1.08],[184,-29,.45,.82],[172,-30,.30,.67],
    [-60,-253,-.35,1.02],[-51,-255,-.29,.75],[-71,-245,.70,.78],[-122,-202,.28,.84]
   ];
-  const houses=[],chimneys=[];
-  const roomLight=new THREE.SpotLight(0xffcc89,0,9,1.35,.8,2);
-  roomLight.castShadow=houseShadows;roomLight.shadow.autoUpdate=false;
-  roomLight.shadow.mapSize.set(384,384);roomLight.shadow.camera.near=.08;roomLight.shadow.camera.far=9;
-  roomLight.shadow.normalBias=.012;
-  scene.add(roomLight,roomLight.target);
-  let nearest=null;
+  const chimneys=[];
   const solidGeo=new THREE.IcosahedronGeometry(1,0);
   const canPlace=(x,z)=>dtrack(x,z)>6&&!platformSite(x,z)&&!terrain.waterAt(x,z,height(x,z));
-  const fences=[],paths=[],stacks=[];
-  for(const [i,[x,z,r,s]] of homes.entries()){
-   if(!canPlace(x,z))continue;
-   const y=height(x,z),g=new THREE.Group();
-   g.userData.staticArchitecture=true;
-   g.position.set(x,y+.17,z);g.rotation.y=r;g.scale.setScalar(s);scene.add(g);
-   const plaster=i%3!==2, roof=tiles[i%tiles.length], w=plaster?2.9:2.25,d=plaster?3.5:2.68,h=plaster?2.02:1.55;
-   box(g,foundation,0,-.32,0,w+.12,.83,d+.12);
-   const siding=plaster?cream:cedar;
+  function fitRoom(g,{w,d,h,siding,roof,centers=[-d*.26,d*.26],planters=false}){
    // Build walls around the apertures instead of decorating a solid block.
    const wallX=w/2-.055, bottom=.875,top=1.365,half=.25;
    for(const direction of [-1,1]){
@@ -33,7 +19,7 @@
     box(g,siding,x,bottom/2,0,.11,bottom,d);
     box(g,siding,x,(top+h)/2,0,.11,h-top,d);
     let cursor=-d/2;
-    for(const z of [-d*.26,d*.26]){
+    for(const z of centers){
      box(g,siding,x,(bottom+top)/2,(cursor+z-half)/2,.11,top-bottom,z-half-cursor);
      cursor=z+half;
     }
@@ -49,27 +35,38 @@
    const lampY=h-.26;
    box(g,dark,0,lampY+.12,0,.038,.15,.037);
    box(g,lampShade,0,lampY,0,.195,.133,.188,false);
-   houses.push({g,lampY});
-   box(g,dark,0,.54,d/2+.037,.57,1.08,.088);
-   box(g,foundation,0,.04,d/2+.20,.71,.22,.37);
+   registerHouse(g,{w,d,lampY,centers,bottom,top,half});
    const roofDX=w*.55;
    for(const e of [-1,1]){
     const panel=box(g,roof,e*roofDX*.51,h+.31,0,roofDX*1.18,.12,d+.42);panel.rotation.z=-e*.45;
-    for(const z of [-d*.26,d*.26]){
+    for(const z of centers){
      for(const dy of [-.25,.25])box(g,dark,e*(w/2+.018),1.12+dy,z,.079,.049,.59);
      for(const dz of [-.257,.257])box(g,dark,e*(w/2+.018),1.12,z+dz,.079,.53,.048);
      for(const delta of [-.35,.35])box(g,shutter,e*(w/2+.049),1.10,z+delta,.075,.56,.14);
      box(g,trim,e*(w/2+.089),1.09,z,.015,.48,.024,false);
-     if(plaster){
+     if(planters){
       box(g,cedar,e*(w/2+.10),.79,z,.17,.13,.60);
       for(const delta of [-.17,.03,.19])box(g,tiles[0],e*(w/2+.135),.881,z+delta,.073,.095,.082,false);
      }
     }
    }
    for(const side of [-1,1]){
-    const face=new THREE.Mesh(geometry([-w/2,h,side*d/2,w/2,h,side*d/2,0,h+.66,side*d/2]),mat(plaster?0xb28762:0x9b6b4d));
+    const face=new THREE.Mesh(geometry([-w/2,h,side*d/2,w/2,h,side*d/2,0,h+.66,side*d/2]),roof);
     face.material.side=THREE.DoubleSide;face.castShadow=true;g.add(face);
    }
+  }
+  const fences=[],paths=[],stacks=[];
+  for(const [i,[x,z,r,s]] of homes.entries()){
+   if(!canPlace(x,z))continue;
+   const y=height(x,z),g=new THREE.Group();
+   g.userData.staticArchitecture=true;
+   g.position.set(x,y+.17,z);g.rotation.y=r;g.scale.setScalar(s);scene.add(g);
+   const plaster=i%3!==2, roof=tiles[i%tiles.length], w=plaster?2.9:2.25,d=plaster?3.5:2.68,h=plaster?2.02:1.55;
+   box(g,foundation,0,-.32,0,w+.12,.83,d+.12);
+   const siding=plaster?cream:cedar;
+   fitRoom(g,{w,d,h,siding,roof,planters:plaster});
+   box(g,dark,0,.54,d/2+.037,.57,1.08,.088);
+   box(g,foundation,0,.04,d/2+.20,.71,.22,.37);
    const chimneyX=w*.26,chimneyZ=-d*.19;
    box(g,dark,chimneyX,h+.42,chimneyZ,.28,.82,.29);
    box(g,foundation,chimneyX,h+.83,chimneyZ,.34,.13,.35);
@@ -153,27 +150,11 @@
   smoke.frustumCulled=false;scene.add(smoke);
   const puff=new THREE.Object3D();
   let night=-1;
-  return {update(time,power,camera,focus){
+  return {fitRoom,update(time,power){
    if(power!==night){
     lampShade.emissive.setHex(0xffbf73);lampShade.emissiveIntensity=power*1.65;
     night=power;
    }
-   // Reuse a single shadowed source for the best-visible house. Distant
-   // houses still show the lamp itself, without another scene-wide pass.
-   let selected=null,best=95*95;
-   if(houseShadows&&power>0)for(const house of houses){
-    const p=house.g.position;
-    const score=Math.min(p.distanceToSquared(focus),p.distanceToSquared(camera.position));
-    if(score<best){best=score;selected=house;}
-   }
-   if(selected!==nearest&&selected){
-    const {g,lampY}=selected;
-    g.localToWorld(roomLight.position.set(0,lampY-.085,0));
-    g.localToWorld(roomLight.target.position.set(0,.15,0));
-    roomLight.shadow.needsUpdate=true;
-   }
-   nearest=selected;
-   roomLight.intensity=selected?13*power:0;
    for(const {g,l,j,li,wake} of ducks){
     const a=time*(.097-li*.014)+li*1.6-j*.097,rx=l.rx*(li===1?.36:.48),rz=l.rz*.31;
     const x=l.x+Math.cos(a)*rx,z=l.z+Math.sin(a)*rz-((li===1)?6:0);

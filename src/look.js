@@ -8,10 +8,9 @@
    drag(dx,dy,span,isCab,pointerType){
     if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
     const gain=2.15/Math.max(170,span);
-    wantYaw-=dx*gain;
-    // A finger swipe follows the phone's seated-look convention; mouse
-    // and trackpad keep the desktop grab-style mapping.
-    const vertical=pointerType==='touch'?dy:-dy;
+    const touch=pointerType==='touch';
+    wantYaw+=(touch?dx:-dx)*gain;
+    const vertical=-dy;
     wantPitch=clamp(wantPitch+vertical*gain,-1.12,1.10);
    },
    direction(dt,x,y,z){

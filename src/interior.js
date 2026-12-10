@@ -153,14 +153,20 @@
    ceilingLiner.emissive.setHex(0xdbc29a);ceilingLiner.emissiveIntensity=power*.34;
    frost.emissive.setHex(0xffcf90);frost.emissiveIntensity=.018+power*1.38;
   }
-  function illuminate(view,power){
+  let refresh=()=>true, lastCar=null, wasOn=false;
+  function configure(quality,limit){
+   root.AlpenbahnPerformance.sizeShadow(lamp.shadow,quality.cabinSize,limit);
+   refresh=root.AlpenbahnPerformance.cadence(quality.cabinInterval);lastCar=null;
+  }
+  function illuminate(view,power,time){
    lamp.intensity=view?6.6*power:0;
-   if(!view||power<=0)return;
+   if(!view||power<=0){wasOn=false;return;}
    const car=vehicles[view.car],cab=view.car===0;
    const z=cab?-1.49:0;
    local(car,lamp.position,0,cab?1.910:lightBand.y-.051,z);
    local(car,lamp.target.position,0,cab?.88:.51,z);
-   if(lamp.castShadow)lamp.shadow.needsUpdate=true;
+   if(lamp.castShadow&&refresh(time,!wasOn||lastCar!==car))lamp.shadow.needsUpdate=true;
+   lastCar=car;wasOn=true;
   }
   const views=[
    null,
@@ -168,7 +174,7 @@
    {car:3,eye:[.38,1.43,.39],aim:[1.45,1.33,.75],fov:72},
    {car:3,eye:[-.38,1.43,.39],aim:[-1.45,1.33,.75],fov:72}
   ];
-  return {views,night,illuminate};
+  return {views,night,illuminate,configure};
  }
  root.AlpenbahnInterior={create,stock,sill,lintel,ceiling,spacing,lightBand};
 })(globalThis);

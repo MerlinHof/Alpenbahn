@@ -40,3 +40,13 @@ body[data-night=true] #speed-button:not([aria-pressed=true]){background:linear-g
  #camera-button{flex:0 1 auto;min-width:0}
  #view-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+.graphics-control{position:relative;flex:none}
+#graphics-button{justify-content:center;min-width:36px;padding:0 7px}
+#graphics-panel[hidden]{display:none}
+#graphics-panel{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 53px);left:max(12px,env(safe-area-inset-left));width:min(224px,calc(100vw - 24px));margin:0;padding:12px;border:1px solid #fff8;border-radius:12px;background:var(--paper);color:var(--ink);box-shadow:0 6px 24px #10201838}
+#graphics-panel strong{display:block;font:700 15px Georgia,serif;padding:2px 6px 8px}
+#graphics-panel label{display:flex;align-items:center;gap:9px;min-height:43px;padding:5px 6px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:650}
+#graphics-panel label:hover,#graphics-panel label:has(input:checked){background:color-mix(in srgb,var(--ink) 9%,transparent)}
+#graphics-panel input{accent-color:#78845d;margin:0}
+#graphics-panel small{display:block;font-size:10px;font-weight:500;opacity:.76}
+@media (pointer:coarse),(max-width:490px){#graphics-button{min-width:44px}}

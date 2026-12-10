@@ -1,6 +1,6 @@
 (function(root){
   'use strict';
-  function create(THREE,scene,camera,quality){
+  function create(THREE,scene,camera,quality,limit){
     const vector=()=>new THREE.Vector3(), sunDir=vector();
     const ambient=new THREE.HemisphereLight(0xfff4db,0x73917d,1.06);
     const sun=new THREE.DirectionalLight(0xffe9c8,2.4);
@@ -39,8 +39,12 @@ void main(){
     const sunWhite=color(0xffebce), sunRed=color(0xff7041), glowDay=color(0xffe0a4), glowDusk=color(0xff8049);
     const fogDay=color(0xacc2bc);
     const smooth=(a,b,x)=>{const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
-    let lastMinute=-1,wasNight=false,previousTime=-Infinity,sunWasUp=false,cabinView=false;
-    const refresh=AlpenbahnPerformance.cadence(quality.sunInterval);
+    let lastMinute=-1,wasNight=false,previousTime=-Infinity,sunWasUp=false,cabinView=false,dirty=true;
+    let refresh=AlpenbahnPerformance.cadence(quality.sunInterval);
+    const right=vector(),upAxis=vector(),worldUp=vector().set(0,1,0);
+    function configure(preset){
+      quality=preset;refresh=AlpenbahnPerformance.cadence(quality.sunInterval);dirty=true;
+    }
     const clock=document.getElementById('clock');
     function update(elapsed,focus,inside=false){
       const hour=root.AlpenbahnSolar.clockAt(elapsed),p=root.AlpenbahnSolar.solarAt(hour);
@@ -54,24 +58,33 @@ void main(){
       uniforms.night.value=1-smooth(-13,-3,h);
       uniforms.glow.value=smooth(-11,3,h)*(.17+.55*warm);
       uniforms.disk.value=smooth(-1,1,h);
-      // Keep high-resolution shadow coverage centered on the train.
-      if(focus)sun.target.position.set(Math.round(focus.x*2)/2,Math.round(focus.y*2)/2,Math.round(focus.z*2)/2);
-      sun.position.copy(sunDir).multiplyScalar(175).add(sun.target.position);
       sun.color.copy(sunWhite).lerp(sunRed,(1-smooth(0,27,h))*.83);
       sun.intensity=2.48*smooth(-.3,15,h);
-      // Keep the shadowed shader variant stable through dusk and dawn.
-      const up=h>-.3;
-      const changed=inside!==cabinView;
+      const up=h>-.3,changed=inside!==cabinView||dirty;
       if(changed){
-        // Resolve window posts and seat backs without allocating a second
-        // dynamic sunlight map; use the wide footprint again outside.
-        const span=inside?14:119;
+        const span=inside?11:119;
         Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span});
         sun.shadow.camera.updateProjectionMatrix();
-        sun.shadow.normalBias=inside?.016:.10;
-        cabinView=inside;
+        sun.shadow.bias=inside?-.00010:-.00043;
+        sun.shadow.normalBias=inside?.010:.10;
+        AlpenbahnPerformance.sizeShadow(sun.shadow,inside?quality.cabinSunSize:quality.sunSize,limit);
+        cabinView=inside;dirty=false;
       }
-      if(up&&refresh(elapsed,changed||!sunWasUp||Math.abs(elapsed-previousTime)>.5))sun.shadow.needsUpdate=true;
+      // Move in whole shadow texels in light space, not half-meter jumps
+      // along world axes. Refresh on each rendered cabin frame.
+      if(up&&(inside||refresh(elapsed,changed||!sunWasUp||Math.abs(elapsed-previousTime)>.5))){
+        if(focus){
+          const texel=2*sun.shadow.camera.right/sun.shadow.mapSize.x;
+          right.crossVectors(worldUp,sunDir).normalize();
+          upAxis.crossVectors(sunDir,right).normalize();
+          const x=focus.dot(right),y=focus.dot(upAxis);
+          sun.target.position.copy(focus)
+            .addScaledVector(right,Math.round(x/texel)*texel-x)
+            .addScaledVector(upAxis,Math.round(y/texel)*texel-y);
+        }
+        sun.position.copy(sunDir).multiplyScalar(175).add(sun.target.position);
+        sun.shadow.needsUpdate=true;
+      }
       previousTime=elapsed;sunWasUp=up;
       ambient.intensity=THREE.MathUtils.lerp(.47,1.07,day);
       ambient.color.copy(nightAmb).lerp(dayAmb,day).lerp(duskAmb,dusk*.28);
@@ -87,7 +100,7 @@ void main(){
       const dark=h< -3;if(dark!==wasNight){wasNight=dark;document.body.dataset.night=String(dark);}
       return h;
     }
-    return {update};
+    return {update,configure};
   }
   root.AlpenbahnLight={create};
 })(globalThis);

@@ -7,10 +7,12 @@ const range=(a,b)=>mix(a,b,rand());
 const world=q('world');
 const mobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||
  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const perf=AlpenbahnPerformance,quality=perf.profile(mobile);
+const perf=AlpenbahnPerformance;
+const initialPreset=AlpenbahnGraphics.choose(mobile);
+let quality=perf.profile(initialPreset);
 let renderer;
 try {renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});} catch {q('assist').hidden=false;window.alpenbahnReady?.();return;}
-renderer.setClearColor(0xa6bbb3);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.setClearColor(0xa6bbb3);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
 world.append(renderer.domElement);
 const shadowBudget=renderer.capabilities.maxTextures>=16?3:0;
@@ -23,7 +25,7 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{q('assist').hid
 const scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0xacc2bc,.00215);
 const camera=new THREE.PerspectiveCamera(42,1,.045,1100);
-const lighting=AlpenbahnLight.create(THREE,scene,camera,quality);
+const lighting=AlpenbahnLight.create(THREE,scene,camera,quality,renderer.capabilities.maxTextureSize);
 const {waypoints,stations,lakes,lakeDistance}=AlpenbahnRoute;
 const {MAX_EARTHWORK}=AlpenbahnAlignment;
 const terrain=AlpenbahnTerrain;
@@ -254,7 +256,7 @@ const post=[];for(let d=38;d<length;d+=52){
 }
 batch(boxGeo,mat(0xffffff),post);
 
-const village=AlpenbahnVillage.create({THREE,scene,height,terrain,lakes,dtrack,platformSite,mat,box,geometry,batch,houseShadows:shadowBudget>0});
+const village=AlpenbahnVillage.create({THREE,scene,height,terrain,lakes,dtrack,platformSite,mat,box,geometry,batch,registerHouse:aperture.registerHouse});
 const red=mat(0xad4938), roof=mat(0x9b5140), redShade=mat(0x963c32), sill=mat(0x482f29),  windowTrim=mat(0xe4cfad), tyre=mat(0x343936), head=mat(0xffe6a3), tail=mat(0x682b25);
 function chamfer(w,d,b){
  const s=new THREE.Shape(),a=w/2,k=d/2;
@@ -476,7 +478,7 @@ const gestures=AlpenbahnGestures.create(canvas,{move({dx,dy,pointerType,before,a
  }
 }});
 window.addEventListener('keydown',e=>{
- if(!view||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(!view||!q('graphics-panel').hidden||e.altKey||e.ctrlKey||e.metaKey)return;
  const step={ArrowLeft:[-28,0],ArrowRight:[28,0],ArrowUp:[0,-28],ArrowDown:[0,28]}[e.key];
  if(!step&&e.key!=='Home')return;
  e.preventDefault();
@@ -552,20 +554,20 @@ function lamp(parent,color,power,range,angle,position,target,resolution=0,penumb
  return {light,power};
 }
 const lamps=[], stationBanks=[];
-const platformLights=mobile?Array.from({length:5},()=>lamp(scene,0xffcb8c,51,13,.83,[0,0,0],[0,-1,0],0,.59).light):[];
+const platformLights=Array.from({length:9},()=>lamp(scene,0xffcb8c,51,13,.83,[0,0,0],[0,-1,0],0,.59).light);
 let activeBank=null;
 function lightPlatforms(power){
- if(!mobile)return;
  const bank=power>0?perf.nearestBank(stationBanks,camera.position)||perf.nearestBank(stationBanks,guide):null;
  if(bank!==activeBank){
   activeBank=bank;
   if(bank)for(const [i,light] of platformLights.entries()){
    const source=bank[i];
+   if(!source)continue;
    light.position.copy(source.position);light.target.position.copy(source.target);
    light.distance=source.distance;light.angle=source.angle;light.penumbra=source.penumbra;
   }
  }
- platformLights.forEach((light,i)=>{light.intensity=bank?bank[i].power*power:0;});
+ platformLights.forEach((light,i)=>{light.intensity=(bank?.[i]?.power??0)*power;});
 }
 for(const side of [-1,1]){
  lamps.push(lamp(vehicles[0],0xffe5b7,415,39,.154,[side*.57,1.004,stock[0].d/2+.12],[side*1.8,-1.2,17],quality.headSize,.44));
@@ -575,22 +577,19 @@ const platform=mat(0xb9a68a), platformFace=mat(0x8e7962), curb=mat(0xe4d2ad);
 const lampPost=mat(0x4c554d), lampBulb=mat(0xffe4a4);
 const downlightTrim=new THREE.CylinderGeometry(.123,.101,.047,10);
 const downlightGlass=new THREE.CylinderGeometry(.077,.085,.028,10);
-function platformLamp(bank,parent,{power=51,distance=13,angle=.83,position,target,resolution=0,penumbra=.59}){
- if(mobile){
-  bank.push({power,distance,angle,penumbra,position:parent.localToWorld(V(...position)),target:parent.localToWorld(V(...target))});
- }else lamps.push(lamp(parent,0xffcb8c,power,distance,angle,position,target,resolution,penumbra));
+function platformLamp(bank,parent,{power=51,distance=13,angle=.83,position,target,penumbra=.59}){
+ bank.push({power,distance,angle,penumbra,position:parent.localToWorld(V(...position)),target:parent.localToWorld(V(...target))});
 }
 function ceilingLights(bank,parent,x,y,span,slope,side){
- // Five warm lenses share a broad pool so the mobile shader keeps the
- // same number of live spotlights as before.
+ // Each lens has its own focused pool; bank lights are reused per station.
  for(const fraction of [-1,-.5,0,.5,1]){
   const z=fraction*span;
   for(const [geo,material,drop] of [[downlightTrim,lampPost,0],[downlightGlass,lampBulb,.030]]){
    const dot=new THREE.Mesh(geo,material);
    dot.position.set(x,y-drop,z);dot.rotation.z=slope;dot.receiveShadow=true;parent.add(dot);
   }
+  platformLamp(bank,parent,{power:12,distance:4.2,angle:.28,penumbra:.68,position:[x,y-.068,z],target:[x+side*.25,.11,z]});
  }
- platformLamp(bank,parent,{power:15,distance:5.4,angle:1.04,penumbra:.87,position:[x,y-.068,0],target:[x+side*.31,.11,0],resolution:shadowBudget?512:0});
 }
 function platformStrip(st,inner,outer,y,color,edges=false){
  const pos=[];
@@ -628,7 +627,7 @@ for(const st of stops){
   box(g,lampPost,st.side*.21,2.67,0,.44,.049,.048,false);
   const x=st.side*.44;
   round(lampPost,x,2.655,.105,.23,.105);round(lampBulb,x,2.576,.177,.14,.057,false);
-  platformLamp(bank,g,{position:[x,2.51,0],target:[st.side*.85,-.22,0],resolution:along===-15&&shadowBudget?512:0});
+  platformLamp(bank,g,{position:[x,2.51,0],target:[st.side*.85,-.22,0]});
  }
  const bench=place(-10.8,st.width-.65);
  for(const z of [-.72,.72]){box(bench,lampPost,0,.19,z,.36,.38,.08);box(bench,lampPost,-st.side*.18,.44,z,.065,.69,.08);}
@@ -652,11 +651,8 @@ for(const st of stops){
   ceilingLights(bank,shelter,x,2.07-st.side*x*.12-.085,1.45,-st.side*.12,-st.side);
  }else if(st.style==='chalet'){
   const house=place(-14,st.width-1.12);
-  box(house,wall,0,1.05,0,2.6,2.1,4.8);box(house,wood,0,.28,0,2.7,.58,4.85);
-  for(const side of [-1,1]){
-   const roof=box(house,shingle,side*.73,2.29,0,1.70,.13,5.10);roof.rotation.z=-side*.43;
-   for(const z of [-1.35,1.35])box(house,lampBulb,side*1.314,1.29,z,.035,.43,.70,false);
-  }
+  village.fitRoom(house,{w:2.6,d:4.8,h:2.1,siding:wall,roof:shingle,centers:[-1.31,1.31]});
+  box(house,wood,0,.16,0,2.7,.32,4.85);
   const porch=-st.side;
   box(house,wood,porch*1.323,.76,0,.065,1.52,.64);
   const canopy=box(house,shingle,porch*1.79,1.99,0,1.15,.095,4.87);
@@ -669,12 +665,25 @@ batchArchitecture();
 head.emissive.setHex(0xffdfac);tail.emissive.setHex(0xff3020);lampBulb.emissive.setHex(0xffca7d);
 const lightFade=AlpenbahnLamps.fade(AlpenbahnSolar.clockAt(0));
 let lit=-1,headWasOn=false,speed=0;
-const refreshHead=perf.cadence(quality.headInterval);
+let refreshHead=perf.cadence(quality.headInterval);
 const headlights=lamps.filter(({light})=>light.parent===vehicles[0]);
+function applyGraphics(name){
+ quality=perf.profile(name);
+ const limit=renderer.capabilities.maxTextureSize;
+ lighting.configure(quality);interior.configure(quality,limit);
+ for(const {light} of headlights)if(light.castShadow)perf.sizeShadow(light.shadow,quality.headSize,limit);
+ refreshHead=perf.cadence(quality.headInterval);headWasOn=false;
+ document.body.dataset.graphics=name;resize();
+}
+applyGraphics(initialPreset);
+AlpenbahnGraphics.bind(q('graphics-button'),q('graphics-panel'),initialPreset,applyGraphics);
+const shadowFocus=V();
 const updateScenery=perf.cadence(mobile?1/30:0);
 function render(elapsed){
  const solarTime=elapsed+timeOffset;
- const sunAngle=lighting.update(solarTime,view?camera.position:guide,Boolean(view));
+ const cabin=interior.views[view];
+ const focus=cabin?shadowFocus.copy(vehicles[cabin.car].position).setY(vehicles[cabin.car].position.y+1):guide;
+ const sunAngle=lighting.update(solarTime,focus,Boolean(cabin));
  const power=lightFade(AlpenbahnSolar.clockAt(solarTime),elapsed);
  if(power!==lit){
   head.emissiveIntensity=power*1.6;tail.emissiveIntensity=power*.59;lampBulb.emissiveIntensity=power*.92;
@@ -690,13 +699,13 @@ function render(elapsed){
  }
  headWasOn=headOn;
  lightPlatforms(power);
- aperture.update(vehicles,power);
- interior.illuminate(interior.views[view],power);
+ aperture.update(vehicles,power,camera.position,guide);
+ interior.illuminate(cabin,power,elapsed);
  if(updateScenery(elapsed)){
   breeze(elapsed);
   animateWildlife(elapsed,sunAngle< -4);
  }
- village.update(elapsed,power,camera,guide);
+ village.update(elapsed,power);
  drawSteam(elapsed,vehicles[0],speed,camera,crank);
  renderer.render(scene,camera);
 }

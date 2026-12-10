@@ -15,6 +15,7 @@ Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/Me
 | Scrollen / mit zwei Fingern zoomen | Abstand zum Zug ändern |
 | Auf die Uhr klicken oder tippen | Eine Spielstunde vorspulen |
 | Tacho gedrückt halten | Bis zu 50 km/h zusätzlich; loslassen für Normaltempo |
+| Grafiktaste | Niedrig, Mittel oder Hoch wählen; die Wahl bleibt gespeichert |
 | Kamerataste | Außenansicht, Führerstand, Fenster links und Fenster rechts wechseln |
 | In einer Innenansicht ziehen oder mit zwei Fingern am Trackpad wischen | Den Blick am Sitzplatz drehen (auch mit den Pfeiltasten; Pos1 richtet ihn wieder aus) |
 
@@ -22,7 +23,7 @@ Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/Me
 
 Ein Spieltag dauert **5 echte Minuten**. Die Sonnenbahn steht für **47,3° Nord** und eine feste Sonnendeklination von **+14°**: Die Sonne steigt im Osten auf, erreicht zu Mittag rund **57°** Höhe über dem Südhorizont und geht im Westen unter. Die Berge können sie je nach Blickwinkel verdecken. Schatten folgen der Sonne; in der Dämmerung wird das Licht wärmer, nachts erscheinen Sterne. Die Wartehäuschen haben fünf kleine warme Deckenleuchten. Die Zug- und Bahnsteiglichter leuchten von **16:00 bis 09:00 Uhr** und blenden in einer echten Sekunde ein oder aus: Ein durchgehendes warmes Lichtband pro Wagen scheint durch die rechteckigen Fensteröffnungen, zwei Scheinwerfer leuchten die Strecke aus, und am Zugschluss glimmen rote Lichter. Normal fährt der Zug bis zu 60 km/h. Wer den Tacho hält, beschleunigt zwischen den Halten auf bis zu 110 km/h. Die Bremsphasen und der Fünf-Sekunden-Halt bleiben bestehen. Auf jeder Runde hält er in **Alpensee**, **Seebrugg** und **Hochalm** jeweils fünf Sekunden und fährt sanft wieder an.
 
-Die grüne Dampflok hat einen genieteten Rauchkammerverschluss, messingfarbene Leitungen und rote Speichenräder und eine kleinere Vorlaufachse. Kuppelstangen und Kolben folgen der Drehung der Räder. Aus dem Schornstein steigen kleine Dampfstöße und größere, auseinanderziehende Wolken. Das Handy-Rendering reduziert die Last durch kleinere Schattenkarten und beleuchtet nur den nächsten Bahnsteig.
+Die grüne Dampflok hat einen genieteten Rauchkammerverschluss, messingfarbene Leitungen und rote Speichenräder und eine kleinere Vorlaufachse. Kuppelstangen und Kolben folgen der Drehung der Räder. Aus dem Schornstein steigen kleine Dampfstöße und größere, auseinanderziehende Wolken. Mittel ist die Voreinstellung auf dem Handy, Hoch am Desktop. Hoch zeichnet bewegte Schatten in jedem Bild und nutzt bis zu 4096 × 4096 Pixel für den Sonnenschatten. Die fünf Deckenleuchten werfen je einen eigenen Lichtkegel; nur der nächste Bahnsteig bindet diese Lampen ein.
 
 Der Kameradrehpunkt folgt immer dem Zug. Die Innenkameras sitzen direkt im Führerstand oder im mittleren Wagen; der Blick geht durch große Fensteröffnungen. Die Wagen haben einen eigenen Boden, eine hohe Decke, gepolsterte Sitze und Gepäckablagen. Feine Papierfasern und im Wind schwingende Baumkronen beleben das Diorama. Die Seen schneiden als horizontale Wasserflächen durch die tieferen Teile der Landschaft. Die Gleise folgen dem vorab erzeugten Gelände: sanfte Steigungen, schmale Einschnitte und niedrige Dämme statt künstlich aufgeschütteter Hänge. Wo mehr Luft unter der Strecke bleibt, tragen offene Holzstützen oder der steinerne Seeviadukt die Bahn. Im Westen führt ein ausgemauerter Tunnel durch den Fels, statt die Bergflanke abzutragen. Wärterhäuschen und rot markierte Pfosten säumen die Strecke. Blumenwiesen, Trockenmauern, Rehe, Vogelschwärme und nächtliche Glühwürmchen beleben das Tal. Enten ziehen über die Seen, am Ufer stehen kleine Stege und entlang der Strecke fällt warmes Licht aus den offenen Fensterrahmen der Berghäuser. Zwischen Fichten wachsen Lärchen und Birken. Schilf und Ufersteine säumen die Seen; weiter oben liegen kleine Geröllfelder. Markierte Pfade mit Holzgeländern ziehen sich durch die Wiesen.
 
@@ -46,7 +47,7 @@ Der Kameradrehpunkt folgt immer dem Zug. Die Innenkameras sitzen direkt im Führ
 - `src/look.js` – sanftes Umschauen im Zug
 - `src/village.js` – Häuser, Enten, Uferstege und Rauch aus den Kaminen
 - `src/tunnel.js` – Felsentunnel und gemauerte Portale
-- `src/aperture.js` – Lichtbänder und rechteckige Fensteröffnungen
+- `src/aperture.js` – Lichtbänder und Licht durch echte Fensteröffnungen in Zug und Häusern
 - `src/solar.js` – Spieluhr und Sonnenposition
 - `src/light.js` – Himmel, Schatten und Lichtstimmung
 - `vendor/` – mitgeliefertes Three.js (MIT, Lizenz separat)
