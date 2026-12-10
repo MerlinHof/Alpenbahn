@@ -1,12 +1,12 @@
-# Firn · Alpenbahn
+# Alpenbahn
 
 **Eine kleine Alpenbahn im Papercraft-Stil.** Ein roter Zug mit fünf Wagen fährt durch ein dreidimensionales Alpendiorama aus matten Bergflanken, kantigen Tannen und langen Schatten.
 
 ## Spielen
 
-Das Repository ist privat. Ein öffentlicher GitHub-Pages-Link wird erst eingerichtet, wenn die Veröffentlichung der Browserfassung freigegeben ist.
+Die Browserfassung wird über GitHub Pages bereitgestellt, sobald die Veröffentlichung eingerichtet ist.
 
-Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/MerlinHof/firn-alpenbahn/archive/refs/heads/main.zip) und **`index.html`** in einem Browser mit WebGL öffnen. Kein Build, Server oder Internetzugang nötig.
+Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/MerlinHof/Alpenbahn/archive/refs/heads/main.zip) und **`index.html`** in einem Browser mit WebGL öffnen. Kein Build, Server oder Internetzugang nötig.
 
 | Steuerung | Aktion |
 | --- | --- |
@@ -32,4 +32,4 @@ Der Kameradrehpunkt folgt dem Zug in beiden Ansichten. Verschieben ändert den B
 - `vendor/` – mitgeliefertes Three.js (MIT, Lizenz separat)
 - `test/` – Tests mit `node --test`
 
-Firn ist ein privates Projekt. Der mitgelieferte Three.js-Code steht unter der MIT-Lizenz in `vendor/LICENSE-three.txt`.
+Der mitgelieferte Three.js-Code steht unter der MIT-Lizenz in `vendor/LICENSE-three.txt`.
