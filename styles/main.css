@@ -20,7 +20,7 @@ body[data-night=true] .toolbar button{border-color:#daeace50}
 #load-progress[hidden]{display:none}
 #loading{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:#f2ecda;color:#424d36;padding:20px;text-align:center}
 .loading-card{width:min(100%,290px)}
-.loading-card svg{display:block;width:min(100%,240px);height:auto;margin:0 auto 15px}
+.loading-card img{display:block;width:min(100%,240px);height:auto;margin:0 auto 15px}
 .loading-card h1{font-family:Georgia,serif;font-size:clamp(34px,8vw,48px);letter-spacing:-.045em;margin:0}
 .loading-card p{font-size:.875rem;line-height:1.45;margin:.8rem 0;color:#58624a}
 .loading-card progress{display:block;width:126px;height:7px;margin:17px auto 0;accent-color:#78845d}

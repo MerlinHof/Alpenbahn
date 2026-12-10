@@ -1,5 +1,7 @@
 # Alpenbahn
 
+<img src="./assets/alpenbahn-steam.svg" width="244" alt="Dampflok vor den Alpen">
+
 **Eine kleine Alpenbahn im Papercraft-Stil.** Eine kleine Dampflok mit fünf roten Wagen fährt durch ein dreidimensionales Alpendiorama aus matten Bergflanken, kantigen Tannen und langen Schatten. Die Strecke führt von der Wiese über einen Seeviadukt bis ins Hochtal. Die rund 4,55 km lange Rundstrecke führt weiter durch dichte Wälder, kleine Dörfer und am von Bergen umschlossenen Silbersee entlang.
 
 ## Spielen

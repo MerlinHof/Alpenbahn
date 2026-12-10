@@ -58,13 +58,20 @@
   const leather=interiorMaterial(0x9a6844), ink=interiorMaterial(0x4c5d54), wool=interiorMaterial(0x9a5c4c);
   const poster=document.createElement('canvas');poster.width=256;poster.height=320;
   const pc=poster.getContext('2d');pc.fillStyle='#efe2b9';pc.fillRect(0,0,256,320);
-  pc.fillStyle='#8caaab';pc.fillRect(15,15,226,228);pc.fillStyle='#deb778';pc.beginPath();pc.arc(181,67,25,0,Math.PI*2);pc.fill();
-  pc.fillStyle='#65795a';pc.beginPath();pc.moveTo(15,197);pc.lineTo(97,57);pc.lineTo(156,159);pc.lineTo(197,110);pc.lineTo(241,183);pc.lineTo(241,243);pc.lineTo(15,243);pc.fill();
-  pc.fillStyle='#f0e2bc';pc.beginPath();pc.moveTo(97,57);pc.lineTo(124,104);pc.lineTo(98,92);pc.lineTo(78,108);pc.fill();
-  pc.fillStyle='#a14d3c';pc.fillRect(49,191,126,21);pc.fillStyle='#f0e2bc';for(let i=0;i<5;i++)pc.fillRect(58+i*23,195,13,9);
   pc.fillStyle='#43574a';pc.font='bold 31px Georgia';pc.textAlign='center';pc.fillText('ALPENBAHN',128,280);
   pc.font='13px Georgia';pc.fillText('ALPENSEE · HOCHALM',128,303);
   const posterTex=new THREE.CanvasTexture(poster);posterTex.colorSpace=THREE.SRGBColorSpace;
+  // The wall print and first-paint loading card use the same illustration.
+  const mark=document.getElementById('steam-mark');
+  if(mark){
+   const paintMark=()=>{
+    if(!mark.naturalWidth)return;
+    pc.fillStyle='#97adab';pc.fillRect(15,35,226,209);
+    pc.drawImage(mark,15,68,226,176);
+    posterTex.needsUpdate=true;
+   };
+   if(mark.complete)paintMark();else mark.addEventListener('load',paintMark,{once:true});
+  }
   const posterMat=new THREE.MeshLambertMaterial({map:posterTex,emissive:0x9b8054,emissiveIntensity:.02});
   function wallPrint(car,side,z){
    trim(car,darkWood,side*.894,1.43,z,.035,.28,.218);

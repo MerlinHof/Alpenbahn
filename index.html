@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Alpenbahn</title>
-<link rel="stylesheet" href="./styles/main.css?v=13">
+<link rel="stylesheet" href="./styles/main.css?v=14">
 </head>
 <body class="loading"><main id="world" aria-label="Interaktive 3D-Alpenlandschaft"></main>
 <div class="toolbar">
@@ -39,14 +39,7 @@
 
 <section id="loading" role="status" aria-live="polite">
  <div class="loading-card">
-  <svg width="244" height="90" viewBox="0 0 244 90" aria-hidden="true">
-   <path fill="#d2a970" d="M183 9a13 13 0 1 1 0 26 13 13 0 0 1 0-26Z"/>
-   <path fill="#a4ac7b" d="m0 72 45-42 21 21 44-46 65 64 28-28 41 34v13H0Z"/>
-   <path fill="#7c8969" d="m0 76 45-18 25 14 42-19 25 18 42-8 65 12v15H0Z"/>
-   <path stroke="#514d3c" stroke-width="2" d="M62 79h112"/>
-   <path fill="#a74e3d" d="M70 57h35v19H70zm38 0h39v19h-39zm42 0h18l7 7v12h-25z"/>
-   <path fill="#e7d6a9" d="M75 61h8v6h-8zm15 0h8v6h-8zm23 0h8v6h-8zm15 0h9v6h-9zm27 0h7l5 6h-12z"/>
-  </svg>
+  <img id="steam-mark" width="244" height="100" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNDQiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMjQ0IDEwMCI+CiAgPHRpdGxlPkFscGVuYmFobiBtaXQgRGFtcGZsb2s8L3RpdGxlPgogIDxjaXJjbGUgY3g9IjE4NCIgY3k9IjIxIiByPSIxMyIgZmlsbD0iI2QyYTk3MCIvPgogIDxwYXRoIGZpbGw9IiNhNGFjN2IiIGQ9Ik0wIDc4IDQ2IDM2bDIyIDI0TDExMSAxMWw2MiA2NiAyOS0zNCA0MiAzOXYxOEgweiIvPgogIDxwYXRoIGZpbGw9IiNlYmUxYmQiIGQ9Im05MyAzMSAxOC0yMCAyMSAyMi0xMy0zLTcgNi03LTh6Ii8+CiAgPHBhdGggZmlsbD0iIzdjODk2OSIgZD0ibTAgODUgNDUtMTggMjUgMTQgNDItMTkgMjUgMTggNDItOCA2NSAxMnYxNkgweiIvPgogIDxwYXRoIGZpbGw9IiM2OTc3NWQiIGQ9Im0xNCA4NSA3LTE2IDcgMTZoLTV2NGgtNHYtNHptMTk3IDIgNy0xOSA4IDE5aC02djRoLTR2LTR6Ii8+CiAgPHBhdGggZmlsbD0iI2ViZTRjYyIgZD0ibTE2NSA0Ny0zLTUgNS00IDUgNS0zIDR6bS05LTktNy00IDItNiA3LTIgNiA2LTMgNXptLTE0LTEwLTEwLTItMi01IDYtNSAxMCAxIDQgNS00IDV6Ii8+CiAgPHBhdGggZD0iTTM2IDkwaDE2NiIgc3Ryb2tlPSIjNTE0ZDNjIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik00OCA3OWgxMzYiIHN0cm9rZT0iIzM4M2IzMiIgc3Ryb2tlLXdpZHRoPSIzIi8+CiAgPGcgZmlsbD0iI2E3NGUzZCI+CiAgICA8cmVjdCB4PSI0NSIgeT0iNjUiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxNyIgcng9IjEuNSIvPgogICAgPHJlY3QgeD0iODEiIHk9IjY1IiB3aWR0aD0iMzIiIGhlaWdodD0iMTciIHJ4PSIxLjUiLz4KICA8L2c+CiAgPHBhdGggZD0iTTQ0IDY1aDM0bTIgMGgzNCIgc3Ryb2tlPSIjNzEzZTM2IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZmlsbD0iI2U3ZDZhOSIgZD0iTTQ5IDY4aDZ2NmgtNnptOSAwaDZ2NmgtNnptOSAwaDZ2NmgtNnptMTggMGg2djZoLTZ6bTkgMGg2djZoLTZ6bTkgMGg2djZoLTZ6Ii8+CiAgPHBhdGggZmlsbD0iIzMzNDAzOCIgZD0iTTEyMCA1OWgyM3YyMWgtMjN6bTIzIDdoMzBsNiA0djEwaC0zNnoiLz4KICA8cGF0aCBmaWxsPSIjMjUyZjJiIiBkPSJNMTE3IDYwdi0zbDUtM2gxOWw1IDN2M3ptNDggOCAxLTEzaC0ydi00aDExdjRoLTJsMSAxM3oiLz4KICA8cGF0aCBmaWxsPSIjNTM1OTQ3IiBkPSJNMTUwIDY2di00YTQgNCAwIDAgMSA4IDB2NHoiLz4KICA8cGF0aCBmaWxsPSIjZGNjMjg4IiBkPSJNMTI1IDYyaDExdjhoLTExem01MCA3aDV2NWgtNXoiLz4KICA8cGF0aCBkPSJNMTE5IDgwaDY2IiBzdHJva2U9IiNhZDUxM2QiIHN0cm9rZS13aWR0aD0iMy4xIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8ZyBmaWxsPSIjMzYzODMxIiBzdHJva2U9IiMzMDM3MmUiIHN0cm9rZS13aWR0aD0iMSI+CiAgICA8Y2lyY2xlIGN4PSI1MSIgY3k9Ijg0IiByPSIzLjYiLz48Y2lyY2xlIGN4PSI3MCIgY3k9Ijg0IiByPSIzLjYiLz4KICAgIDxjaXJjbGUgY3g9Ijg3IiBjeT0iODQiIHI9IjMuNiIvPjxjaXJjbGUgY3g9IjEwNiIgY3k9Ijg0IiByPSIzLjYiLz4KICAgIDxjaXJjbGUgY3g9IjEzMCIgY3k9IjgzIiByPSI1LjgiLz48Y2lyY2xlIGN4PSIxNDYiIGN5PSI4MyIgcj0iNS44Ii8+PGNpcmNsZSBjeD0iMTYyIiBjeT0iODMiIHI9IjUuOCIvPjxjaXJjbGUgY3g9IjE3NyIgY3k9Ijg1IiByPSIzLjYiLz4KICA8L2c+CiAgPHBhdGggZD0iTTEyOSA4M2gzMyIgc3Ryb2tlPSIjYzNhNzczIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo=" alt="">
   <h1>Alpenbahn</h1>
   <p id="load-status">Die Fahrt beginnt gleich …</p>
   <progress id="load-progress" aria-label="Ladefortschritt"></progress>
@@ -63,7 +56,7 @@
   "./src/light.js?v=6",
   "./src/motion.js?v=13",
   "./src/route.js?v=13",
-  "./src/interior.js?v=15",
+  "./src/interior.js?v=16",
   "./src/paper.js?v=2",
   "./src/lamps.js",
   "./src/terrain.js?v=3",
