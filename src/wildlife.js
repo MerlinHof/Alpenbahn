@@ -76,18 +76,21 @@
   const cattle=[],pastures=[];
   const coats=[mat(0xc8ad85),mat(0x9b6947),mat(0x745348)],patch=mat(0xe4d4b8);
   for(const [x0,z0] of [[-36,57],[-356,362],[-230,853],[724,449],[203,827],[548,174]]){
-   pastures.push({x:x0-1.6,z:z0+1.8});
-   const rail=[[-1.6,-1.2],[5.3,-1.2],[5.3,5.5],[-1.6,5.5]];
-   for(let k=0;k<4;k++){
-    const [ax,az]=rail[k],[bx,bz]=rail[(k+1)%4],n=Math.ceil(Math.hypot(bx-ax,bz-az)/1.52);
-    for(let j=0;j<n;j++){
-     if(k===3&&j===2)continue;
-     const x=x0+ax+(bx-ax)*j/n,z=z0+az+(bz-az)*j/n,y=height(x,z);
-     if(!clear(x,z)||waterAt(x,z,y))continue;
-     box(scene,hooves,x,y+.31,z,.085,.62,.085);
-     for(const dy of [.24,.46])box(scene,coats[0],x+(bx-ax)/n/2,y+dy,z+(bz-az)/n/2,Math.abs(bx-ax)/n+.058,.064,Math.abs(bz-az)/n+.057);
-    }
-   }
+   const gate=[x0-1.6,z0+1.95],clearPasture=(x,z)=>clear(x,z)&&!waterAt(x,z);
+   const corners=[[-1.6,-1.2],[5.3,-1.2],[5.3,5.5],[-1.6,5.5]].map(([x,z])=>[x0+x,z0+z]);
+   const enclosure=AlpenbahnEnclosure.build({corners,height,clear:clearPasture,gate:{edge:3,center:(5.5-1.95)/6.7,width:1.04},spacing:1.42});
+   if(!enclosure)continue;
+   pastures.push({x:gate[0],z:gate[1]});
+   AlpenbahnEnclosure.render({THREE,box,parent:scene,postMaterial:hooves,railMaterial:coats[0],enclosure});
+   // Open-sided field shelter, trough and hay on the back of the pen.
+   const by=height(x0+3.85,z0+4.46),barn=new THREE.Group();
+   barn.userData.staticArchitecture=true;barn.position.set(x0+3.82,by,z0+4.39);scene.add(barn);
+   box(barn,hooves,0,.60,.39,1.71,1.21,.091);
+   for(const side of [-1,1])box(barn,hooves,side*.80,.60,-.34,.09,1.20,.086);
+   box(barn,coats[2],0,1.24,0,1.91,.094,1.07).rotation.x=.12;
+   box(barn,coats[0],-.39,.14,.12,.43,.28,.33);
+   box(barn,hooves,.40,.119,-.76,.61,.23,.22);
+   box(barn,underside,.40,.243,-.76,.51,.015,.142,false);
    for(let i=0;i<4;i++){
     const x=x0+(i%2)*2.8,z=z0+Math.floor(i/2)*3;
     if(!clear(x,z)||waterAt(x,z)||Math.abs(height(x,z)-height(x+1.6,z))>.45)continue;

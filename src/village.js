@@ -116,7 +116,7 @@
     face.material.side=THREE.DoubleSide;face.castShadow=true;g.add(face);
    }
   }
-  const fences=[],paths=[],stacks=[];
+  const paths=[],stacks=[];
   for(const [i,[x,z,r,s,town]] of homes.entries()){
    if(!canPlace(x,z))continue;
    const y=height(x,z);
@@ -154,13 +154,6 @@
      paths.push([tx,height(tx,tz)+.031,tz,.21,.076,.31,r+j*.27,j%2?0xa9a188:0xb8ab8e]);
     }
    }
-   for(let j=0;j<5;j++){
-    const px=x+Math.cos(r)*(3.1+j*.68),pz=z-Math.sin(r)*(3.1+j*.68);
-    if(!canPlace(px,pz))continue;
-    const py=height(px,pz);
-    fences.push([px,py+.30,pz,.085,.60,.085,r,0x927758]);
-    if(j<4)fences.push([px+.32*Math.cos(r),py+.35,pz-.32*Math.sin(r),.67,.08,.065,r,0xa18a65]);
-   }
    // Yard objects sit on the actual terrain. Styled clusters vary with
    // house type: food gardens, wood piles, repair bench, or a wash line.
    const yard=(type,a,b,h,w,sy,d,color,yaw=0)=>{
@@ -169,10 +162,14 @@
     type.push([px,height(px,pz)+h*s,pz,w*s,sy*s,d*s,r+yaw,color]);
    };
    const yardSide=i%2?1:-1;
-   for(let j=0;j<8;j++){
-    const xx=yardSide*(w*.5+.85),zz=d*.68+1.6-j*.66;
-    yard(fences,xx,zz,.33,.083,.66,.085,0x927759);
-    if(j<7)for(const y of [.24,.49])yard(fences,xx,zz-.33,y,.061,.079,.70,0xa28462);
+   if(kind===0){
+    // Fence the kitchen garden, not a random side of the house. The
+    // opening faces the front path; never leave partial fences on slopes.
+    const fromLocal=(ax,az)=>[x+Math.cos(r)*ax*s+Math.sin(r)*az*s,z-Math.sin(r)*ax*s+Math.cos(r)*az*s];
+    const c=yardSide*(w*.5+1.55);
+    const corners=[[c-.53,-.25],[c+.53,-.25],[c+.53,2.50],[c-.53,2.50]].map(([a,b])=>fromLocal(a,b));
+    const enclosure=AlpenbahnEnclosure.build({corners,height,clear:canPlace,gate:{edge:2,center:.5,width:.57},spacing:.80,postHeight:.49,railHeights:[.16,.33]});
+    AlpenbahnEnclosure.render({THREE,box,parent:scene,postMaterial:dark,railMaterial:cedar,enclosure});
    }
    for(let row=0;row<3;row++)for(let log=0;log<5-row;log++){
     const lx=-w*.63+(log-.5*(4-row))*.16,lz=-d*.53-.46,y=.09+row*.14;
@@ -230,7 +227,6 @@
     box(pier,trim,1.12,-.03,2.50,.39,.042,.65,false);
    }
   }
-  batch(new THREE.BoxGeometry(),mat(0xffffff),fences);
   batch(new THREE.BoxGeometry(),mat(0xffffff),stacks);
   batch(solidGeo,mat(0xffffff),paths,false);
   const ducks=[],body=mat(0x9c8d70),wing=mat(0x777566),white=mat(0xdfd5b9),green=mat(0x537360),beak=mat(0xd3a354),ring=mat(0xf0e0b0),eye=mat(0x28362a);

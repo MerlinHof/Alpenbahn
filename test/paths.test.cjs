@@ -10,3 +10,14 @@ test('paths connect endpoints around a pond without crossing it',()=>{
 test('a path is never invented across impassable terrain',()=>{
  assert.equal(connect({x:0,y:0,z:0},{x:8,y:5,z:0},{height:x=>x>3?5:0,clear:()=>true}),null);
 });
+const {build}=require('../src/enclosure');
+test('an enclosure follows slopes with paired rails and preserves its gate',()=>{
+ const opts={corners:[[0,0],[4,0],[4,4],[0,4]],gate:{edge:0,center:.5,width:1},
+  height:(x,z)=>x*.12+z*.04,clear:()=>true};
+ const fence=build(opts);
+ assert.ok(fence.rails.length>=16);
+ assert.ok(fence.rails.every(({a,b})=>!(a[2]===0&&b[2]===0&&Math.min(a[0],b[0])<2&&Math.max(a[0],b[0])>2)));
+ assert.ok(fence.rails.some(({a,b})=>a[1]!==b[1]));
+ assert.ok(fence.posts.some(p=>p.x===1.5&&p.z===0));
+ assert.equal(build({...opts,clear:(x,z)=>!(x>=3&&z>=3)}),null);
+});

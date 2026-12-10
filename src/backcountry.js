@@ -54,6 +54,41 @@
     grass.push([x+side*.37,y,z,.61,.41+rand()*.27,.61,a(),0x79834e]);
    }
   }
+  // Paint whole characterful meadows and scree tongues rather than scattering
+  // identical props. Every patch has its own dominant plant or stone.
+  const upland=[[-1150,-520],[-714,-800],[-481,-626],[-181,-563],[253,-533],[661,-733],[957,-634],[1154,-362],
+   [-970,120],[-614,99],[-493,269],[-282,278],[218,295],[539,275],[664,576],[1160,860],
+   [-719,702],[-392,757],[-103,881],[220,805],[420,832],[552,915],[686,912],
+   [-1065,441],[-778,319],[-446,-370],[-171,-360],[59,-291],[485,-240],[719,-175],[1031,-195]];
+  for(const [index,[cx,cz]] of upland.entries()){
+   const dominant=petals[index%petals.length],scale=19+(index%5)*7.5;
+   for(let j=0;j<(mobile?96:175);j++){
+    const angle=a(),r=Math.sqrt(rand())*scale,x=cx+Math.cos(angle)*r,z=cz+Math.sin(angle)*r*.67,y=dry(x,z,2.4);
+    if(y===null)continue;
+    if(index%5===3||y>38){
+     const n=.22+rand()*(j%9===0?2.35:.71);
+     boulder.push([x,y+n*.13,z,n,n*.42,n*.82,angle,choice(rocks)]);
+     if(j%8===0)shrub.push([x+.39,y+.18,z-.27,.65,.36,.78,angle,0x748250]);
+     continue;
+    }
+    const h=.23+rand()*.37;
+    grass.push([x,y,z,.67,h,.54,angle,choice([0x657940,0x82934f,0x9ca75a])]);
+    if(j%3!==0){
+     for(const side of [-1,1])flower.push([x+.109*side,y+h*(.72+rand()*.29),z+.069,.108,.096,.112,angle,j%7===0?choice(petals):dominant]);
+    }
+    if(j%11===0)shrub.push([x-.38,y+.20,z,.74,.36,.70,angle,0x7d8c51]);
+    if(j%17===0)props(x+.8,z+.61,.72);
+   }
+  }
+  // Old stumps, bleached roots and a few irregular log booms at the water's edge.
+  for(const lake of lakes)for(let i=0;i<38;i++){
+   const angle=a(),r=1.05+rand()*.22,x=lake.x+Math.cos(angle)*lake.rx*r,z=lake.z+Math.sin(angle)*lake.rz*r,y=dry(x,z);
+   if(y===null)continue;
+   const t=.28+rand()*.37;
+   bark.push([x,y+t*.29,z,t,t*.6,t*.88,angle,0x78604a]);
+   debris.push([x+.28,y+.070,z+.27,.08,.102,1.02,angle+.66,0x9d8160],
+               [x-.2,y+.069,z-.46,.051,.056,.73,angle-.48,0x6f5842]);
+  }
   const tint=mat(0xffffff),box=new THREE.BoxGeometry(),stone=new THREE.IcosahedronGeometry(1,0);
   const visibility=[];
   const place=(geo,mat,items,shadows,cell,reach)=>{
@@ -68,9 +103,9 @@
   place(stone,tint,shrub,false,155,190);
   place(box,tint,debris,false,155,120);
   place(stone,tint,stonebanks,false,155,250);
-  place(new THREE.ConeGeometry(.52,1,5),tint,flower,false,155,118);
+  place(new THREE.ConeGeometry(.52,1,5),tint,flower,false,155,155);
   const fronds=mat(0xffffff);fronds.side=THREE.DoubleSide;
-  place(geometry([-.28,0,0,.24,0,0,.02,1,.05, 0,0,-.26,0,0,.24,.14,.82,0]),fronds,grass,false,155,132);
+  place(geometry([-.28,0,0,.24,0,0,.02,1,.05, 0,0,-.26,0,0,.24,.14,.82,0]),fronds,grass,false,155,168);
   return camera=>{
    for(const {mesh,center,reach} of visibility)mesh.visible=camera.distanceToSquared(center)<reach;
   };
