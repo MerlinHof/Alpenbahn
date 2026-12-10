@@ -127,18 +127,12 @@ for(let i=0;i<6;i++){
  if(i<5)box(car,sill,0,.35,-d*.56,.31,.16,.51,false);
  weldVehicle(car);
 }
-const zones=[['Sonnenwiese',0],['Falkenhang',.19],['Kesselwald',.36],['Alpenkessel',.55],['Westlicher Rücken',.76],['Sonnenwiese',.91]];
-let running=true,throttle=36,current=36,distance=22,laps=0,mode='follow',azimuth=0,elevation=0,zoom=1,panX=0,panY=0,cruise=0;
-const guide=V(),desired=V(),look=V(),camPos=V(),trainDir=V(),offset=V();let initialized=false;
-const pauseIcon='<path d="M9 5v14m6-14v14" stroke-width="2.4" stroke-linecap="round"/>';
-const playIcon='<path d="M9 5l10 7-10 7z" fill="currentColor" stroke="none"/>';
-function playUI(){q('pause').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor">'+(running?pauseIcon:playIcon)+'</svg>';q('pause').setAttribute('aria-label',running?'Pause':'Weiterfahren');q('pause').title=running?'Pause':'Weiterfahren';}
-function toggle(){running=!running;playUI();}
-function throttleTo(t){throttle=clamp(t,0,72);q('throttle').value=throttle;}
-function setMode(m){mode=m;azimuth=elevation=panX=panY=0;zoom=1;q('follow').setAttribute('aria-pressed',String(m==='follow'));q('wide').setAttribute('aria-pressed',String(m==='wide'));}
-q('pause').addEventListener('click',toggle);q('throttle').addEventListener('input',e=>throttleTo(+e.target.value));q('follow').onclick=()=>setMode('follow');q('wide').onclick=()=>setMode('wide');q('reset').onclick=()=>setMode(mode);
-playUI();
-window.addEventListener('keydown',e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.repeat||e.target.matches('button,input'))return;if(e.code==='Space'){e.preventDefault();toggle()}if(e.code==='ArrowUp'||e.code==='ArrowDown'){e.preventDefault();throttleTo(throttle+(e.code==='ArrowUp'?6:-6))}if(e.code==='KeyC')setMode(mode==='follow'?'wide':'follow');});
+const TRAIN_SPEED_KMH=60;
+// Diorama distance uses the same scale as the original running speed.
+let distance=22,azimuth=0,elevation=0,zoom=1,panX=0,panY=0,timeOffset=0;
+const guide=V(),desired=V(),look=V(),camPos=V(),trainDir=V(),offset=V();
+let initialized=false;
+q('clock-button').addEventListener('click',()=>{timeOffset=(timeOffset+AlpenbahnSolar.DAY_SECONDS/24)%AlpenbahnSolar.DAY_SECONDS;});
 const pointers=new Map(),canvas=renderer.domElement;
 function pinch(){const p=[...pointers.values()];return p.length===2?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0}
 canvas.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,pan:e.button===2||e.button===1||e.shiftKey});canvas.setPointerCapture(e.pointerId);});
@@ -153,15 +147,14 @@ let compact=false;function resize(){const w=world.clientWidth,h=world.clientHeig
 window.addEventListener('resize',resize);resize();
 function place(i,u){const p=loc(u),t=track.getTangentAt(wrap(u)),m=vehicles[i];m.position.set(p.x,.02,p.z);m.rotation.y=Math.atan2(t.x,t.z);}
 function update(dt){
- current=running?mix(current,throttle,1-Math.exp(-dt*1.35)):current;
- if(running){distance+=current/9.3*dt;if(distance>=length){distance-=length;laps++;}}
+ distance=(distance+TRAIN_SPEED_KMH/9.3*dt)%length;
  const u=distance/length;
  for(let i=0;i<vehicles.length;i++)place(i,u-(i*4.13)/length);
  trainDir.copy(track.getTangentAt(u));
  const mid=loc(u-9.9/length);
  guide.set(mid.x,1.5,mid.z);
- const a=azimuth-.12+trainDir.x*.14,b=(mode==='wide'?.66:.24)+elevation;
- const r=(mode==='wide'?(compact?156:142):(compact?82:75))*zoom;
+ const a=azimuth-.12+trainDir.x*.14,b=.24+elevation;
+ const r=(compact?82:75)*zoom;
  offset.set(Math.sin(a)*Math.cos(b)*r,Math.max(4,Math.sin(b)*r),Math.cos(a)*Math.cos(b)*r);
  desired.copy(guide).add(offset);
  desired.y=Math.max(desired.y,height(desired.x,desired.z)+6);
@@ -170,11 +163,39 @@ function update(dt){
  camera.position.copy(camPos);camera.lookAt(look);
  // Shift the composition, not the orbit pivot: every mode remains train-relative.
  camera.updateProjectionMatrix();
- camera.projectionMatrix.elements[8]+=panX;camera.projectionMatrix.elements[9]+=panY+(mode==='wide'?.03:.35);
+ camera.projectionMatrix.elements[8]+=panX;camera.projectionMatrix.elements[9]+=panY+.35;
  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
- cruise+=dt;if(cruise>=.16){cruise=0;const speedText=(running?Math.round(current):0)+' km/h';if(q('speed').value!==speedText)q('speed').value=speedText;const name=zones.reduce((s,[n,p])=>u>=p?n:s,zones[0][0]);if(q('landmark').textContent!==name)q('landmark').textContent=name;q('lap').textContent='Runde '+(laps+1);}
 }
+// Each carriage casts a soft pool from either side. The two headlamp meshes
+// share one focused beam so their overlapping cones do not double the exposure.
+function lamp(car,color,power,range,angle,position,target,resolution){
+ const light=new THREE.SpotLight(color,0,range,angle,.68,2);
+ light.position.set(...position);light.target.position.set(...target);
+ light.castShadow=true;light.shadow.mapSize.set(resolution,resolution);
+ light.shadow.camera.near=.23;light.shadow.camera.far=range;light.shadow.bias=-.00043;light.shadow.normalBias=.035;
+ car.add(light,light.target);
+ return {light,power};
+}
+const lamps=[];
+for(const [i,car] of vehicles.entries()){
+ for(const side of [-1,1]){
+  const edge=(i===0?.89:.84)*side;
+  lamps.push(lamp(car,0xffbb77,38,10,.88,[edge,1.10,0],[side*4.4,-.23,0],128));
+ }
+}
+lamps.push(lamp(vehicles[0],0xffe6b4,330,42,.27,[0,.72,2.07],[0,-.18,22],512));
+glass.emissive.setHex(0xfab875);head.emissive.setHex(0xffd18c);
 const start=performance.now();let last=start;
-function frame(now){const dt=Math.min(.15,Math.max(0,(now-last)/1000));last=now;update(dt);const darkness=lighting.update((now-start)/1000);glass.emissive.setHex(0xfab875);glass.emissiveIntensity=darkness*.36;head.emissive.setHex(0xffd18c);head.emissiveIntensity=darkness*1.6;renderer.render(scene,camera);requestAnimationFrame(frame);}
-update(0);lighting.update(0);renderer.render(scene,camera);requestAnimationFrame(frame);
+function render(elapsed){
+ const darkness=lighting.update(elapsed+timeOffset);
+ const power=smooth(.68,.995,darkness);
+ glass.emissiveIntensity=power*.57;head.emissiveIntensity=power*2.4;
+ for(const {light,power:peak} of lamps){light.visible=power>.003;light.intensity=peak*power;}
+ renderer.render(scene,camera);
+}
+function frame(now){
+ const dt=Math.min(.15,Math.max(0,(now-last)/1000));last=now;
+ update(dt);render((now-start)/1000);requestAnimationFrame(frame);
+}
+update(0);render(0);requestAnimationFrame(frame);
 })();

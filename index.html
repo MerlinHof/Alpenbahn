@@ -4,19 +4,9 @@
 <link rel="stylesheet" href="./styles/main.css">
 </head>
 <body><main id="world" aria-label="Interaktive 3D-Alpenlandschaft"></main>
-<div class="hud">
- <div class="top">
-  <header class="panel brand"><div class="eyebrow"><i class="statusdot"></i> Papercraft-Diorama</div><h1>Alpenbahn</h1><div class="sub">Eine kleine Alpenbahn</div><div class="clock"><time id="clock">09:00</time> <span id="phase">Vormittag</span></div></header>
-  <div class="panel tabs" role="group" aria-label="Kamera"><button id="follow" aria-pressed="true">Mitfahren</button><button id="wide" aria-pressed="false">Übersicht</button></div>
- </div>
- <div class="bottom">
-  <section class="panel controls" aria-label="Zugsteuerung">
-   <div class="control-top"><button class="symbol primary" id="pause" aria-label="Pause"></button><div class="slider"><label for="throttle">Geschwindigkeit <output id="speed">36 km/h</output></label><input id="throttle" type="range" min="0" max="72" value="36" step="3"></div><button class="symbol" id="reset" aria-label="Kamera zurücksetzen" title="Kamera zurücksetzen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3"/></svg></button></div>
-   <div class="readout"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/></svg> <b id="landmark">Sonnenwiese</b><span id="lap">Runde 1</span></div>
-  </section>
-  <div class="hint">Ziehen: drehen · Rechts/Shift: verschieben · Scrollen: zoomen</div>
- </div>
-</div>
+<button id="clock-button" type="button" aria-label="Eine Stunde vorspulen" title="+1 Spielstunde">
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><time id="clock">09:00</time>
+</button>
 <div class="assist" id="assist" hidden><div class="panel error"><strong>3D-Ansicht nicht verfügbar</strong>Öffne Alpenbahn in einem Browser mit aktiviertem WebGL.</div></div>
 
 <script src="./vendor/three.min.js"></script>

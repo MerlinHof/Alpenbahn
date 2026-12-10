@@ -13,14 +13,13 @@ Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/Me
 | Ziehen / mit einem Finger wischen | Um den Zug drehen |
 | Rechts-, Mittel- oder Umschalt-Ziehen | Bildausschnitt verschieben, weiterhin dem Zug folgen |
 | Scrollen / mit zwei Fingern zoomen | Abstand zum Zug ändern |
-| **Mitfahren** / **Übersicht** oder C | Nahansicht / höhere und weitere Ansicht, beide folgen dem Zug |
-| Leertaste / Pfeiltasten | Pause / Geschwindigkeit ändern |
+| Auf die Uhr klicken oder tippen | Eine Spielstunde vorspulen |
 
 ## Licht und Kamera
 
-Ein Spieltag dauert **5 echte Minuten**. Die Sonnenbahn steht für **47,3° Nord** und eine feste Sonnendeklination von **+14°**: Die Sonne steigt im Osten auf, erreicht zu Mittag rund **57°** Höhe über dem Südhorizont und geht im Westen unter. Die Berge können sie je nach Blickwinkel verdecken. Schatten folgen der Sonne; in der Dämmerung wird das Licht wärmer, nachts erscheinen Sterne und die Zugbeleuchtung. Die Uhr läuft auch bei pausiertem Zug weiter.
+Ein Spieltag dauert **5 echte Minuten**. Die Sonnenbahn steht für **47,3° Nord** und eine feste Sonnendeklination von **+14°**: Die Sonne steigt im Osten auf, erreicht zu Mittag rund **57°** Höhe über dem Südhorizont und geht im Westen unter. Die Berge können sie je nach Blickwinkel verdecken. Schatten folgen der Sonne; in der Dämmerung wird das Licht wärmer, nachts erscheinen Sterne und der Zug beleuchtet die Strecke: warmes Licht aus den Fenstern und ein Scheinwerferkegel mit Schatten. Der Zug fährt durchgehend 60 km/h.
 
-Der Kameradrehpunkt folgt dem Zug in beiden Ansichten. Verschieben ändert den Bildausschnitt, ohne die Kamera an der Landschaft zu verankern.
+Der Kameradrehpunkt folgt immer dem Zug. Verschieben ändert den Bildausschnitt, ohne die Kamera an der Landschaft zu verankern.
 
 ## Projekt
 

@@ -38,7 +38,7 @@ void main(){
     const fogDay=color(0xacc2bc);
     const smooth=(a,b,x)=>{const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
     let lastMinute=-1,wasNight=false;
-    const clock=document.getElementById('clock'),phase=document.getElementById('phase');
+    const clock=document.getElementById('clock');
     function update(elapsed){
       const hour=root.AlpenbahnSolar.clockAt(elapsed),p=root.AlpenbahnSolar.solarAt(hour);
       // The valley has a northwest-facing axis: rotate geographic ENU to world coordinates.
@@ -65,7 +65,6 @@ void main(){
       const minute=Math.floor(hour*60);
       if(minute!==lastMinute){
         lastMinute=minute;clock.textContent=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
-        phase.textContent=h< -8?'Nacht':h<2?(hour<12?'Morgendämmerung':'Abenddämmerung'):h<13?(hour<12?'Morgenlicht':'Abendrot'):hour<12?'Vormittag':'Nachmittag';
       }
       const dark=h< -3;if(dark!==wasNight){wasNight=dark;document.body.dataset.night=String(dark);}
       return 1-day;
