@@ -1,0 +1,76 @@
+(function(root){
+  'use strict';
+  function create(THREE,scene,camera){
+    const vector=()=>new THREE.Vector3(), sunDir=vector();
+    const ambient=new THREE.HemisphereLight(0xfff4db,0x73917d,1.06);
+    const sun=new THREE.DirectionalLight(0xffe9c8,2.4);
+    const moon=new THREE.DirectionalLight(0x9fbbf5,.36);moon.position.set(65,90,-110);
+    sun.target.position.set(0,0,-20);
+    sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+    Object.assign(sun.shadow.camera,{left:-153,right:153,top:153,bottom:-153,near:3,far:410});
+    sun.shadow.bias=-.00043;sun.shadow.normalBias=.24;sun.shadow.radius=1;
+    scene.add(ambient,sun,sun.target,moon);
+    const uniforms={low:{value:new THREE.Color()},high:{value:new THREE.Color()},tint:{value:new THREE.Color()},sun:{value:sunDir},night:{value:0},glow:{value:0},disk:{value:0}};
+    const sky=new THREE.Mesh(new THREE.SphereGeometry(425,32,20),new THREE.ShaderMaterial({
+      side:THREE.BackSide,depthWrite:false,uniforms,
+      vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`
+varying vec3 p;uniform vec3 low;uniform vec3 high;uniform vec3 tint;uniform vec3 sun;uniform float night;uniform float glow;uniform float disk;
+vec2 hash2(vec2 v){return fract(sin(vec2(dot(v,vec2(147.1,312.7)),dot(v,vec2(269.5,183.3))))*43758.5453);}
+void main(){
+ vec3 n=normalize(p);float g=smoothstep(-.075,.64,n.y);
+ vec3 c=mix(low,high,g);
+ float toward=max(dot(n,sun),0.);
+ c+=tint*glow*(.60*pow(toward,12.)+.72*pow(toward,96.));
+ c+=tint*disk*3.1*smoothstep(.99980,.99987,toward);
+ vec2 grid=vec2(atan(n.z,n.x)*46.,asin(n.y)*68.);
+ vec2 r=hash2(floor(grid));vec2 d=fract(grid)-(.18+.64*r);
+ float star=(1.-smoothstep(.028,.100,length(d)))*step(.81,r.y);
+ c+=vec3(.56,.68,.94)*star*night*smoothstep(.04,.25,n.y)*(.24+r.x*.62);
+ gl_FragColor=vec4(c,1.);
+ #include <colorspace_fragment>
+}`}));
+    scene.add(sky);
+    const color=x=>new THREE.Color(x), nightLow=color(0x253550), dayLow=color(0xdfdfc5), twilightLow=color(0xef8466);
+    const nightHigh=color(0x0d152b),dayHigh=color(0x789fb5),twilightHigh=color(0x536d9c);
+    const nightAmb=color(0x92a6d9), dayAmb=color(0xfff4db), duskAmb=color(0xf6c1a8), groundNight=color(0x384867), groundDay=color(0x73917d);
+    const sunWhite=color(0xffebce), sunRed=color(0xff7041), glowDay=color(0xffe0a4), glowDusk=color(0xff8049);
+    const fogDay=color(0xacc2bc);
+    const smooth=(a,b,x)=>{const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+    let lastMinute=-1,wasNight=false;
+    const clock=document.getElementById('clock'),phase=document.getElementById('phase');
+    function update(elapsed){
+      const hour=root.FirnSolar.clockAt(elapsed),p=root.FirnSolar.solarAt(hour);
+      // The valley has a northwest-facing axis: rotate geographic ENU to world coordinates.
+      const yaw=2.15,s=Math.sin(yaw),c=Math.cos(yaw);
+      sunDir.set(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);
+      const h=p.elevation, day=smooth(-8,16,h), warm=1-smooth(1,21,Math.abs(h)), dusk=warm*smooth(-10,-2,h);
+      uniforms.low.value.copy(nightLow).lerp(dayLow,day).lerp(twilightLow,dusk*.84);
+      uniforms.high.value.copy(nightHigh).lerp(dayHigh,day).lerp(twilightHigh,dusk*.52);
+      uniforms.tint.value.copy(glowDay).lerp(glowDusk,warm);
+      uniforms.night.value=1-smooth(-13,-3,h);
+      uniforms.glow.value=smooth(-11,3,h)*(.17+.55*warm);
+      uniforms.disk.value=smooth(-1,1,h);
+      sun.position.copy(sunDir).multiplyScalar(175).add(sun.target.position);
+      sun.color.copy(sunWhite).lerp(sunRed,(1-smooth(0,27,h))*.83);
+      sun.intensity=2.48*smooth(-.3,15,h);
+      sun.castShadow=sun.intensity>.015;
+      ambient.intensity=THREE.MathUtils.lerp(.47,1.07,day);
+      ambient.color.copy(nightAmb).lerp(dayAmb,day).lerp(duskAmb,dusk*.28);
+      ambient.groundColor.copy(groundNight).lerp(groundDay,day);
+      moon.intensity=.36*(1-day);
+      scene.fog.color.copy(uniforms.low.value).lerp(fogDay,day*.72);
+      scene.fog.density=.00215+.0009*(1-day);
+      sky.position.copy(camera.position);
+      const minute=Math.floor(hour*60);
+      if(minute!==lastMinute){
+        lastMinute=minute;clock.textContent=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
+        phase.textContent=h< -8?'Nacht':h<2?(hour<12?'Morgendämmerung':'Abenddämmerung'):h<13?(hour<12?'Morgenlicht':'Abendrot'):hour<12?'Vormittag':'Nachmittag';
+      }
+      const dark=h< -3;if(dark!==wasNight){wasNight=dark;document.body.dataset.night=String(dark);}
+      return 1-day;
+    }
+    return {update};
+  }
+  root.FirnLight={create};
+})(globalThis);
