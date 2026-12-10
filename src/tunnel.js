@@ -121,14 +121,17 @@
    }
    const stoneMat=mat(0x887d6a);stoneMat.side=THREE.DoubleSide;
    const stoneShell=new THREE.Mesh(geometry(masonry),stoneMat);stoneShell.castShadow=true;stoneShell.receiveShadow=true;scene.add(stoneShell);
-   const ballast=[];
+   const ballast=[],footing=[];
    for(let d=start-2.6;d<end+2.6;d+=.65){
     const t=Math.min(end+2.6,d+.65),edge=d<start||d>end?2.36:2.68,next=t<start||t>end?2.36:2.68;
     const a=point(d,[-edge,-.25]),b=point(d,[edge,-.25]),c=point(t,[-next,-.25]),e=point(t,[next,-.25]);
     ballast.push(...a,...c,...b,...c,...e,...b);
+    // Conceal the excavated sides and any gap between the last face and
+    // the uneven terrain, without a wide raised mat outside the portal.
+    quad(footing,point(d,[-3.08,-1.03]),point(d,[3.08,-1.03]),point(t,[-3.08,-1.03]),point(t,[3.08,-1.03]));
    }
    const floorMat=mat(0x615849);floorMat.side=THREE.DoubleSide;
-   const floor=new THREE.Mesh(geometry(ballast),floorMat);floor.receiveShadow=true;scene.add(floor);
+   const floor=new THREE.Mesh(geometry(ballast.concat(footing)),floorMat);floor.receiveShadow=true;scene.add(floor);
    const lining=mat(0x65594d);lining.side=THREE.DoubleSide;
    const bore=new THREE.Mesh(geometry(coords),lining);bore.castShadow=true;bore.receiveShadow=true;scene.add(bore);
    const stones=[mat(0x9b8e77),mat(0xab997f),mat(0x8c816f)],coping=mat(0xb4a58c),plaque=mat(0x59604d);
