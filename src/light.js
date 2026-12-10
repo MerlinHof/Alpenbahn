@@ -40,7 +40,7 @@ void main(){
     let lastMinute=-1,wasNight=false;
     const clock=document.getElementById('clock'),phase=document.getElementById('phase');
     function update(elapsed){
-      const hour=root.FirnSolar.clockAt(elapsed),p=root.FirnSolar.solarAt(hour);
+      const hour=root.AlpenbahnSolar.clockAt(elapsed),p=root.AlpenbahnSolar.solarAt(hour);
       // The valley has a northwest-facing axis: rotate geographic ENU to world coordinates.
       const yaw=2.15,s=Math.sin(yaw),c=Math.cos(yaw);
       sunDir.set(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);
@@ -72,5 +72,5 @@ void main(){
     }
     return {update};
   }
-  root.FirnLight={create};
+  root.AlpenbahnLight={create};
 })(globalThis);
