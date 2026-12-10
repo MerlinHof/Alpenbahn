@@ -9,7 +9,8 @@
     if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
     const gain=2.15/Math.max(170,span);
     wantYaw=clamp(wantYaw-dx*gain,isCab?-1.51:-2.55,isCab?1.51:2.55);
-    wantPitch=clamp(wantPitch+dy*gain,-1.03,.79);
+    // Match exterior grab-to-drag: pulling down lowers the line of sight.
+    wantPitch=clamp(wantPitch-dy*gain,-1.03,.79);
    },
    direction(dt,x,y,z){
     const blend=1-Math.exp(-Math.max(0,dt)*20);

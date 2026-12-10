@@ -466,7 +466,7 @@ const gestures=AlpenbahnGestures.create(canvas,{move({dx,dy,before,after,pan,cou
 }});
 window.addEventListener('keydown',e=>{
  if(!view||e.altKey||e.ctrlKey||e.metaKey)return;
- const step={ArrowLeft:[28,0],ArrowRight:[-28,0],ArrowUp:[0,28],ArrowDown:[0,-28]}[e.key];
+ const step={ArrowLeft:[-28,0],ArrowRight:[28,0],ArrowUp:[0,-28],ArrowDown:[0,28]}[e.key];
  if(!step&&e.key!=='Home')return;
  e.preventDefault();
  if(step)seatLook.drag(...step,390,view===1);else seatLook.reset();
