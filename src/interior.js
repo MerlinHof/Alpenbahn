@@ -6,17 +6,28 @@
  const floor=.51, sill=1.02, lintel=1.77, ceiling=2.06, seatZ=.29, spacing=4.98;
  const lightBand={y:ceiling-.074,width:.15,inset:.28};
  function create(THREE,box,mat,vehicles,scene,shadows){
+  const stripPower={value:0};
   function interiorMaterial(color,sky=.27){
    const material=mat(color),old=material.onBeforeCompile,key=material.customProgramCacheKey();
    material.onBeforeCompile=shader=>{
     old.call(material,shader);
-    // Outside sky bounce reaches a covered cabin primarily via windows.
-    // Keep direct sun and the local fixture on the real shadowed light path.
-    shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',
-      `irradiance *= ${sky.toFixed(2)};
-#include <lights_fragment_end>`);
+    shader.uniforms.stripPower=stripPower;
+    // The wagon meshes are welded in carriage-local coordinates. Evaluate
+    // the ceiling strip there so every wagon stays lit from any camera.
+    shader.vertexShader='varying vec3 coachLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+     '#include <begin_vertex>\ncoachLocal=position;');
+    shader.fragmentShader='varying vec3 coachLocal;\nuniform float stripPower;\nuniform mat4 modelMatrix;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>',`
+      irradiance *= ${sky.toFixed(2)};
+      #include <lights_fragment_end>
+      if(stripPower>.001){
+       vec3 d=vec3(-coachLocal.x,1.934-coachLocal.y,clamp(coachLocal.z,-1.80,1.80)-coachLocal.z);
+       vec3 toward=normalize(mat3(viewMatrix)*mat3(modelMatrix)*d+vec3(0.,.0001,0.));
+       float r2=max(.28,dot(d,d));
+       float bounce=.22+.27*max(0.0,dot(normal,toward))/r2;
+       reflectedLight.directDiffuse+=diffuseColor.rgb*stripPower*bounce*vec3(1.,.68,.37);
+      }`);
    };
-   material.customProgramCacheKey=()=>key+':interior:'+sky;
+   material.customProgramCacheKey=()=>key+':interior-strip:'+sky;
    return material;
   }
   const lamp=new THREE.SpotLight(0xffcc88,0,3.8,1.34,.83,2);
@@ -148,6 +159,7 @@
    for(const z of [-bandLength*.498,bandLength*.498])trim(car,brass,0,lightBand.y-.015,z,.198,.059,.067);
   }
   function night(power){
+   stripPower.value=power;
    // Approximate the warm light reflected back up by the floor and seats.
    // The directional window light and the lamp itself still cast shadows.
    ceilingLiner.emissive.setHex(0xdbc29a);ceilingLiner.emissiveIntensity=power*.34;
@@ -159,7 +171,7 @@
    refresh=root.AlpenbahnPerformance.cadence(quality.cabinInterval);lastCar=null;
   }
   function illuminate(view,power,time){
-   lamp.intensity=view?6.6*power:0;
+   lamp.intensity=view?1.9*power:0;
    if(!view||power<=0){wasOn=false;return;}
    const car=vehicles[view.car],cab=view.car===0;
    const z=cab?-1.49:0;
