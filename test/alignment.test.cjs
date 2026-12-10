@@ -26,3 +26,11 @@ test('the railway crosses the reservoir above the water without sinking into any
  }
  assert.ok(crossing>100);
 });
+test('no local kink exceeds five degrees over a one-unit length, including at the seam',()=>{
+ const n=Math.ceil(trace.getLength());
+ for(let i=0;i<n;i++){
+  const a=trace.getTangentAt(i/n),b=trace.getTangentAt(((i+1)%n)/n);
+  const angle=Math.atan2(Math.abs(a.x*b.z-a.z*b.x),a.x*b.x+a.z*b.z);
+  assert.ok(angle<5*Math.PI/180);
+ }
+});

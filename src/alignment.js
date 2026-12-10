@@ -44,13 +44,18 @@
   let j=prev[0].from;
   const picked=[options[0][0]];
   for(let i=n-1;i>0;i--){const a=links[i-1][j];picked[i]=a;j=a.from;}
-  // Smooth the surveyed centreline, without perturbing the bridge approaches.
+  // Convolve the periodic centreline with a symmetric Gaussian. Single
+  // survey-point sidesteps cannot become sharp bends between sample points.
   const horizontal=picked.map((p,i)=>{
-   const a=picked[(i-1+n)%n],b=picked[(i+1)%n];
-   return v(.74*p.x+.13*(a.x+b.x),0,.74*p.z+.13*(a.z+b.z));
+   let x=0,z=0,w=0;
+   for(let j=-10;j<=10;j++){
+    const q=picked[(i+j+n)%n],weight=Math.exp(-.5*(j/4.2)**2);
+    x+=q.x*weight;z+=q.z*weight;w+=weight;
+   }
+   return v(x/w,0,z/w);
   });
   const distances=horizontal.map((p,i)=>p.distanceTo(horizontal[(i+1)%n]));
-  const raw=picked.map(p=>p.y);
+  const raw=horizontal.map((p,i)=>picked[i].bridge?2.45:terrain.height(p.x,p.z)+BED);
   let profile=raw.map((y,i)=>(y*3+raw[(i+n-1)%n]+raw[(i+1)%n])/5);
   for(let cycle=0;cycle<220;cycle++){
    for(let i=0;i<n;i++){

@@ -23,27 +23,32 @@ const track=AlpenbahnAlignment.survey(THREE,waypoints,terrain);
 track.arcLengthDivisions=3600;track.updateArcLengths();
 const length=track.getLength(),samples=Math.ceil(length/.84);
 const route=Array.from({length:samples},(_,i)=>track.getPointAt(i/samples));
-// Index the corridor once so the larger terrain does not scan the whole railway
-// for every triangle, tree or camera position.
+const tunnel=AlpenbahnTunnel.create(THREE,track,length);
+const aperture=AlpenbahnAperture.create(THREE);
+// Index track segments. Interpolating height across each segment keeps the
+// clearance profile continuous, including where grade changes.
 const corridor=new Map(),cell=10,key=(x,z)=>x+':'+z;
-for(const p of route){
- const k=key(Math.floor(p.x/cell),Math.floor(p.z/cell));
- if(!corridor.has(k))corridor.set(k,[]);corridor.get(k).push(p);
+for(const [i,p] of route.entries()){
+ const b=route[(i+1)%route.length],k=key(Math.floor(p.x/cell),Math.floor(p.z/cell));
+ if(!corridor.has(k))corridor.set(k,[]);corridor.get(k).push([p,b]);
 }
 function nearTrack(x,z){
- const cx=Math.floor(x/cell),cz=Math.floor(z/cell);let d2=19*19,rail=null;
+ const cx=Math.floor(x/cell),cz=Math.floor(z/cell);let d2=19*19,railY=null;
  for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){
   const bin=corridor.get(key(cx+dx,cz+dz));if(!bin)continue;
-  for(const p of bin){const d=(p.x-x)**2+(p.z-z)**2;if(d<d2){d2=d;rail=p;}}
+  for(const [a,b] of bin){
+   const ex=b.x-a.x,ez=b.z-a.z,u=clamp(((x-a.x)*ex+(z-a.z)*ez)/(ex*ex+ez*ez),0,1);
+   const d=(a.x+u*ex-x)**2+(a.z+u*ez-z)**2;
+   if(d<d2){d2=d;railY=mix(a.y,b.y,u);}
+  }
  }
- return {dist:Math.sqrt(d2),rail};
+ return {dist:Math.sqrt(d2),railY};
 }
 const dtrack=(x,z)=>nearTrack(x,z).dist;
 function height(x,z){
- const y=terrain.height(x,z),{dist,rail}=nearTrack(x,z);
- if(!rail||dist>=3.7||terrain.waterAt(x,z,y))return y;
- // No lifted terrain. Only a narrow cut where the rails follow a hillside.
- return mix(Math.min(y,rail.y-.30),y,smooth(1.48,3.7,dist));
+ const y=terrain.height(x,z),{dist,railY}=nearTrack(x,z);
+ if(railY===null||dist>=5.2||tunnel.inside({x,z})||terrain.waterAt(x,z,y))return y;
+ return mix(Math.min(y,railY-.38),y,smooth(1.95,5.2,dist));
 }
 const stops=stations.map(st=>{
  const [x,z]=st.point;
@@ -71,12 +76,24 @@ function ground(){
  for(let j=0;j<=Z;j++)for(let i=0;i<=X;i++){const x=left+i*step+(i&&i<X?range(-.88,.88):0), z=front+j*step+(j&&j<Z?range(-.88,.88):0);pts.push([x,height(x,z),z]);}
  const batches=Array.from({length:Math.ceil(X/24)*Math.ceil(Z/24)},()=>({pos:[],col:[]}));
  const across=Math.ceil(X/24);
- function tri(batch,a,b,c){const color=faceColor(a,b,c,true);batch.pos.push(...a,...b,...c);for(let n=0;n<3;n++)batch.col.push(color.r,color.g,color.b);}
- for(let j=0;j<Z;j++)for(let i=0;i<X;i++){const k=j*(X+1)+i,a=pts[k],b=pts[k+1],c=pts[k+X+1],d=pts[k+X+2],batch=batches[Math.floor(j/24)*across+Math.floor(i/24)];if(rand()>.5){tri(batch,a,c,b);tri(batch,c,d,b)}else{tri(batch,a,c,d);tri(batch,a,d,b)}}
- const material=AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}),.12);
+ const midpoint=(a,b)=>{const x=(a[0]+b[0])/2,z=(a[2]+b[2])/2;return [x,dtrack(x,z)<5.9?height(x,z):(a[1]+b[1])/2,z];};
+ function tri(batch,a,b,c,detail){
+  if(detail>0){
+   const d=midpoint(a,b),e=midpoint(b,c),f=midpoint(c,a);
+   tri(batch,a,d,f,detail-1);tri(batch,d,b,e,detail-1);tri(batch,f,e,c,detail-1);tri(batch,d,e,f,detail-1);return;
+  }
+  const color=faceColor(a,b,c,true);batch.pos.push(...a,...b,...c);for(let n=0;n<3;n++)batch.col.push(color.r,color.g,color.b);
+ }
+ for(let j=0;j<Z;j++)for(let i=0;i<X;i++){
+  const k=j*(X+1)+i,a=pts[k],b=pts[k+1],c=pts[k+X+1],d=pts[k+X+2],batch=batches[Math.floor(j/24)*across+Math.floor(i/24)];
+  const detail=dtrack((a[0]+d[0])/2,(a[2]+d[2])/2)<8.7?2:0;
+  if(rand()>.5){tri(batch,a,c,b,detail);tri(batch,c,d,b,detail);}else{tri(batch,a,c,d,detail);tri(batch,a,d,b,detail);}
+ }
+ const material=tunnel.clip(aperture.enable(AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}),.12)));
+ const depth=tunnel.clip(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}));
  for(const {pos,col} of batches){
   const m=new THREE.Mesh(geometry(pos,col),material);m.receiveShadow=true;
-  m.castShadow=true;
+  m.castShadow=true;m.customDepthMaterial=depth;
   scene.add(m);
  }
 }
@@ -89,7 +106,7 @@ for(const lake of lakes){
  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:lake.color}));
  m.position.set(lake.x,lake.y,lake.z);m.receiveShadow=true;scene.add(m);
 }
-const mat=(color)=>AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({color,flatShading:true}));
+const mat=(color)=>aperture.enable(AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({color,flatShading:true})));
 const boxGeo=new THREE.BoxGeometry(1,1,1);function box(parent,material,x,y,z,w,h,d,shadow=true){const m=new THREE.Mesh(boxGeo,material);m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=shadow;m.receiveShadow=shadow;parent.add(m);return m;}
 const dummy=new THREE.Object3D();
 function batch(geo,material,items,shadow=true){const m=new THREE.InstancedMesh(geo,material,items.length);for(let i=0;i<items.length;i++){const [x,y,z,sx,sy,sz,a,color]=items[i];dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,a||0,0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);if(color!==undefined)m.setColorAt(i,clr(color));}m.castShadow=shadow;m.receiveShadow=true;scene.add(m);return m;}
@@ -145,6 +162,7 @@ for(let i=0;i<route.length;i+=2){
 }
 batch(boxGeo,mat(0xffffff),supports);
 for(const pieces of [woodDeck,woodRails,woodPiers])batch(boxGeo,timber,pieces);
+tunnel.build(scene,geometry,mat,box,loc);
 const trees=[], trunks=[], treeColors=[0x304a30,0x3e5936,0x405636,0x485c3a,0x314934,0x4c6039];
 const groves=[[-28,48,16,10,65],[-63,15,12,24,68],[-15,-47,30,11,113],[61,12,10,26,73],[59,-33,17,14,57],[-76,-41,18,26,88],[86,-47,18,16,58],[-9,9,13,9,29],[25,3,9,12,30],[-102,-64,28,21,75],[101,-31,20,19,69],[-55,83,27,21,75],[39,80,31,20,81],[-112,69,24,28,87],[91,64,15,26,54],[141,63,38,19,100],[211,2,24,44,86],[194,-108,20,35,110],[90,-164,37,18,115],[14,-196,27,42,110],[-120,-282,29,28,95],[-155,-181,30,40,107],[-190,-81,34,32,90],[-118,-34,22,32,76],[-31,-250,24,22,70],[-17,-312,39,22,66],[253,-123,32,31,86]];
 const placed=[];
@@ -160,6 +178,28 @@ batch(boxGeo,mat(0xffffff),trunks);
 const rocks=[];for(let i=0;i<360;i++){const x=range(-238,238),z=range(-322,105),y=height(x,z);if(dtrack(x,z)<2.9||lakes.some(l=>y<l.y+.2&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||y>30)continue;const s=range(.25,1.35);rocks.push([x,y+.05,z,s,s*.57,s*.81,range(0,6.28),rand()>.5?0x9c9b7a:0x8c8a6e]);}batch(new THREE.DodecahedronGeometry(1,0),mat(0xffffff),rocks);
 const animateWildlife=AlpenbahnWildlife.create({THREE,scene,height,waterAt:terrain.waterAt,
  clear:(x,z)=>dtrack(x,z)>2.8&&!platformSite(x,z),box,mat,geometry,batch});
+// A little railway history: lineside huts and red-tipped boundary posts.
+const ochre=mat(0xc5ad87), larch=mat(0x775641), slate=mat(0x575955), porcelain=mat(0xdac99f);
+const post=[];for(let d=38;d<length;d+=52){
+ const p=loc(d/length,-2.14),y=height(p.x,p.z);
+ if(!terrain.waterAt(p.x,p.z,y)&&!tunnel.inside(p)&&Math.abs(y-p.y)<.8){
+  post.push([p.x,y+.26,p.z,.12,.52,.12,0,0x927c5d]);
+  post.push([p.x,y+.53,p.z,.144,.082,.135,0,0xb64f37]);
+ }
+}
+batch(boxGeo,mat(0xffffff),post);
+for(const [x,z,r] of [[-13,43,.22],[155,-78,0],[-60,-265,-.35]]){
+ const y=height(x,z);if(dtrack(x,z)<4||terrain.waterAt(x,z,y))continue;
+ const hut=new THREE.Group();hut.position.set(x,y+.04,z);hut.rotation.y=r;scene.add(hut);
+ box(hut,larch,0,.18,0,1.95,.36,2.77);
+ box(hut,ochre,0,1.12,0,1.83,1.60,2.63);
+ box(hut,larch,0,.81,1.33,.56,1.32,.055);
+ for(const side of [-1,1]){
+  const panel=box(hut,slate,side*.54,1.99,0,1.23,.113,2.98);panel.rotation.z=-side*.37;
+  box(hut,porcelain,side*.925,1.29,-.48,.06,.43,.58);
+ }
+ box(hut,slate,.51,2.18,.57,.23,.47,.23);
+}
 const red=mat(0xad4938), roof=mat(0x9b5140), redShade=mat(0x963c32), sill=mat(0x482f29),  windowTrim=mat(0xe4cfad), tyre=mat(0x343936), head=mat(0xffe6a3), tail=mat(0x682b25);
 function chamfer(w,d,b){
  const s=new THREE.Shape(),a=w/2,k=d/2;
@@ -328,13 +368,6 @@ function lamp(parent,color,power,range,angle,position,target,resolution=0,penumb
  return {light,power};
 }
 const lamps=[];
-for(const [i,car] of vehicles.entries()){
- const {w,windows}=stock[i];
- for(const side of [-1,1])for(const z of windows){
-  const edge=(w/2+.021)*side;
-  lamps.push(lamp(car,0xffcb8b,4.3,5.8,.235,[edge,windowY,z],[edge+side*2.7,-.29,z],0,.36));
- }
-}
 for(const side of [-1,1]){
  lamps.push(lamp(vehicles[0],0xffe5b7,415,39,.154,[side*.53,.81,stock[0].d/2+.11],[side*1.8,-1.2,17],1024,.44));
  lamps.push(lamp(vehicles.at(-1),0xff291b,2.9,3.7,.35,[side*.57,.76,-stock.at(-1).d/2-.06],[side*.65,-.2,-4.8]));
@@ -410,9 +443,14 @@ function render(elapsed){
   for(const lamp of lamps)lamp.light.intensity=lamp.power*power;
   lit=power;
  }
- for(const {light} of lamps){
-  if(power>0&&light.castShadow&&light.parent===vehicles[0])light.shadow.needsUpdate=true;
+ for(const {light,power:peak} of lamps){
+  if(light.parent===vehicles[0]){
+   const tunnelGain=tunnel.approaching(vehicles[0].position);
+   light.intensity=peak*Math.max(power,.75*tunnelGain);
+   if(light.intensity>0)light.shadow.needsUpdate=true;
+  }
  }
+ aperture.update(vehicles,power);
  breeze(elapsed);
  animateWildlife(elapsed,sunAngle< -4);
  renderer.render(scene,camera);
