@@ -472,7 +472,14 @@ window.addEventListener('keydown',e=>{
  if(step)seatLook.drag(...step,390,view===1);else seatLook.reset();
 });
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-canvas.addEventListener('wheel',e=>{e.preventDefault();if(!view)zoom=clamp(zoom*Math.exp(e.deltaY*.0011),.43,1.64);},{passive:false});
+canvas.addEventListener('wheel',e=>{
+ if(view&&e.ctrlKey)return;
+ e.preventDefault();
+ if(view){
+  const px=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;
+  seatLook.drag(-e.deltaX*px,-e.deltaY*px,Math.min(canvas.clientWidth,canvas.clientHeight),view===1);
+ }else zoom=clamp(zoom*Math.exp(e.deltaY*.0011),.43,1.64);
+},{passive:false});
 let compact=false;function resize(){const w=world.clientWidth,h=world.clientHeight;compact=w/h<.9;camera.aspect=w/Math.max(h,1);camera.fov=compact?51:45;camera.updateProjectionMatrix();renderer.setPixelRatio(perf.pixelRatio(w,h,window.devicePixelRatio,quality));renderer.setSize(w,h,false);}
 window.addEventListener('resize',resize);resize();
 function place(i,u){
@@ -493,10 +500,10 @@ function update(dt,ride){
  const v=interior.views[view];
  if(v){
   const car=vehicles[v.car];car.updateMatrixWorld(true);
-  camera.position.copy(car.localToWorld(seatEye.set(...v.eye)));
+  seatEye.set(...v.eye);
   seatDirection.set(...v.aim).sub(seatEye);
   seatDirection.set(...seatLook.direction(dt,seatDirection.x,seatDirection.y,seatDirection.z));
-  camera.lookAt(car.localToWorld(aim.copy(seatEye).add(seatDirection)));
+  AlpenbahnLook.aimFromSeat(camera,car,seatEye,seatDirection,aim);
   camera.fov=v.fov+(compact?7:0);camera.updateProjectionMatrix();return;
  }
  trainDir.copy(track.getTangentAt(u));

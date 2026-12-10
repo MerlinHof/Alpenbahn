@@ -19,6 +19,12 @@
    }
   };
  }
- const api={create};
+ // Input eye and direction remain in carriage space; Three mutates vectors
+ // passed to localToWorld, so transform only the camera and target outputs.
+ function aimFromSeat(camera,car,eye,direction,target){
+  car.localToWorld(camera.position.copy(eye));
+  camera.lookAt(car.localToWorld(target.copy(eye).add(direction)));
+ }
+ const api={create,aimFromSeat};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnLook=api;
 })(globalThis);

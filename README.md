@@ -16,7 +16,7 @@ Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/Me
 | Auf die Uhr klicken oder tippen | Eine Spielstunde vorspulen |
 | Tacho gedrückt halten | Bis zu 50 km/h zusätzlich; loslassen für Normaltempo |
 | Kamerataste | Außenansicht, Führerstand, Fenster links und Fenster rechts wechseln |
-| In einer Innenansicht ziehen | Den Blick am Sitzplatz drehen (auch mit den Pfeiltasten; Pos1 richtet ihn wieder aus) |
+| In einer Innenansicht ziehen oder mit zwei Fingern am Trackpad wischen | Den Blick am Sitzplatz drehen (auch mit den Pfeiltasten; Pos1 richtet ihn wieder aus) |
 
 ## Licht und Kamera
 
