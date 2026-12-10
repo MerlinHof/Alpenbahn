@@ -24,7 +24,7 @@ Ein Spieltag dauert **5 echte Minuten**. Die Sonnenbahn steht für **47,3° Nord
 
 Die grüne Dampflok hat einen genieteten Rauchkammerverschluss, messingfarbene Leitungen und rote Speichenräder und eine kleinere Vorlaufachse. Kuppelstangen und Kolben folgen der Drehung der Räder. Aus dem Schornstein steigen kleine Dampfstöße und größere, auseinanderziehende Wolken. Das Handy-Rendering reduziert die Last durch kleinere Schattenkarten und beleuchtet nur den nächsten Bahnsteig.
 
-Der Kameradrehpunkt folgt immer dem Zug. Die Innenkameras sitzen direkt im Führerstand oder im mittleren Wagen; der Blick geht durch große Fensteröffnungen. Die Wagen haben einen eigenen Boden, eine hohe Decke, gepolsterte Sitze und Gepäckablagen. Feine Papierfasern und im Wind schwingende Baumkronen beleben das Diorama. Die Seen schneiden als horizontale Wasserflächen durch die tieferen Teile der Landschaft. Die Gleise folgen dem vorab erzeugten Gelände: sanfte Steigungen, schmale Einschnitte und niedrige Dämme statt künstlich aufgeschütteter Hänge. Wo mehr Luft unter der Strecke bleibt, tragen offene Holzstützen oder der steinerne Seeviadukt die Bahn. Im Westen führt ein ausgemauerter Tunnel durch den Fels, statt die Bergflanke abzutragen. Wärterhäuschen und rot markierte Pfosten säumen die Strecke. Blumenwiesen, Trockenmauern, Rehe, Vogelschwärme und nächtliche Glühwürmchen beleben das Tal. Enten ziehen über die Seen, am Ufer stehen kleine Stege und entlang der Strecke fällt warmes Licht aus den offenen Fensterrahmen der Berghäuser. Zwischen Fichten wachsen Lärchen und Birken.
+Der Kameradrehpunkt folgt immer dem Zug. Die Innenkameras sitzen direkt im Führerstand oder im mittleren Wagen; der Blick geht durch große Fensteröffnungen. Die Wagen haben einen eigenen Boden, eine hohe Decke, gepolsterte Sitze und Gepäckablagen. Feine Papierfasern und im Wind schwingende Baumkronen beleben das Diorama. Die Seen schneiden als horizontale Wasserflächen durch die tieferen Teile der Landschaft. Die Gleise folgen dem vorab erzeugten Gelände: sanfte Steigungen, schmale Einschnitte und niedrige Dämme statt künstlich aufgeschütteter Hänge. Wo mehr Luft unter der Strecke bleibt, tragen offene Holzstützen oder der steinerne Seeviadukt die Bahn. Im Westen führt ein ausgemauerter Tunnel durch den Fels, statt die Bergflanke abzutragen. Wärterhäuschen und rot markierte Pfosten säumen die Strecke. Blumenwiesen, Trockenmauern, Rehe, Vogelschwärme und nächtliche Glühwürmchen beleben das Tal. Enten ziehen über die Seen, am Ufer stehen kleine Stege und entlang der Strecke fällt warmes Licht aus den offenen Fensterrahmen der Berghäuser. Zwischen Fichten wachsen Lärchen und Birken. Schilf und Ufersteine säumen die Seen; weiter oben liegen kleine Geröllfelder. Markierte Pfade mit Holzgeländern ziehen sich durch die Wiesen.
 
 ## Projekt
 
@@ -38,6 +38,7 @@ Der Kameradrehpunkt folgt immer dem Zug. Die Innenkameras sitzen direkt im Führ
 - `src/route.js` – Streckenkorridor, Haltestellen und Seen
 - `src/terrain.js` – unabhängiges Gelände und Wasserflächen
 - `src/alignment.js` – Streckenvermessung und Höhenprofil
+- `src/landscape-detail.js` – Schilfgürtel, Geröll und markierte Wanderpfade
 - `src/wildlife.js` – Wiesen, Wanderwegdetails und Tiere
 - `src/interior.js` – Führerstand, Sitzwagen und Innenkameras
 - `src/paper.js` – Papieroberflächen und Wind in den Baumkronen

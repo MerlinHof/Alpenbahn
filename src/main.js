@@ -240,6 +240,8 @@ const winds=[[new THREE.ConeGeometry(.52,1,5),trees],[tiered,larches],[new THREE
 const breeze=time=>winds.forEach(wind=>wind(time));
 batch(boxGeo,mat(0xffffff),trunks);
 const rocks=[];for(let i=0;i<360;i++){const x=range(-238,238),z=range(-322,105),y=height(x,z);if(dtrack(x,z)<2.9||lakes.some(l=>y<l.y+.2&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||y>30)continue;const s=range(.25,1.35);rocks.push([x,y+.05,z,s,s*.57,s*.81,range(0,6.28),rand()>.5?0x9c9b7a:0x8c8a6e]);}batch(new THREE.DodecahedronGeometry(1,0),mat(0xffffff),rocks);
+AlpenbahnLandscapeDetail.create({THREE,height,waterAt:terrain.waterAt,lakes,route,batch,geometry,mobile,
+ clear:(x,z)=>dtrack(x,z)>5.2&&!platformSite(x,z)&&!tunnel.inside({x,z})});
 const animateWildlife=AlpenbahnWildlife.create({THREE,scene,height,waterAt:terrain.waterAt,
  clear:(x,z)=>dtrack(x,z)>2.8&&!platformSite(x,z),box,mat,geometry,batch});
 // A little railway history: lineside huts and red-tipped boundary posts.
