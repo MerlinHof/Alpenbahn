@@ -73,3 +73,31 @@ test('the large lake has dry land on all sides and the tributaries have dry bank
   assert.notEqual(terrain.waterAt(x+3*s.width,z),s);
  }
 });
+test('Seebrugg is in the valley and trains take a level bore through the mountain',()=>{
+ const tunnel=require('../src/tunnel.js');
+ const length=trace.getLength();
+ const bores=tunnel.spans(trace,length,map.tunnels,terrain);
+ assert.equal(bores.length,2);
+ const {start,end}=bores.find(run=>run.name==='Seebrugg mountain');
+ assert.ok(end-start>130);
+ let peakCover=0;
+ for(let d=start;d<=end;d+=.5){
+  const p=trace.getPointAt(d/length);
+  assert.ok(Math.abs(trace.getTangentAt(d/length).y)<.012);
+  peakCover=Math.max(peakCover,terrain.height(p.x,p.z)-p.y);
+ }
+ assert.ok(peakCover>40);
+ const st=stations.find(s=>s.name==='Seebrugg');
+ assert.ok(terrain.height(...st.point)<4);
+ const portal=new THREE.Vector2(...[trace.getPointAt(start/length).x,trace.getPointAt(start/length).z]);
+ assert.ok(portal.distanceTo(new THREE.Vector2(...st.point))>65);
+ const renderer=tunnel.create(THREE,trace,length,map.tunnels,terrain);
+ const mid=trace.getPointAt((start+end)/2/length);
+ assert.ok(renderer.inside(mid));
+ assert.ok(!renderer.inside({x:mid.x,z:mid.z+14}));
+ assert.ok(!renderer.inside({x:st.point[0],z:st.point[1]}));
+ assert.equal(renderer.approaching(mid),1);
+ assert.equal(renderer.portalCut((start+end)/2),0);
+ for(const d of [start-3,start,end,end+3])assert.ok(renderer.portalCut(d)>.99);
+ for(const d of [start-14,start+3,end-3,end+14])assert.equal(renderer.portalCut(d),0);
+});

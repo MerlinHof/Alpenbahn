@@ -11,15 +11,21 @@
    const a=open.pop();
    if(seen.get(key(a.x,a.z))!==a)continue;
    if(a.x===ex&&a.z===ez){
+    if(a===first){
+     if(!clear(end.x,end.z)||!clear((start.x+end.x)/2,(start.z+end.z)/2)||
+         Math.abs(end.y-start.y)>.37*Math.hypot(end.x-start.x,end.z-start.z))return null;
+     return [start,end];
+    }
     const chain=[end];
     for(let n=a.parent;n?.parent;n=n.parent)chain.push({...at(n.x,n.z),y:n.y});
     chain.push(start);return chain.reverse();
    }
    for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
-    const x=a.x+dx,z=a.z+dz,k=key(x,z),p=at(x,z),j=at(a.x+dx*.5,a.z+dz*.5);
-    const goal=x===ex&&z===ez;
-    if(Math.abs(x)>Math.abs(ex)+12||Math.abs(z)>Math.abs(ez)+12||!clear(j.x,j.z)||!clear(goal?end.x:p.x,goal?end.z:p.z))continue;
-    const y=goal?end.y:height(p.x,p.z),d=step*Math.hypot(dx,dz),climb=Math.abs(y-a.y);
+    const x=a.x+dx,z=a.z+dz,k=key(x,z),goal=x===ex&&z===ez;
+    const p=goal?end:at(x,z),origin=at(a.x,a.z),dxWorld=p.x-origin.x,dzWorld=p.z-origin.z;
+    if(Math.abs(x)>Math.abs(ex)+12||Math.abs(z)>Math.abs(ez)+12||!clear(p.x,p.z)||
+       [.25,.5,.75].some(t=>!clear(origin.x+dxWorld*t,origin.z+dzWorld*t)))continue;
+    const y=goal?end.y:height(p.x,p.z),d=Math.hypot(dxWorld,dzWorld),climb=Math.abs(y-a.y);
     if(climb/d>.37)continue;
     const g=a.g+d+climb*2.7;
     if((seen.get(k)?.g??Infinity)<=g)continue;
@@ -29,7 +35,10 @@
   return null;
  }
  function create({THREE,stops,loc,length,houses,pastures,height,clear,geometry,mat,scene}){
-  const material=mat(0xb7aa8c);material.side=THREE.DoubleSide;
+  const earth=mat(0x9a8b6e);earth.side=THREE.DoubleSide;
+  const stone=mat(0xffffff);stone.vertexColors=true;
+  const colors=[0xb2a58a,0x9b9583,0xc0ad8e,0xb5b09d,0xc6b9a0].map(c=>new THREE.Color(c));
+  const cells=new Map(),placed=new Map();
   const terrain={height,clear};
   const get=(x,z)=>({x,y:height(x,z),z});
   const sites=stops.map(st=>{
@@ -57,23 +66,58 @@
    const closest=sites.reduce((best,s)=>!best||Math.hypot(s.outside.x-p.x,s.outside.z-p.z)<Math.hypot(best.outside.x-p.x,best.outside.z-p.z)?s:best,null);
    if(closest&&Math.hypot(closest.outside.x-p.x,closest.outside.z-p.z)<100)closest.endpoints.push(p);
   }
+  function tile(x,z){
+   const key=Math.floor(x/36)+':'+Math.floor(z/36);
+   if(!cells.has(key))cells.set(key,{bed:[],paving:[],tint:[]});
+   return cells.get(key);
+  }
+  let trailId=0;
   function draw(line){
-   const pos=[];
+   const bedLift=.036+(trailId++%147)*.00014;
+   const pos=tile(line[0].x,line[0].z).bed;
    for(let i=1;i<line.length;i++){
     const a=line[i-1],b=line[i],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz);
     if(l<.025)continue;
-    const n=Math.ceil(l/.57), w=.39;
+    const n=Math.ceil(l/.38), w=.425;
     for(let j=0;j<n;j++){
      const row=(t,d)=>{
       const x=a.x+dx*t+dz/l*d,z=a.z+dz*t-dx/l*d;
-      return [x,Math.max(height(x,z),a.y+(b.y-a.y)*t)+.076,z];
+      return [x,Math.max(height(x,z),a.y+(b.y-a.y)*t)+bedLift,z];
      };
      const t0=j/n,t1=(j+1)/n;
      const a0=row(t0,-w),b0=row(t0,w),a1=row(t1,-w),b1=row(t1,w);
      pos.push(...a0,...a1,...b0,...a1,...b1,...b0);
     }
    }
-   if(pos.length){const m=new THREE.Mesh(geometry(pos),material);m.receiveShadow=true;scene.add(m);}
+   for(const p of pavers(line,height)){
+    // Paths converge at trail forks; only lay one stone in the same footprint.
+    const gx=Math.floor(p.x/.20),gz=Math.floor(p.z/.20);
+    const key=(a,b)=>a+':'+b;
+    let occupied=false;
+    for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
+     const other=placed.get(key(gx+dx,gz+dz));
+     if(other&&Math.hypot(p.x-other.x,p.z-other.z)<.17)occupied=true;
+    }
+    if(occupied)continue;
+    placed.set(key(gx,gz),p);
+    const {paving,tint}=tile(p.x,p.z);
+    const c=colors[p.tint],ring=[];
+    for(let i=0;i<6;i++){
+     const a=p.yaw+i*Math.PI/3,rr=1+.13*Math.cos(i*8+p.yaw*7);
+     const x=p.x+Math.cos(a)*p.rx*rr,z=p.z+Math.sin(a)*p.rz*rr;
+     ring.push([x,Math.max(height(x,z),p.base)+.064,z]);
+    }
+    function tri(a,b,corner,shade){
+     paving.push(...a,...b,...corner);
+     for(let i=0;i<3;i++)tint.push(c.r*shade,c.g*shade,c.b*shade);
+    }
+    for(let i=0;i<6;i++){
+     const a=ring[i],b=ring[(i+1)%6],crown=[p.x,p.base+p.rise,p.z];
+     const toe=q=>[p.x+(q[0]-p.x)*1.06,q[1]-.035,p.z+(q[2]-p.z)*1.06];
+     tri(crown,b,a,1+.037*Math.sin(i*2+p.yaw));
+     tri(a,b,toe(a),.77);tri(b,toe(b),toe(a),.77);
+    }
+   }
   }
   let connectedCount=0;
   for(const site of sites){
@@ -89,8 +133,33 @@
     }
    }
   }
+  for(const {bed,paving,tint} of cells.values()){
+   if(bed.length){const m=new THREE.Mesh(geometry(bed),earth);m.receiveShadow=true;scene.add(m);}
+   if(paving.length){const m=new THREE.Mesh(geometry(paving,tint),stone);m.receiveShadow=true;scene.add(m);}
+  }
   return connectedCount;
  }
- const api={connect,create};
+ // Staggered rows of uneven, individually faceted Alpine paving stones.
+ function pavers(line,height){
+  const out=[];
+  let walked=0,next=.12,row=0;
+  for(let i=1;i<line.length;i++){
+   const a=line[i-1],b=line[i],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz);
+   if(l<1e-6)continue;
+   for(;next<=walked+l;next+=.36,row++){
+    const t=(next-walked)/l, x=a.x+dx*t,z=a.z+dz*t;
+    for(let col=-1;col<=1;col++){
+     const n=Math.sin(row*17.31+col*13.73+x*7.12+z*9.17),shift=col*.255+n*.032+((row%2)-.5)*.045;
+     const xx=x+dz/l*shift+dx/l*n*.041,zz=z-dx/l*shift+dz/l*n*.041;
+     const base=Math.max(height(xx,zz),a.y+(b.y-a.y)*t);
+     out.push({x:xx,z:zz,base,rx:.112+(n+1)*.025,rz:.117+(1-n)*.015,
+      rise:.077+(n+1)*.022,yaw:row*.3+col*.54+n,tint:Math.min(4,Math.floor((n+1)*2.5))});
+    }
+   }
+   walked+=l;
+  }
+  return out;
+ }
+ const api={connect,create,pavers};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnPaths=api;
 })(globalThis);

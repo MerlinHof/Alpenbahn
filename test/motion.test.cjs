@@ -31,22 +31,87 @@ test('a tour stops exactly five seconds at each of three platforms in order',()=
   assert.equal(ride.at(s.when+5.01).phase,'depart');
  }
 });
-test('hold boost reaches 250 km/h, returns to 60 on release, and still stops five seconds',()=>{
+test('a held boost accelerates to 250 km/h and passes each platform without stopping',()=>{
  const {playback}=require('../src/motion.js');
- const run=playback(service(1050,[55,330,700],900)),kmh=s=>s.speed*9.3;
- let state;
- for(let i=0;i<220;i++)state=run.step(1/60,true);
- assert.ok(Math.abs(kmh(state)-250)<.01);
- for(let i=0;i<110;i++)state=run.step(1/60,false);
- assert.ok(Math.abs(kmh(state)-60)<.01);
- const visits=[];
- let stopped=0;
- for(let i=0;i<60*225;i++){
-  state=run.step(1/60,true);
-  assert.ok(kmh(state)<=250.001);
-  if(state.phase==='stop'){assert.equal(state.speed,0);stopped++;}
-  else if(stopped){visits.push(stopped/60);stopped=0;}
+ const length=1050,stops=[55,330,700];
+ const run=playback(service(length,stops,900));
+ const crossed=new Set();
+ let previous=run.state(),peak=0;
+ for(let i=0;i<60*75;i++){
+  const s=run.step(1/60,true);
+  peak=Math.max(peak,s.speed*9.3);
+  assert.notEqual(s.phase,'stop');
+  assert.ok(s.speed>=previous.speed);
+  const ahead=pos=>(pos-previous.distance+length)%length;
+  for(const stop of stops)if(ahead(stop)<=ahead(s.distance))crossed.add(stop);
+  previous=s;
  }
- assert.ok(visits.length>=3);
- assert.ok(visits.every(t=>Math.abs(t-5)<.018),JSON.stringify(visits));
+ assert.equal(Math.round(peak),250);
+ assert.deepEqual([...crossed],stops);
+});
+test('release before a platform restores braking and a full five-second dwell',()=>{
+ const {playback}=require('../src/motion.js');
+ const run=playback(service(1050,[55,330,700],810));
+ let state,t=0,stopped=null,finished=null;
+ for(let i=0;i<60*55;i++){
+  state=run.step(1/60,i<230);t+=1/60;
+  if(state.phase==='stop'){assert.equal(state.distance,55);assert.equal(state.speed,0);stopped??=t;}
+  else if(stopped!==null){finished=t;break;}
+ }
+ assert.ok(stopped!==null);
+ assert.ok(Math.abs(finished-stopped-WAIT_SECONDS)<.018);
+});
+test('releasing too late skips one platform instead of snapping to a stop',()=>{
+ const {playback}=require('../src/motion.js');
+ const run=playback(service(1050,[55,330,700],900));
+ let previous=run.state(),released=false,firstStop=null;
+ for(let i=0;i<60*75;i++){
+  if(previous.distance>45&&previous.distance<55)released=true;
+  const s=run.step(1/60,!released);
+  assert.ok(Math.abs(s.speed-previous.speed)<.13,`${s.phase}: ${previous.speed} -> ${s.speed}`);
+  if(s.phase==='stop'){firstStop=s.distance;break;}
+  previous=s;
+ }
+ assert.ok(released);
+ assert.equal(firstStop,330);
+});
+test('boost pressed while approaching cancels braking; a dwell already in progress finishes',()=>{
+ const {playback}=require('../src/motion.js');
+ const circuit=service(1050,[55,330,700],12);
+ const bypass=playback(circuit),dwell=playback(circuit);
+ while(bypass.state().phase!=='brake')bypass.step(1/120,false);
+ for(let i=0;i<2400;i++)assert.notEqual(bypass.step(1/120,true).phase,'stop');
+ while(dwell.state().phase!=='stop')dwell.step(1/120,false);
+ for(let i=0;i<WAIT_SECONDS*120-1;i++)assert.equal(dwell.step(1/120,true).phase,'stop');
+ for(let i=0;i<10;i++)dwell.step(1/120,true);
+ assert.ok(dwell.state().speed>0);
+});
+test('the surveyed circuit keeps normal service and bypass behavior under irregular frame timing',()=>{
+ const THREE=require('../vendor/three.min.js');
+ const map=require('../src/route.js');
+ const trace=require('../src/alignment.js').survey(THREE,map.waypoints,require('../src/terrain.js'),map);
+ trace.arcLengthDivisions=12000;trace.updateArcLengths();
+ const length=trace.getLength(),n=Math.ceil(length/.84);
+ const points=Array.from({length:n},(_,i)=>trace.getPointAt(i/n));
+ const platforms=map.stations.map(({point:[x,z]})=>
+  points.reduce((best,p,i)=>(p.x-x)**2+(p.z-z)**2<(points[best].x-x)**2+(points[best].z-z)**2?i:best,0)*length/n);
+ const {playback}=require('../src/motion.js');
+ const circuit=service(length,platforms,platforms[0]-CRUISE*BRAKE_SECONDS/2-13);
+ for(const held of [false,true]){
+  const run=playback(circuit),visits=new Set();
+  let elapsed=0,frame=0,last=run.state();
+  while(elapsed<circuit.lap+3){
+   const dt=[1/60,1/144,1/20,.15,.25][frame++%5],s=run.step(dt,held);
+   const fromLast=pos=>(pos-last.distance+length)%length;
+   if(held){
+    assert.notEqual(s.phase,'stop');
+    for(const stop of platforms)if(fromLast(stop)<=fromLast(s.distance))visits.add(stop);
+   }else if(s.phase==='stop'){
+    assert.equal(s.speed,0);visits.add(s.distance);
+   }
+   last=s;elapsed+=dt;
+  }
+  assert.equal(visits.size,platforms.length);
+  for(const stop of platforms)assert.ok([...visits].some(v=>Math.abs(v-stop)<1e-8));
+ }
 });

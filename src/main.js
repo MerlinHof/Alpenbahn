@@ -33,7 +33,7 @@ const track=AlpenbahnAlignment.survey(THREE,waypoints,terrain,AlpenbahnRoute);
 track.arcLengthDivisions=12000;track.updateArcLengths();
 const length=track.getLength(),samples=Math.ceil(length/.84);
 const route=Array.from({length:samples},(_,i)=>track.getPointAt(i/samples));
-const tunnel=AlpenbahnTunnel.create(THREE,track,length);
+const tunnel=AlpenbahnTunnel.create(THREE,track,length,AlpenbahnRoute.tunnels,terrain);
 const aperture=AlpenbahnAperture.create(THREE);
 // Index track segments. Interpolating height across each segment keeps the
 // clearance profile continuous, including where grade changes.
@@ -42,9 +42,10 @@ for(const [i,p] of route.entries()){
  const b=route[(i+1)%route.length],k=key(Math.floor(p.x/cell),Math.floor(p.z/cell));
  if(!corridor.has(k))corridor.set(k,[]);corridor.get(k).push([p,b,i]);
 }
-function nearTrack(x,z){
- const cx=Math.floor(x/cell),cz=Math.floor(z/cell);let d2=19*19,railY=null,along=null,signed=0;
- for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){
+function nearTrack(x,z,radius=19){
+ const cx=Math.floor(x/cell),cz=Math.floor(z/cell);let d2=radius*radius,railY=null,along=null,signed=0;
+ const rings=Math.ceil(radius/cell);
+ for(let dz=-rings;dz<=rings;dz++)for(let dx=-rings;dx<=rings;dx++){
   const bin=corridor.get(key(cx+dx,cz+dz));if(!bin)continue;
   for(const [a,b,i] of bin){
    const ex=b.x-a.x,ez=b.z-a.z,u=clamp(((x-a.x)*ex+(z-a.z)*ez)/(ex*ex+ez*ez),0,1);
@@ -55,9 +56,27 @@ function nearTrack(x,z){
  return {dist:Math.sqrt(d2),railY,along,signed};
 }
 const dtrack=(x,z)=>nearTrack(x,z).dist;
-function height(x,z){
- const y=terrain.height(x,z),near=nearTrack(x,z),{dist,railY}=near;
- if(railY===null||tunnel.inside({x,z})||terrain.waterAt(x,z,y))return y;
+let surface;
+const height=(x,z)=>surface.sample(x,z);
+function gradeGround(x,z){
+ const y=terrain.height(x,z),near=nearTrack(x,z,27),{dist,railY}=near;
+ if(dist>16){
+  const folds=1.65*Math.sin(x*.050+z*.035)+.9*Math.cos(z*.073-x*.038)+.36*Math.sin((x-z)*.124);
+  let fade=smooth(16,26,dist);
+  for(const l of lakes)if(Math.abs(x-l.x)<l.rx*1.76&&Math.abs(z-l.z)<l.rz*1.76)
+   fade*=smooth(1.44,1.76,lakeDistance(l,x,z));
+  for(const r of streams)if(z>=r.from-12&&z<=r.to+12)
+   fade*=1-(1-smooth(r.width*2.9,r.width*4.6,Math.abs(x-r.x(z))))*
+    smooth(r.from-12,r.from+9,z)*(1-smooth(r.to-9,r.to+12,z));
+  return y+fade*folds;
+ }
+ if(terrain.waterAt(x,z,y))return y;
+ const portal=tunnel.portalCut(near.along);
+ // Excavate only a short approach to each bore, all the way across its
+ // clear opening. Deep mountain cover stays exactly where it was.
+ if(portal>0&&dist<5.4)
+  return mix(y,Math.min(y,railY-.47),portal*(1-smooth(2.42,5.4,dist)));
+ if(tunnel.inside({x,z}))return y;
  let ground=mix(Math.min(y,railY-.38),y,smooth(1.95,5.2,dist));
  const bay=stationBay(near);
  if(bay)ground=mix(ground,Math.min(ground,railY-.07),bay);
@@ -100,24 +119,21 @@ function faceColor(a,b,c,detail){
  const col=clr(list[Math.floor(rand()*list.length)]);return col.multiplyScalar(range(.98,1.023)+(detail?.065*Math.sin(x*.057+z*.051)*Math.cos(z*.090):0));
 }
 function ground(){
- const {left,right,front,back}=extent,step=6,X=(right-left)/step,Z=(back-front)/step,pts=[];
- for(let j=0;j<=Z;j++)for(let i=0;i<=X;i++){const x=left+i*step+(i&&i<X?range(-.88,.88):0), z=front+j*step+(j&&j<Z?range(-.88,.88):0);pts.push([x,height(x,z),z]);}
- const batches=Array.from({length:Math.ceil(X/18)*Math.ceil(Z/18)},()=>({pos:[],col:[]}));
- const across=Math.ceil(X/18);
- const midpoint=(a,b)=>{const x=(a[0]+b[0])/2,z=(a[2]+b[2])/2;return [x,(dtrack(x,z)<5.9||platformSite(x,z)||streams.some(r=>z>=r.from&&z<=r.to&&Math.abs(x-r.x(z))<r.width*2.9))?height(x,z):(a[1]+b[1])/2,z];};
- function tri(batch,a,b,c,detail){
-  if(detail>0){
-   const d=midpoint(a,b),e=midpoint(b,c),f=midpoint(c,a);
-   tri(batch,a,d,f,detail-1);tri(batch,d,b,e,detail-1);tri(batch,f,e,c,detail-1);tri(batch,d,e,f,detail-1);return;
-  }
-  const color=faceColor(a,b,c,true);batch.pos.push(...a,...b,...c);for(let n=0;n<3;n++)batch.col.push(color.r,color.g,color.b);
- }
- for(let j=0;j<Z;j++)for(let i=0;i<X;i++){
-  const k=j*(X+1)+i,a=pts[k],b=pts[k+1],c=pts[k+X+1],d=pts[k+X+2],batch=batches[Math.floor(j/18)*across+Math.floor(i/18)];
-  const centerX=(a[0]+d[0])/2,centerZ=(a[2]+d[2])/2;
-  const near=nearTrack(centerX,centerZ);
-  const detail=near.dist<9.5||stationBay(near)>.0||streams.some(r=>centerZ>=r.from&&centerZ<=r.to&&Math.abs(centerX-r.x(centerZ))<r.width*3)?2:0;
-  if(rand()>.5){tri(batch,a,c,b,detail);tri(batch,c,d,b,detail);}else{tri(batch,a,c,d,detail);tri(batch,a,d,b,detail);}
+ const incomingSeed=seed;
+ surface=AlpenbahnSurface.create(extent,gradeGround,(x,z)=>{
+  const near=nearTrack(x,z);
+  return near.dist<11||stationBay(near)>0||
+   streams.some(r=>z>=r.from-5&&z<=r.to+5&&Math.abs(x-r.x(z))<r.width*2.9+5)||
+   lakes.some(l=>Math.abs(x-l.x)<l.rx*1.35&&Math.abs(z-l.z)<l.rz*1.35&&Math.abs(lakeDistance(l,x,z)-1)<.19);
+ });
+ const {nx,nz,cell}=surface,across=Math.ceil(nx/18);
+ const batches=Array.from({length:across*Math.ceil(nz/18)},()=>({pos:[],col:[]}));
+ for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+  const batch=batches[Math.floor(j/18)*across+Math.floor(i/18)];
+  cell(i,j,(a,b,c)=>{
+   const color=faceColor(a,b,c,true);batch.pos.push(...a,...b,...c);
+   for(let n=0;n<3;n++)batch.col.push(color.r,color.g,color.b);
+  });
  }
  const material=()=>aperture.enable(AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}),.12));
  const paper=material(),bore=tunnel.clip(material());
@@ -129,6 +145,7 @@ function ground(){
   m.castShadow=true;if(intersects)m.customDepthMaterial=depth;
   scene.add(m);
  }
+ seed=incomingSeed;
 }
 function geometry(pos,col){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));if(col)g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();return g;}
 ground();
@@ -273,8 +290,16 @@ for(const [cx,cz,rx,rz,count] of moreForest){
   newBark.push([x,y+h*.23,z,.13+h*.027,h*.46,.13+h*.027,a,[0x614534,0x725440,0x514333][i%3]]);
   if(i%12===0){
    const log=range(.8,2.4);
-   deadwood.push([x+.3,y+.12,z+.2,.22,.21,log,a,0x69543e],[x+.3+Math.sin(a)*log*.495,y+.12,z+.2+Math.cos(a)*log*.495,.206,.193,.026,a,0xb68b5e]);
-   for(let j=0;j<3;j++)twigs.push([x+range(-.6,.6),y+.08,z+range(-.7,.7),.052,.063,range(.25,.68),a+j*1.6,0x594531]);
+   const x0=x+.3,z0=z+.2;
+   const ex=Math.sin(a)*log*.5,ez=Math.cos(a)*log*.5;
+   if(Math.abs(height(x0-ex,z0-ez)-height(x0+ex,z0+ez))<.22){
+    const base=Math.min(height(x0-ex,z0-ez),height(x0,z0),height(x0+ex,z0+ez))+.105;
+    deadwood.push([x0,base,z0,.22,.21,log,a,0x69543e],[x0+ex*.99,base,z0+ez*.99,.206,.193,.026,a,0xb68b5e]);
+   }
+   for(let j=0;j<3;j++){
+    const xx=x+range(-.6,.6),zz=z+range(-.7,.7);
+    twigs.push([xx,height(xx,zz)+.019,zz,.052,.063,range(.25,.68),a+j*1.6,0x594531]);
+   }
   }
  }
 }
@@ -295,10 +320,10 @@ const winds=[[new THREE.ConeGeometry(.52,1,5),trees],[tiered,larches],[new THREE
 });
 const breeze=time=>winds.forEach(wind=>wind(time));
 batch(boxGeo,mat(0xffffff),trunks);
-const rocks=[];for(let i=0;i<360;i++){const x=range(-238,238),z=range(-322,105),y=height(x,z);if(dtrack(x,z)<2.9||lakes.some(l=>y<l.y+.2&&!l.sea&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||y>30)continue;const s=range(.25,1.35);rocks.push([x,y+.05,z,s,s*.57,s*.81,range(0,6.28),rand()>.5?0x9c9b7a:0x8c8a6e]);}batch(new THREE.DodecahedronGeometry(1,0),mat(0xffffff),rocks);
+const rocks=[];for(let i=0;i<360;i++){const x=range(-238,238),z=range(-322,105),y=height(x,z);if(dtrack(x,z)<2.9||lakes.some(l=>y<l.y+.2&&!l.sea&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||y>30)continue;const s=range(.25,1.35);rocks.push([x,y-.025,z,s,s*.57,s*.81,range(0,6.28),rand()>.5?0x9c9b7a:0x8c8a6e]);}batch(new THREE.DodecahedronGeometry(1,0),mat(0xffffff),rocks);
 AlpenbahnLandscapeDetail.create({THREE,height,waterAt:terrain.waterAt,lakes,route,batch,geometry,mobile,
  clear:(x,z)=>dtrack(x,z)>5.2&&!platformSite(x,z)&&!tunnel.inside({x,z})});
-const updateBackcountry=AlpenbahnBackcountry.create({THREE,extent,height,waterAt:terrain.waterAt,chunked,mat,geometry,mobile,lakes,streams,
+const updateBackcountry=AlpenbahnBackcountry.create({THREE,extent,height,waterAt:terrain.waterAt,chunked,mat,geometry,mobile,lakes,streams,route,
  clear:(x,z)=>dtrack(x,z)>6.5&&!nearHouse(x,z)&&!platformSite(x,z)&&!tunnel.inside({x,z})});
 const animateWildlife=AlpenbahnWildlife.create({THREE,scene,height,waterAt:terrain.waterAt,
  clear:(x,z)=>dtrack(x,z)>2.8&&!platformSite(x,z),box,mat,geometry,batch});
@@ -721,7 +746,7 @@ for(const st of stops){
  aperture.registerStation(bank);
 }
 const connectedPaths=AlpenbahnPaths.create({THREE,stops,loc,length,houses:village.houses,pastures:animateWildlife.pastures,
- height,clear:(x,z)=>dtrack(x,z)>2.35&&!terrain.waterAt(x,z)&&!tunnel.inside({x,z})&&
+ height,clear:(x,z)=>dtrack(x,z)>2.35&&!terrain.waterAt(x,z,height(x,z))&&!tunnel.inside({x,z})&&
  !village.houses.some(h=>(h.g.position.x-x)**2+(h.g.position.z-z)**2<(h.w*.43)**2),
  geometry,mat,scene});
 batchArchitecture();

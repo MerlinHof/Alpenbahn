@@ -1,10 +1,10 @@
 (function(root){
  'use strict';
- function create({THREE,extent,height,waterAt,clear,chunked,mat,geometry,mobile,lakes,streams}){
+ function create({THREE,extent,height,waterAt,clear,chunked,mat,geometry,mobile,lakes,streams,route}){
   let seed=491725;
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const a=()=>rand()*Math.PI*2,choice=v=>v[(rand()*v.length)|0];
-  const bough=[],bark=[],boulder=[],shrub=[],debris=[],grass=[],flower=[],stonebanks=[];
+  const bough=[],bark=[],boulder=[],shrub=[],debris=[],grass=[],flower=[],stonebanks=[],bells=[],rosettes=[],limestone=[],roots=[];
   const timber=[0x67503c,0x77583e,0x5e4937],greens=[0x405a38,0x4c603b,0x536741,0x64734e];
   const rocks=[0x998e78,0xb0a38b,0x888976,0xb3a38e],petals=[0xf1df9d,0xc988a0,0xede0c5,0xa98aba];
   const dry=(x,z,max=1.35)=>{
@@ -20,7 +20,10 @@
     const h=2+rand()*5.6,d=h*(.25+rand()*.10);
     bough.push([x,y+h*.68,z,d,h,d,r,choice(greens)]);
     bark.push([x,y+h*.24,z,.095+h*.021,h*.48,.095+h*.021,r,choice(timber)]);
-    if(rand()<.12)debris.push([x+.66,y+.14,z-.64,.20,.21,.9+rand()*1.8,a(),choice(timber)]);
+    if(rand()<.12){
+     const u=x+.66,v=z-.64,level=dry(u,v,.85);
+     if(level!==null)debris.push([u,level+.065,v,.20,.21,.9+rand()*1.8,a(),choice(timber)]);
+    }
    }else if(n>.72||y>52){
     const h=.29+rand()*(y>40?2.45:1.55);
     boulder.push([x,y+h*.16,z,h,h*.49,h*(.78+rand()*.4),r,choice(rocks)]);
@@ -51,7 +54,8 @@
     const y=dry(x,z,3.8);if(y===null)continue;
     const h=.20+rand()*.41;
     stonebanks.push([x,y+.07,z,h,h*.48,h*.7,a(),choice(rocks)]);
-    grass.push([x+side*.37,y,z,.61,.41+rand()*.27,.61,a(),0x79834e]);
+    const u=x+side*.37,level=dry(u,z);
+    if(level!==null)grass.push([u,level-.038,z,.61,.41+rand()*.27,.61,a(),0x79834e]);
    }
   }
   // Paint whole characterful meadows and scree tongues rather than scattering
@@ -67,8 +71,8 @@
     if(y===null)continue;
     if(index%5===3||y>38){
      const n=.22+rand()*(j%9===0?2.35:.71);
-     boulder.push([x,y+n*.13,z,n,n*.42,n*.82,angle,choice(rocks)]);
-     if(j%8===0)shrub.push([x+.39,y+.18,z-.27,.65,.36,.78,angle,0x748250]);
+     boulder.push([x,y+n*.11,z,n,n*.42,n*.82,angle,choice(rocks)]);
+     if(j%8===0)shrub.push([x+.39,height(x+.39,z-.27)+.12,z-.27,.65,.36,.78,angle,0x748250]);
      continue;
     }
     const h=.23+rand()*.37;
@@ -89,6 +93,58 @@
    debris.push([x+.28,y+.070,z+.27,.08,.102,1.02,angle+.66,0x9d8160],
                [x-.2,y+.069,z-.46,.051,.056,.73,angle-.48,0x6f5842]);
   }
+  // Many small, unequal colonies: alpine roses on slopes, bluebells in
+  // hollows, gentians and edelweiss in higher grass, and limestone breaks.
+  // Detail stays in spatial batches and fades out by distance, not map edges.
+  for(let tz=extent.front+39;tz<extent.back;tz+=78)for(let tx=extent.left+39;tx<extent.right;tx+=78){
+   const biome=rand(),cx=tx+(rand()-.5)*68,cz=tz+(rand()-.5)*68;
+   const broad=rand()<.22, area=(broad?26:9)*(1+rand()), palette=choice([
+    [0x7765ad,0x9b6eb2,0xd3c2db],[0xf0c54e,0xdca952,0xf5df96],
+    [0xe8cddf,0xbb5c87,0xcf7797],[0xf0e7ca,0xe0d8c0,0xe5c571],[0x777ebd,0x6470ab,0xcac0dd]
+   ]);
+   for(let j=0;j<(mobile?(broad?37:16):(broad?62:28));j++){
+    const angle=a(),r=Math.sqrt(rand())*area,x=cx+Math.cos(angle)*r,z=cz+Math.sin(angle)*r*.69;
+    const y=dry(x,z,biome<.2?2.3:1.55);
+    if(y===null)continue;
+    if(biome<.23||y>32){
+     if(y>82&&rand()<.76)continue;
+     const s=.26+rand()*(j%12===0?2.8:.94);
+     limestone.push([x,y+s*.085,z,s,.39*s,.59*s,angle,choice([0xb0a796,0xa69e8c,0x97918d,0xbfb5a4])]);
+     if(y<46&&j%6===0)shrub.push([x,y+.14,z,.70,.41,.82,angle,0x697b4b]);
+     continue;
+    }
+    const h=.18+rand()*.36;
+    grass.push([x,y-.025,z,.66,h,.57,angle,choice([0x798843,0x909a51,0xa5a15e,0x657940])]);
+    if(j%5!==0){
+     const size=.13+rand()*.084;
+     const item=[x+.012,y+h*.83,z,size,size*(biome>.55?.86:1.37),size,angle,choice(palette)];
+     (biome>.55?rosettes:bells).push(item);
+    }
+    if(j%9===0&&biome>.63){
+     const u=x+.65,v=z-.30,k=dry(u,v,.41);
+     if(k!==null)roots.push([u,k+.016,v,.080,.075,.34+rand()*.55,angle,choice(timber)]);
+    }
+   }
+  }
+  // Lusher slopes visible from a carriage: unequal ribbons of alpine
+  // flowers, clustered by species rather than a confetti scatter.
+  const beltColors=[
+   [0xd48b9b,0xbd5e87,0xeca6ae],[0x707cb5,0xa78ec7,0x8770a9],
+   [0xeed67b,0xdbab49,0xf5e1a3],[0xf0e9ce,0xe6d9ac,0xe4c96b]
+  ];
+  for(let i=11;i<route.length;i+=Math.max(1,Math.floor(route.length/140))){
+   const p=route[i],k=route[(i+2)%route.length],t=Math.atan2(k.x-p.x,k.z-p.z);
+   const sin=Math.sin(t),cos=Math.cos(t),side=rand()<.5?-1:1,offset=8.5+rand()*12;
+   const palette=choice(beltColors),span=3+rand()*13;
+   for(let j=0;j<(mobile?30:59);j++){
+    const u=(rand()-.5)*span,v=side*(offset+(rand()-.5)*6.8);
+    const x=p.x+u*sin+v*cos,z=p.z+u*cos-v*sin,y=dry(x,z,1.42);
+    if(y===null||y>46)continue;
+    const h=.24+rand()*.32,angle=a();
+    grass.push([x,y-.027,z,.55,h,.64,angle,choice([0x687d43,0x84934f,0x9ca85a])]);
+    rosettes.push([x,y+h*.81,z,.17+rand()*.095,.135,.17+rand()*.095,angle,choice(palette)]);
+   }
+  }
   const tint=mat(0xffffff),box=new THREE.BoxGeometry(),stone=new THREE.IcosahedronGeometry(1,0);
   const visibility=[];
   const place=(geo,mat,items,shadows,cell,reach)=>{
@@ -104,6 +160,10 @@
   place(box,tint,debris,false,155,120);
   place(stone,tint,stonebanks,false,155,250);
   place(new THREE.ConeGeometry(.52,1,5),tint,flower,false,155,155);
+  place(new THREE.IcosahedronGeometry(.60,0),tint,bells,false,125,155);
+  place(new THREE.DodecahedronGeometry(.64,0),tint,rosettes,false,125,155);
+  place(new THREE.DodecahedronGeometry(.95,0),tint,limestone,false,165,280);
+  place(box,tint,roots,false,125,125);
   const fronds=mat(0xffffff);fronds.side=THREE.DoubleSide;
   place(geometry([-.28,0,0,.24,0,0,.02,1,.05, 0,0,-.26,0,0,.24,.14,.82,0]),fronds,grass,false,155,168);
   return camera=>{

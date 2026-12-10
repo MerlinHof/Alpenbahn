@@ -21,7 +21,7 @@
   [13,256],[-102,316],[-248,343],[-373,375],[-498,450],[-571,543],[-581,644],
   [-550,725],[-464,800],[-325,852],[-184,887],[-40,895],[108,853],[241,813],
   [395,782],[544,780],[677,738],[740,658],[766,553],[769,463],[746,381],[708,287],
-  [660,229],[600,185],[493,145],[374,104],[284,64],[231,53],[207,40],[190,20],[179,-1],[173,-15],[188,-36],[194,-57],[192,-73],[181,-94],
+  [660,229],[600,185],[493,145],[374,100],[346,84],[316,67],[281,47],[247,28],[212,9],[185,-6],[179,-14],[184,-29],[188,-36],[194,-57],[192,-73],[181,-94],
   [164,-106],[145,-116],[107,-120],[72,-121],[45,-132],[35,-153],
   [29,-177],[32,-199],[54,-223],[64,-242],[56,-256],[32,-270],
   [4,-274],[-26,-275],[-58,-271],[-83,-256],[-104,-234],[-119,-207],[-126,-179],
@@ -31,7 +31,7 @@
  ];
  const stations=[
   {name:'Alpensee',point:[21,31],side:-1,width:3.3,style:'bench'},
-  {name:'Seebrugg',point:[210,45],side:1,width:4.7,style:'shelter'},
+  {name:'Seebrugg',point:[390,106],side:-1,width:4.7,style:'shelter'},
   {name:'Tannenried',point:[-373,375],side:1,width:4.2,style:'shelter'},
   {name:'Waldhöhe',point:[-476,792],side:1,width:4.8,style:'chalet'},
   {name:'Seewind',point:[746,570],side:-1,width:4.2,style:'shelter'},
@@ -50,7 +50,10 @@
  // Geographic infrastructure corridors are map data; grade, clearance and
  // station fit rules are shared by every railway using the planner.
  const crossings=[{minX:39,maxX:176,minZ:-137,maxZ:-100,deck:2.45}];
- const tunnels=[{minX:-Infinity,maxX:-139,minZ:-110,maxZ:-67,ceilingProfile:5.25}];
+ const tunnels=[
+  {name:'Western ridge',minX:-162,maxX:-136,minZ:-110,maxZ:-67,ceilingProfile:5.25},
+  {name:'Seebrugg mountain',minX:182,maxX:317,minZ:-9,maxZ:72,ceilingProfile:.45,level:true}
+ ];
  const api={world,greatLake,streams,waypoints,stations,lakes,boundary,lakeDistance,crossings,tunnels};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnRoute=api;
 })(globalThis);

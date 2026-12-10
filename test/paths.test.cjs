@@ -21,3 +21,19 @@ test('an enclosure follows slopes with paired rails and preserves its gate',()=>
  assert.ok(fence.posts.some(p=>p.x===1.5&&p.z===0));
  assert.equal(build({...opts,clear:(x,z)=>!(x>=3&&z>=3)}),null);
 });
+const {pavers}=require('../src/paths');
+test('the stone paving follows bends and terrain, with staggered deterministic stones',()=>{
+ const y=(x,z)=>.16*x+.22*z;
+ const nodes=[[0,0],[4,0],[4,4]].map(([x,z])=>({x,z,y:y(x,z)}));
+ const stones=pavers(nodes,y);
+ assert.deepEqual(stones,pavers(nodes,y));
+ assert.ok(stones.length>=60);
+ assert.ok(new Set(stones.map(s=>s.tint)).size>=4);
+ assert.ok(stones.every(s=>s.base>=y(s.x,s.z)&&s.rise>.06));
+ assert.ok(stones.every(s=>s.z<.4||Math.abs(s.x-4)<.4));
+});
+test('a short path checks obstacles on the exact link, not its snapped endpoint',()=>{
+ const a={x:0,y:0,z:0},b={x:.8,y:0,z:-.2};
+ assert.deepEqual(connect(a,b,{height:()=>0,clear:()=>true}),[a,b]);
+ assert.equal(connect(a,b,{height:()=>0,clear:x=>x<=.2}),null);
+});

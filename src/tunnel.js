@@ -1,32 +1,75 @@
 (function(root){
  'use strict';
- // The west ridge is crossed rather than flattened. This bore is surveyed
- // along the same spline as the track, not a second approximate path.
- function create(THREE,track,length){
-  const points=[];
-  let start=0,end=0;
-  for(let d=0;d<length;d+=.5){
-   const p=track.getPointAt(d/length);
-   if(p.x< -142&&p.z>=-110&&p.z<=-67){if(!start)start=d;end=d;}
-  }
-  const n=Math.ceil((end-start)/3);
-  for(let i=0;i<=n;i++)points.push(track.getPointAt((start+i*(end-start)/n)/length));
-  const coords=points.map(p=>`vec3(${p.x.toFixed(5)},${p.y.toFixed(5)},${p.z.toFixed(5)})`);
-  let loX=Infinity,hiX=-loX,loZ=loX,hiZ=-loX;
-  for(const p of points){loX=Math.min(loX,p.x);hiX=Math.max(hiX,p.x);loZ=Math.min(loZ,p.z);hiZ=Math.max(hiZ,p.z);}
-  const lines=coords.slice(1).map((b,i)=>`if(inBore(p,${coords[i]},${b})) discard;`).join('\n');
+ const RADIUS=2.58, PAD=3.15;
+ const block=(q,p)=>p.x>q.minX&&p.x<q.maxX&&p.z>=q.minZ&&p.z<=q.maxZ;
+ function spans(track,length,definitions,terrain){
+  const at=d=>track.getPointAt(d/length);
+  const runs=definitions.flatMap(def=>{
+   const full=[];
+   let start=null;
+   for(let d=0;d<=length;d+=.25){
+    if(block(def,at(d))){if(start===null)start=d;}
+    else if(start!==null){full.push([start,d-.25]);start=null;}
+   }
+   return full.flatMap(([low,high])=>{
+    let start=low,end=high;
+    if(def.level&&terrain){
+     // Stop the masonry just inside the rock face instead of a floating
+     // portal in the meadow. Extend the profile outside for short approaches.
+     const covered=d=>{const p=at(d);return terrain.height(p.x,p.z)-p.y>=4.2;};
+     while(start<end&&!covered(start))start+=.25;
+     while(end>start&&!covered(end))end-=.25;
+    }
+    return end-start>1?[{name:def.name,start,end}]:[];
+   });
+  });
+  return runs;
+ }
+ // Terrain clipping, train lighting and masonry all share the rail spline.
+ function create(THREE,track,length,definitions,terrain){
+  const bores=spans(track,length,definitions,terrain).map(run=>{
+   const {start,end}=run,n=Math.ceil((end-start)/3),points=[];
+   for(let i=0;i<=n;i++)points.push(track.getPointAt((start+i*(end-start)/n)/length));
+   const bounds=new THREE.Box3().setFromPoints(points);
+   const coords=points.map(p=>`vec3(${p.x.toFixed(5)},${p.y.toFixed(5)},${p.z.toFixed(5)})`);
+   // Prefix the projected segment checks with a 3D box. A long deep bore
+   // should not run dozens of SDF fragment checks on the mountain above it.
+   const {min,max}=bounds;
+   const box=(p,pad,vertical)=>p.x>=min.x-pad&&p.x<=max.x+pad&&p.z>=min.z-pad&&p.z<=max.z+pad&&
+    (!vertical||(p.y>=min.y-.89&&p.y<=max.y+1.42+RADIUS));
+   const query=p=>{
+    let d=Infinity;
+    for(let i=1;i<points.length;i++){
+     const a=points[i-1],b=points[i],x=b.x-a.x,z=b.z-a.z;
+     const u=((p.x-a.x)*x+(p.z-a.z)*z)/(x*x+z*z);
+     if((i===1&&u<0)||(i===points.length-1&&u>1))continue;
+     const t=Math.max(0,Math.min(1,u));
+     d=Math.min(d,Math.hypot(p.x-a.x-t*x,p.z-a.z-t*z));
+    }
+    return d;
+   };
+   const fmt=v=>v.toFixed(5);
+   const glsl=`if(p.x>=${fmt(min.x-PAD)}&&p.x<=${fmt(max.x+PAD)}&&p.z>=${fmt(min.z-PAD)}&&p.z<=${fmt(max.z+PAD)}
+       &&p.y>=${fmt(min.y-.89)}&&p.y<=${fmt(max.y+1.42+RADIUS)}){
+       ${coords.slice(1).map((b,i)=>`if(inBore(p,${coords[i]},${b},${i===0},${i===coords.length-2})) discard;`).join('\n')}
+     }`;
+   return {...run,box,query,bounds,glsl};
+  });
   const fragment=`
    varying vec3 boreWorld;
-   bool inBore(vec3 p,vec3 a,vec3 b){
+   bool inBore(vec3 p,vec3 a,vec3 b,bool entry,bool exit){
      vec2 e=b.xz-a.xz;
-     float u=clamp(dot(p.xz-a.xz,e)/dot(e,e),0.,1.);
-     vec3 q=p-mix(a,b,u);
-     float n=length(q.xz), r=max(0.,q.y-1.42);
-     return q.y>-.68 && n*n+r*r<2.58*2.58;
+     float u=dot(p.xz-a.xz,e)/dot(e,e);
+     // Keep the clipping plane flush to the two dressed portal faces.
+     if((entry&&u<-1.05)||(exit&&u>2.05))return false;
+     bool approach=(entry&&u<-.19)||(exit&&u>1.19);
+     if(approach&&p.y>mix(a.y,b.y,clamp(u,0.,1.))+.18)return false;
+     vec3 q=p-mix(a,b,clamp(u,0.,1.));
+     float n=approach?abs(q.x*e.y-q.z*e.x)/length(e):length(q.xz), r=max(0.,q.y-1.42);
+     return q.y>-.89 && n*n+r*r<${(RADIUS*RADIUS).toFixed(5)};
    }
    void clipBore(vec3 p){
-     if(p.x<${(loX-3.1).toFixed(4)}||p.x>${(hiX+3.1).toFixed(4)}||p.z<${(loZ-3.1).toFixed(4)}||p.z>${(hiZ+3.1).toFixed(4)}) return;
-     ${lines}
+     ${bores.map(b=>b.glsl).join('\n')}
    }
   `;
   function clip(material){
@@ -39,7 +82,21 @@
    material.customProgramCacheKey=()=>key+':ridgeBore';
    return material;
   }
-  const inside=p=>p.x>loX-3.15&&p.x<hiX+3.15&&p.z>loZ+.55&&p.z<hiZ-.55;
+  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+  function portalCut(d){
+   if(d===null)return 0;
+   let a=0;
+   for(const {start,end} of bores){
+    const fromStart=d-start,fromEnd=end-d;
+    for(const delta of [fromStart,fromEnd]){
+     // Preserve the hillside above the dressed stonework. The shader
+     // covers the half-metre overlap with the excavated approach.
+     if(delta>=-13&&delta<=2.45)a=Math.max(a,smooth((delta+13)/7)*(1-smooth((delta-.80)/1.65)));
+    }
+   }
+   return a;
+  }
+  const inside=p=>bores.some(b=>b.box(p,PAD,false)&&b.query(p)<PAD);
   function build(scene,geometry,mat,box,loc){
    const ring=radius=>{
     const out=[[-radius,-.36],[-radius,1.42]];
@@ -48,6 +105,7 @@
    };
    const inner=ring(2.14),outer=ring(2.94);
    const point=(d,[x,y])=>{const p=loc(d/length,x);return [p.x,p.y+y,p.z];};
+   for(const {start,end} of bores){
    const coords=[],masonry=[];
    const quad=(mesh,a,b,c,d)=>mesh.push(...a,...c,...b,...c,...d,...b);
    for(let d=start;d<end;d+=1){
@@ -64,8 +122,9 @@
    const stoneMat=mat(0x887d6a);stoneMat.side=THREE.DoubleSide;
    const stoneShell=new THREE.Mesh(geometry(masonry),stoneMat);stoneShell.castShadow=true;stoneShell.receiveShadow=true;scene.add(stoneShell);
    const ballast=[];
-   for(let d=start-.8;d<end+.8;d+=.65){
-    const t=Math.min(end+.8,d+.65),a=point(d,[-2.68,-.27]),b=point(d,[2.68,-.27]),c=point(t,[-2.68,-.27]),e=point(t,[2.68,-.27]);
+   for(let d=start-2.6;d<end+2.6;d+=.65){
+    const t=Math.min(end+2.6,d+.65),edge=d<start||d>end?2.36:2.68,next=t<start||t>end?2.36:2.68;
+    const a=point(d,[-edge,-.25]),b=point(d,[edge,-.25]),c=point(t,[-next,-.25]),e=point(t,[next,-.25]);
     ballast.push(...a,...c,...b,...c,...e,...b);
    }
    const floorMat=mat(0x615849);floorMat.side=THREE.DoubleSide;
@@ -83,16 +142,22 @@
      m.rotation.z=a-Math.PI/2;
     }
     box(g,coping,0,3.97,0,1.86,.19,.75);
-    box(g,plaque,0,3.81,-.37,.64,.20,.045);
+    box(g,plaque,0,3.81,d===start?-.37:.37,.64,.20,.045);
    }
   }
+  }
   function approaching(p){
-   if(p.x<loX-11||p.x>hiX+11)return 0;
-   const t=Math.max(0,Math.min(1,(Math.min(p.z-loZ,hiZ-p.z)+5)/5));
+   let d=Infinity;
+   for(const b of bores){if(!b.box(p,11,false))continue;
+    const a=track.getPointAt(b.start/length),z=track.getPointAt(b.end/length);
+    d=Math.min(d,b.query(p),Math.hypot(p.x-a.x,p.z-a.z),Math.hypot(p.x-z.x,p.z-z.z));
+   }
+   const t=Math.max(0,Math.min(1,(10-d)/7));
    return t*t*(3-2*t);
   }
-  const overlaps=box=>box.min.x<hiX+3.1&&box.max.x>loX-3.1&&box.min.z<hiZ+3.1&&box.max.z>loZ-3.1;
-  return {clip,build,inside,approaching,overlaps,start,end};
+  const overlaps=box=>bores.some(({bounds:{min,max}})=>box.min.x<max.x+PAD&&box.max.x>min.x-PAD&&box.min.z<max.z+PAD&&box.max.z>min.z-PAD);
+  return {clip,build,inside,approaching,overlaps,bores,portalCut};
  }
- root.AlpenbahnTunnel={create};
+ const api={create,spans};
+ if(typeof module==='object')module.exports=api;else root.AlpenbahnTunnel=api;
 })(globalThis);

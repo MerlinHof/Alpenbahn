@@ -12,14 +12,14 @@
   const options=[];
   for(let i=0;i<n;i++){
    const p=template.getPointAt(i/n), t=template.getTangentAt(i/n);
-   const bridge=zone(crossings,p);
+   const bridge=zone(crossings,p), bore=zone(tunnels,p);
    const locked=i===0||stations.some(({point:[x,z]})=>Math.hypot(p.x-x,p.z-z)<6);
    const row=[];
-   for(let j=locked||bridge?0:-7;j<=(locked||bridge?0:7);j++){
+   for(let j=locked||bridge||bore?.level?0:-7;j<=(locked||bridge||bore?.level?0:7);j++){
     const d=j*3.4,x=p.x-t.z*d,z=p.z+t.x*d;
     const floor=terrain.height(x,z), wet=terrain.waterAt(x,z,floor);
-    for(let k=bridge||i===0?0:-7;k<=(bridge||i===0?0:7);k++){
-     const y=bridge?bridge.deck:floor+BED+k*.30;
+    for(let k=bridge||bore?.level||i===0?0:-7;k<=(bridge||bore?.level||i===0?0:7);k++){
+     const y=bridge?bridge.deck:bore?.level?bore.ceilingProfile:floor+BED+k*.30;
      row.push({x,z,y,d,bridge,cost:.0015*d*d+1.6*(k*.30)**2+(wet&&!bridge?900:0)});
     }
    }
@@ -68,7 +68,7 @@
    if(picked[i].bridge)return picked[i].bridge.deck;
    const bed=terrain.height(p.x,p.z)+BED;
    const bore=ridge(p);
-   if(bore)return Math.min(bed,bore.ceilingProfile);
+   if(bore)return bore.level?bore.ceilingProfile:Math.min(bed,bore.ceilingProfile);
    const a=horizontal[(i-1+n)%n],b=horizontal[(i+1)%n],span=Math.hypot(b.x-a.x,b.z-a.z);
    for(const [k,at] of nearest.entries()){
     if(delta(i,at)<-32||delta(i,at)>7)continue;
@@ -82,7 +82,7 @@
   let profile=raw.map((y,i)=>(y*4+raw[(i+n-1)%n]*2+raw[(i+1)%n]*2+raw[(i+n-2)%n]+raw[(i+2)%n])/10);
   const pinned=horizontal.map((p,i)=>picked[i].bridge||ridge(p));
   // Keep the reservoir crossing safely above water and the bore below the ridge.
-  for(let i=0;i<n;i++)if(pinned[i])profile[i]=picked[i].bridge?picked[i].bridge.deck:Math.min(profile[i],ridge(horizontal[i]).ceilingProfile-.25);
+  for(let i=0;i<n;i++)if(pinned[i])profile[i]=picked[i].bridge?picked[i].bridge.deck:ridge(horizontal[i]).level?ridge(horizontal[i]).ceilingProfile:Math.min(profile[i],ridge(horizontal[i]).ceilingProfile-.25);
   for(let cycle=0;cycle<180;cycle++){
    for(let i=0;i<n;i++){
     const j=(i+1)%n;
