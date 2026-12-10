@@ -31,7 +31,7 @@
       float extent=abs(p.x);
       if(extent<w){
        local=vec3(0.,y,clamp(p.z,-halfBand,halfBand))-p;
-       return abs(p.z)<halfBand+.23&&p.y>.46&&p.y<2.10?.15:0.0;
+       return 0.0;
       }
       float f=w/extent;
       float h=mix(y,p.y,f);

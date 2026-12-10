@@ -5,16 +5,23 @@
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   return {
    reset(){yaw=pitch=wantYaw=wantPitch=0;},
-   drag(dx,dy,span,isCab){
+   drag(dx,dy,span,isCab,pointerType){
     if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
     const gain=2.15/Math.max(170,span);
-    wantYaw=clamp(wantYaw-dx*gain,isCab?-1.51:-2.55,isCab?1.51:2.55);
-    // Match exterior grab-to-drag: pulling down lowers the line of sight.
-    wantPitch=clamp(wantPitch-dy*gain,-1.03,.79);
+    wantYaw-=dx*gain;
+    // A finger swipe follows the phone's seated-look convention; mouse
+    // and trackpad keep the desktop grab-style mapping.
+    const vertical=pointerType==='touch'?dy:-dy;
+    wantPitch=clamp(wantPitch+vertical*gain,-1.12,1.10);
    },
    direction(dt,x,y,z){
     const blend=1-Math.exp(-Math.max(0,dt)*20);
     yaw+=(wantYaw-yaw)*blend; pitch+=(wantPitch-pitch)*blend;
+    // Keep angles bounded without losing the continuous direction of motion.
+    if(Math.abs(yaw)>Math.PI*2){
+     const turns=Math.trunc(yaw/(Math.PI*2))*Math.PI*2;
+     yaw-=turns;wantYaw-=turns;
+    }
     const az=Math.atan2(x,z)+yaw,el=clamp(Math.atan2(y,Math.hypot(x,z))+pitch,-1.24,1.10);
     return [Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)];
    }

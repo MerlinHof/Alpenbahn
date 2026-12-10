@@ -10,7 +10,7 @@
   }
   function down(e){
    if(e.pointerType==='mouse'&&e.button>2)return;
-   fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,pan:e.button===1||e.button===2||e.shiftKey});
+   fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,pointerType:e.pointerType,pan:e.button===1||e.button===2||e.shiftKey});
    primary??=e.pointerId;
    try{surface.setPointerCapture?.(e.pointerId);}catch{}
    if(e.cancelable)e.preventDefault();
@@ -25,7 +25,7 @@
    if(e.pointerType==='mouse'&&e.buttons===0){finish(e);return;}
    const before=distance(),dx=e.clientX-f.x,dy=e.clientY-f.y;
    f.x=e.clientX;f.y=e.clientY;
-   if(dx||dy)move({dx,dy,before,after:distance(),pan:f.pan||e.shiftKey,count:fingers.size,primary:primary===e.pointerId});
+   if(dx||dy)move({dx,dy,pointerType:f.pointerType,before,after:distance(),pan:f.pan||e.shiftKey,count:fingers.size,primary:primary===e.pointerId});
   }
   function finish(e){
    if(!fingers.delete(e.pointerId))return;

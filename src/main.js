@@ -251,7 +251,8 @@ const post=[];for(let d=38;d<length;d+=52){
  }
 }
 batch(boxGeo,mat(0xffffff),post);
-const village=AlpenbahnVillage.create({THREE,scene,height,terrain,lakes,dtrack,platformSite,mat,box,geometry,batch});
+
+const village=AlpenbahnVillage.create({THREE,scene,height,terrain,lakes,dtrack,platformSite,mat,box,geometry,batch,houseShadows:shadowBudget>0});
 const red=mat(0xad4938), roof=mat(0x9b5140), redShade=mat(0x963c32), sill=mat(0x482f29),  windowTrim=mat(0xe4cfad), tyre=mat(0x343936), head=mat(0xffe6a3), tail=mat(0x682b25);
 function chamfer(w,d,b){
  const s=new THREE.Shape(),a=w/2,k=d/2;
@@ -360,7 +361,10 @@ function steamEngine(car,w,d){
  turned(tank,0,1.945,-.25,.134,.21,.23);
  for(const x of [-.085,.085])turned(brass,x,2.097,-.30,.034,.047,.135,8);
  // Cab and coal bunker: folded roof, window frames, step treads and grab rails.
- box(car,tank,0,.998,-1.47,w-.045,.315,1.67);
+ for(const side of [-1,1])box(car,tank,side*(w/2-.046),1.01,-1.53,.092,.40,1.69);
+ box(car,tank,0,1.47,-2.36,w-.07,1.25,.092);
+ box(car,tank,0,1.99,-.75,1.77,.16,.11);
+ box(car,tank,0,1.001,-.75,1.77,.28,.11);
  for(const side of [-1,1]){
   const x=side*.884;
   box(car,tank,x,1.293,-.095,.256,.716,1.40);
@@ -411,7 +415,12 @@ for(const [i,{w,d,windows}] of stock.entries()){
  box(car,sill,0,.37,0,w*.84,.23,d-.10);
  const material=red;
  lowerShell(car,material,w,d);
- body(car,chamfer(w,d,.24),material,lintel,ceiling+.017-lintel);
+ // Fascia runs around the cabin; a solid extrusion here used to hide
+ // the ceiling liner and light strip from anyone sitting inside.
+ for(const side of [-1,1]){
+  box(car,material,side*(w/2-.034),(lintel+ceiling)/2,0,.068,ceiling-lintel,d-.40);
+  box(car,material,0,(lintel+ceiling)/2,side*(end-.044),w-.30,ceiling-lintel,.088);
+ }
  windowBand(car,material,w,d,windows,false);
  body(car,chamfer(w+.04,d+.045,.27),roofEdge,ceiling,.075);
  body(car,chamfer(w-.02,d-.05,.28),roof,ceiling+.073,.083);
@@ -433,7 +442,7 @@ for(const [i,{w,d,windows}] of stock.entries()){
  if(i===5)for(const side of [-1,1])box(car,tail,side*.57,.76,-end-.027,.13,.11,.06,false);
  if(i<stock.length-1)box(car,sill,0,.35,-end-.16,.31,.16,.51,false);
 }
-const interior=AlpenbahnInterior.create(THREE,box,mat,vehicles);
+const interior=AlpenbahnInterior.create(THREE,box,mat,vehicles,scene,shadowBudget>0);
 for(const vehicle of vehicles)weldVehicle(vehicle);
 const drawSteam=AlpenbahnSteam.create(THREE,scene,tunnel);
 let view=0;const seatLook=AlpenbahnLook.create();
@@ -453,9 +462,9 @@ q('clock-button').addEventListener('click',()=>{timeOffset=(timeOffset+Alpenbahn
 const canvas=renderer.domElement;
 canvas.setAttribute('aria-label','Zugansicht. Ziehen oder Pfeiltasten zum Umschauen im Zug.');
 canvas.tabIndex=0;
-const gestures=AlpenbahnGestures.create(canvas,{move({dx,dy,before,after,pan,count,primary}){
+const gestures=AlpenbahnGestures.create(canvas,{move({dx,dy,pointerType,before,after,pan,count,primary}){
  if(view){
-  if(primary)seatLook.drag(dx,dy,Math.min(canvas.clientWidth,canvas.clientHeight),view===1);
+  if(primary)seatLook.drag(dx,dy,Math.min(canvas.clientWidth,canvas.clientHeight),view===1,pointerType);
  }else if(count===2&&before>4){
   zoom=clamp(zoom*before/Math.max(4,after),.43,1.64);
   panX=clamp(panX-dx*.0014,-.17,.17);panY=clamp(panY+dy*.0014,-.12,.12);
@@ -663,7 +672,7 @@ const headlights=lamps.filter(({light})=>light.parent===vehicles[0]);
 const updateScenery=perf.cadence(mobile?1/30:0);
 function render(elapsed){
  const solarTime=elapsed+timeOffset;
- const sunAngle=lighting.update(solarTime,guide);
+ const sunAngle=lighting.update(solarTime,view?camera.position:guide,Boolean(view));
  const power=lightFade(AlpenbahnSolar.clockAt(solarTime),elapsed);
  if(power!==lit){
   head.emissiveIntensity=power*1.6;tail.emissiveIntensity=power*.59;lampBulb.emissiveIntensity=power*.92;
@@ -680,11 +689,12 @@ function render(elapsed){
  headWasOn=headOn;
  lightPlatforms(power);
  aperture.update(vehicles,power);
+ interior.illuminate(interior.views[view],power);
  if(updateScenery(elapsed)){
   breeze(elapsed);
   animateWildlife(elapsed,sunAngle< -4);
  }
- village.update(elapsed,power);
+ village.update(elapsed,power,camera,guide);
  drawSteam(elapsed,vehicles[0],speed,camera,crank);
  renderer.render(scene,camera);
 }

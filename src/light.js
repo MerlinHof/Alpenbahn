@@ -39,10 +39,10 @@ void main(){
     const sunWhite=color(0xffebce), sunRed=color(0xff7041), glowDay=color(0xffe0a4), glowDusk=color(0xff8049);
     const fogDay=color(0xacc2bc);
     const smooth=(a,b,x)=>{const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
-    let lastMinute=-1,wasNight=false,previousTime=-Infinity,sunWasUp=false;
+    let lastMinute=-1,wasNight=false,previousTime=-Infinity,sunWasUp=false,cabinView=false;
     const refresh=AlpenbahnPerformance.cadence(quality.sunInterval);
     const clock=document.getElementById('clock');
-    function update(elapsed,focus){
+    function update(elapsed,focus,inside=false){
       const hour=root.AlpenbahnSolar.clockAt(elapsed),p=root.AlpenbahnSolar.solarAt(hour);
       // The valley has a northwest-facing axis: rotate geographic ENU to world coordinates.
       const yaw=2.15,s=Math.sin(yaw),c=Math.cos(yaw);
@@ -61,7 +61,17 @@ void main(){
       sun.intensity=2.48*smooth(-.3,15,h);
       // Keep the shadowed shader variant stable through dusk and dawn.
       const up=h>-.3;
-      if(up&&refresh(elapsed,!sunWasUp||Math.abs(elapsed-previousTime)>.5))sun.shadow.needsUpdate=true;
+      const changed=inside!==cabinView;
+      if(changed){
+        // Resolve window posts and seat backs without allocating a second
+        // dynamic sunlight map; use the wide footprint again outside.
+        const span=inside?14:119;
+        Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span});
+        sun.shadow.camera.updateProjectionMatrix();
+        sun.shadow.normalBias=inside?.016:.10;
+        cabinView=inside;
+      }
+      if(up&&refresh(elapsed,changed||!sunWasUp||Math.abs(elapsed-previousTime)>.5))sun.shadow.needsUpdate=true;
       previousTime=elapsed;sunWasUp=up;
       ambient.intensity=THREE.MathUtils.lerp(.47,1.07,day);
       ambient.color.copy(nightAmb).lerp(dayAmb,day).lerp(duskAmb,dusk*.28);
