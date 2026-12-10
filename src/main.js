@@ -237,7 +237,7 @@ for(let i=0;i<route.length;i+=2){
 chunked(boxGeo,mat(0xffffff),supports);
 for(const pieces of [woodDeck,woodRails,woodPiers])chunked(boxGeo,timber,pieces);
 tunnel.build(scene,geometry,mat,box,loc);
-const village=AlpenbahnVillage.create({THREE,scene,height,terrain,lakes,dtrack,platformSite,mat,box,geometry,batch,registerHouse:aperture.registerHouse});
+const village=AlpenbahnVillage.create({THREE,scene,height,terrain,lakes,dtrack,platformSite,stops,length,loc,mat,box,geometry,batch,registerHouse:aperture.registerHouse});
 const nearHouse=(x,z)=>village.houses.some(({g})=>(g.position.x-x)**2+(g.position.z-z)**2<27);
 const trees=[], larches=[], birches=[], trunks=[], treeColors=[0x304a30,0x3e5936,0x405636,0x485c3a,0x314934,0x4c6039];
 const groves=[[-28,48,16,10,65],[-63,15,12,24,68],[-15,-47,30,11,113],[61,12,10,26,73],[59,-33,17,14,57],[-76,-41,18,26,88],[86,-47,18,16,58],[-9,9,13,9,29],[25,3,9,12,30],[-102,-64,28,21,75],[101,-31,20,19,69],[-55,83,27,21,75],[39,80,31,20,81],[-112,69,24,28,87],[91,64,15,26,54],[141,63,38,19,100],[211,2,24,44,86],[194,-108,20,35,110],[90,-164,37,18,115],[14,-196,27,42,110],[-120,-282,29,28,95],[-155,-181,30,40,107],[-190,-81,34,32,90],[-118,-34,22,32,76],[-31,-250,24,22,70],[-17,-312,39,22,66],[253,-123,32,31,86]];
@@ -658,25 +658,9 @@ function platformStrip(st,inner,outer,y,color,edges=false){
  const m=new THREE.Mesh(geometry(pos),new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide}));
  m.castShadow=true;m.receiveShadow=true;aperture.enable(m.material);scene.add(m);
 }
-const stationPaving=[];
-function paveStation(st){
- const p=loc((st.at-10)/length,st.side*st.width),prev=loc((st.at-11)/length,st.side*st.width);
- const yaw=Math.atan2(p.x-prev.x,p.z-prev.z)-st.side*Math.PI/2;
- for(let row=0;row<32;row++){
-  const d=row*.41;
-  const drift=.65*Math.sin(row*.092)*Math.min(1,d/4);
-  for(let col=-1;col<=1;col++){
-   const h=col*.39+drift+(row%2)*.08;
-   const x=p.x+Math.sin(yaw)*d+Math.cos(yaw)*h,z=p.z+Math.cos(yaw)*d-Math.sin(yaw)*h;
-   const y=height(x,z);
-   if(dtrack(x,z)<2.8||terrain.waterAt(x,z,y))continue;
-   stationPaving.push([x,y+.025,z,.21,.071,.23,yaw+(col-row%3)*.10,[0xb2a58a,0x9b9583,0xc0ad8e][(row+col+3)%3]]);
-  }
- }
-}
 const signFace=mat(0x567469),wood=mat(0x80634c),wall=mat(0xdac6a0),shingle=mat(0x774632);
 for(const st of stops){
- const bank=[];paveStation(st);
+ const bank=[];
  platformStrip(st,1.19,st.width,.29,platformFace.color,true);
  platformStrip(st,1.21,st.width-.06,.303,platform.color);
  platformStrip(st,1.24,1.35,.31,curb.color);
@@ -736,7 +720,10 @@ for(const st of stops){
  }
  aperture.registerStation(bank);
 }
-chunked(new THREE.DodecahedronGeometry(1,0),mat(0xffffff),stationPaving,false);
+const connectedPaths=AlpenbahnPaths.create({THREE,stops,loc,length,houses:village.houses,pastures:animateWildlife.pastures,
+ height,clear:(x,z)=>dtrack(x,z)>2.35&&!terrain.waterAt(x,z)&&!tunnel.inside({x,z})&&
+ !village.houses.some(h=>(h.g.position.x-x)**2+(h.g.position.z-z)**2<(h.w*.43)**2),
+ geometry,mat,scene});
 batchArchitecture();
 head.emissive.setHex(0xffdfac);tail.emissive.setHex(0xff3020);lampBulb.emissive.setHex(0xffca7d);
 const lightFade=AlpenbahnLamps.fade(AlpenbahnSolar.clockAt(0));

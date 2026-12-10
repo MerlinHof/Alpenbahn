@@ -73,9 +73,21 @@
     g.scale.setScalar(.81+i*.17);scene.add(g);deer.push({g,head,legs,x,z,phase:rand()*8});
    }
   }
-  const cattle=[];
+  const cattle=[],pastures=[];
   const coats=[mat(0xc8ad85),mat(0x9b6947),mat(0x745348)],patch=mat(0xe4d4b8);
   for(const [x0,z0] of [[-36,57],[-356,362],[-230,853],[724,449],[203,827],[548,174]]){
+   pastures.push({x:x0-1.6,z:z0+1.8});
+   const rail=[[-1.6,-1.2],[5.3,-1.2],[5.3,5.5],[-1.6,5.5]];
+   for(let k=0;k<4;k++){
+    const [ax,az]=rail[k],[bx,bz]=rail[(k+1)%4],n=Math.ceil(Math.hypot(bx-ax,bz-az)/1.52);
+    for(let j=0;j<n;j++){
+     if(k===3&&j===2)continue;
+     const x=x0+ax+(bx-ax)*j/n,z=z0+az+(bz-az)*j/n,y=height(x,z);
+     if(!clear(x,z)||waterAt(x,z,y))continue;
+     box(scene,hooves,x,y+.31,z,.085,.62,.085);
+     for(const dy of [.24,.46])box(scene,coats[0],x+(bx-ax)/n/2,y+dy,z+(bz-az)/n/2,Math.abs(bx-ax)/n+.058,.064,Math.abs(bz-az)/n+.057);
+    }
+   }
    for(let i=0;i<4;i++){
     const x=x0+(i%2)*2.8,z=z0+Math.floor(i/2)*3;
     if(!clear(x,z)||waterAt(x,z)||Math.abs(height(x,z)-height(x+1.6,z))>.45)continue;
@@ -105,7 +117,7 @@
    const [cx,cz]=flySites[i%flySites.length],a=i*2.399963,reach=2+(i*7%12);
    return [cx+Math.sin(a)*reach,cz+Math.cos(a)*reach];
   });
-  return (time,night,focus)=>{
+  const update=(time,night,focus)=>{
    for(const {g,w,f,i} of birds){
     const c=roosts[f], a=time*(.136+f*.018)+f*2.7+i*.135;
     const x=c[0]+Math.cos(a)*(27+i*1.6),z=c[1]+Math.sin(a)*(16+i*.9);
@@ -141,6 +153,7 @@
     specks.instanceMatrix.needsUpdate=true;
    }
   };
+  update.pastures=pastures;return update;
  }
  root.AlpenbahnWildlife={create};
 })(globalThis);

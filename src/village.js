@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- function create({THREE,scene,height,terrain,lakes,dtrack,platformSite,mat,box,geometry,batch,registerHouse}){
+ function create({THREE,scene,height,terrain,lakes,dtrack,platformSite,stops,length,loc,mat,box,geometry,batch,registerHouse}){
   const cream=mat(0xcdb795),cedar=mat(0x886047),dark=mat(0x634638),trim=mat(0xe4c895);
   const tiles=[mat(0x985442),mat(0x6d6453),mat(0x8e6e4c)], foundation=mat(0x948975), lampShade=mat(0xe4c893), shutter=mat(0x637656);
   const homes=[
@@ -19,9 +19,16 @@
    ['Hinterwald',-566,581,-.2],['Möwenbucht',745,655,1.1],
    ['Wiesenrain',242,815,.16],['Steinbach',603,204,.78]
   ];
-  for(const [name,x,z,r] of settlements)for(let i=0;i<8;i++){
+  for(const [name,x,z,r] of settlements.filter(s=>!stops.some(st=>st.name===s[0])))for(let i=0;i<8;i++){
    const a=(i*.123+i*.618)%1*6.28318,d=10+i*3.67;
    homes.push([x+d*Math.cos(a+r),z+d*Math.sin(a+r),r+(i%3)*.51,.85+(i%5)*.11,name]);
+  }
+  for(const st of stops){
+   for(let row=0;row<3;row++)for(const along of [-29,-15,2,16]){
+    const u=(st.at+along+row*3.8)/length;
+    const p=loc(u,st.side*(st.width+11+row*8)),q=loc(u,st.side*(st.width+4));
+    homes.push([p.x,p.z,Math.atan2(q.x-p.x,q.z-p.z),.9+row*.085,st.name]);
+   }
   }
   const solidGeo=new THREE.IcosahedronGeometry(1,0);
   const canPlace=(x,z)=>dtrack(x,z)>6&&!platformSite(x,z)&&!terrain.waterAt(x,z,height(x,z));
@@ -121,7 +128,7 @@
    box(g,foundation,0,-.32,0,w+.12,.83,d+.12);
    const siding=plaster?cream:cedar;
    fitRoom(g,{w,d,h,siding,roof,planters:plaster,kind});
-   houses.push({g,w,d,h,kind,name:town?['Bauernhaus','Forsthaus','Fischerhütte'][kind]+' · '+town:['Bauernhaus','Forsthaus','Almhütte'][kind]});
+   houses.push({g,w,d,h,kind,town,name:town?['Bauernhaus','Forsthaus','Fischerhütte'][kind]+' · '+town:['Bauernhaus','Forsthaus','Almhütte'][kind]});
    // Towns mix path posts, wall lanterns and dark porches.
    if(i%4!==2){
     const tall=Boolean(town)&&i%4===0,lx=tall?-w*.64:-w*.29,lz=d/2+(tall?1.26:.13),ly=tall?2.61:1.62;
@@ -138,8 +145,8 @@
    box(g,dark,chimneyX,h+.42,chimneyZ,.28,.82,.29);
    box(g,foundation,chimneyX,h+.83,chimneyZ,.34,.13,.35);
    if(i%3===0)chimneys.push({x:x+s*(chimneyX*Math.cos(r)+chimneyZ*Math.sin(r)),z:z+s*(-chimneyX*Math.sin(r)+chimneyZ*Math.cos(r)),y:y+s*(h+.90)});
-   for(let j=0;j<10;j++){
-    const bend=Math.sin(j*.29)*.32,t=(d/2+.8+j*.41)*s;
+   for(let j=0;j<4;j++){
+    const bend=Math.sin(j*.29)*.32,t=(d/2+.47+j*.40)*s;
     const px=x+Math.cos(r)*bend+Math.sin(r)*t,pz=z-Math.sin(r)*bend+Math.cos(r)*t;
     if(!canPlace(px,pz))continue;
     for(const shift of [-.24,0,.24]){
