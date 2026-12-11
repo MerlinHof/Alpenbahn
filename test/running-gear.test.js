@@ -63,20 +63,17 @@ test('both wheel types meet the rail crown and coach phase follows distance',()=
  assert.ok(Math.min(...RAIL_PROFILE.map(p=>p[1]))<0);
  assert.ok(Math.abs(advance(0,COACH_RADIUS*Math.PI/2,COACH_RADIUS)-Math.PI/2)<1e-10);
 });
-test('steam writes opacity into the normal shadow map',()=>{
- const THREE=require('../vendor/three.min.js'),scene=new THREE.Scene();
- require('../src/steam').create(THREE,scene,{inside:()=>false});
- assert.equal(scene.children[0].castShadow,true);
- const shader={vertexShader:'#include <begin_vertex>',fragmentShader:'gl_FragColor = packDepthToRGBA( fragCoordZ );'};
- scene.children[0].customDepthMaterial.onBeforeCompile(shader);
- assert.match(shader.vertexShader,/steamOpacity=puffAlpha/);
- assert.match(shader.fragmentShader,/gl_FragColor.r=steamOpacity/);
- const copy={...THREE.ShaderChunk},lib=Object.fromEntries(['depth','distanceRGBA'].map(k=>[k,{...THREE.ShaderLib[k]}]));
- require('../src/steam').installShadowOpacity({ShaderChunk:copy,ShaderLib:lib});
- assert.match(copy.shadowmap_pars_fragment,/sampleDepth.r\*/);
- assert.match(lib.depth.fragmentShader,/gl_FragColor.r=1/);
- const installed={vertexShader:'#include <begin_vertex>',fragmentShader:lib.depth.fragmentShader};
- scene.children[0].customDepthMaterial.onBeforeCompile(installed);
- assert.doesNotMatch(installed.fragmentShader,/gl_FragColor.r=1\./);
- assert.match(installed.fragmentShader,/gl_FragColor.r=steamOpacity/);
+test('steam attenuates only the directional light left by the opaque shadow map',()=>{
+ const THREE=require('../vendor/three.min.js'),copy={...THREE.ShaderChunk};
+ const shade=require('../src/steam').transmission({...THREE,ShaderChunk:copy});
+ const chunk=copy.lights_fragment_begin;
+ assert.equal(chunk.split('abSteamTransmission()').length,2);
+ assert.ok(chunk.indexOf('getShadow( directionalShadowMap')<chunk.indexOf('directLight.color*=abSteamTransmission()'));
+ const mat=new THREE.MeshLambertMaterial();shade.enable(mat);
+ const shader={uniforms:{},vertexShader:'#include <project_vertex>',fragmentShader:''};
+ mat.onBeforeCompile(shader);
+ shade.begin(new THREE.Vector3(0,1,0));shade.add(new THREE.Vector3(0,2,0),1,.5);
+ assert.equal(shader.uniforms.abSteamCount.value,1);
+ assert.ok(Math.abs(shader.uniforms.abSteamWeights.value[0]-.35)<1e-6);
+ shade.begin(new THREE.Vector3(0,0,1));assert.equal(shader.uniforms.abSteamCount.value,0);
 });

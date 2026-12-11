@@ -24,22 +24,80 @@
   // lighting pick out the facets before the cloud fades away.
   return {opacity:1-smooth((progress-.06)/.94), white:1-smooth((progress-.06)/.28)};
  }
- // The shadow map already stores packed depth in RGBA. The least
- // significant byte is expendable; use it for the nearest caster's opacity.
- // All ordinary surfaces remain opaque, with 24 bits of packed depth.
- function installShadowOpacity(THREE){
-  const c=THREE.ShaderChunk;
-  for(const name of ['depth','distanceRGBA']){
-   const shader=THREE.ShaderLib[name];
-   shader.fragmentShader=shader.fragmentShader.replace(
-    /(gl_FragColor\s*=\s*packDepthToRGBA\([^;]+;)/,
-    '$1 gl_FragColor.r=1.;');
+ // The opaque depth map answers "is sunlight blocked?". Steam only
+ // attenuates the sunlight that survives it, so it cannot punch holes in
+ // shadows from the locomotive, trees or mountains.
+ function transmission(THREE){
+  const limit=20,clouds=Array.from({length:limit},()=>new THREE.Vector4());
+  const weights=new Float32Array(limit),sun=new THREE.Vector3(0,1,0),bounds=new THREE.Vector4();
+  const uniforms={abSteamClouds:{value:clouds},abSteamWeights:{value:weights},abSteamCount:{value:0},
+   abSteamSun:{value:sun},abSteamBounds:{value:bounds}};
+  const chunks=THREE.ShaderChunk;
+  chunks.lights_fragment_begin=chunks.lights_fragment_begin.replace(
+   'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );\n\t}\n\t#pragma unroll_loop_end\n#endif\n#if ( NUM_RECT',
+   `#if defined(AB_STEAM_RECEIVER) && defined(USE_SHADOWMAP) && ( UNROLLED_LOOP_INDEX == 0 )
+    if(directLight.visible && receiveShadow) directLight.color*=abSteamTransmission();
+    #endif
+    RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+   }
+   #pragma unroll_loop_end
+#endif
+#if ( NUM_RECT`);
+  function enable(material){
+   if(!material?.isMeshLambertMaterial||material.userData.steamReceiver)return;
+   material.userData.steamReceiver=true;
+   const compile=material.onBeforeCompile,key=material.customProgramCacheKey();
+   material.onBeforeCompile=function(shader,renderer){
+    compile.call(this,shader,renderer);
+    Object.assign(shader.uniforms,uniforms);
+    shader.defines={...shader.defines,AB_STEAM_RECEIVER:1};
+    shader.vertexShader='varying vec3 abSteamWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+     vec4 abSteamPos=vec4(transformed,1.);
+     #ifdef USE_INSTANCING
+      abSteamPos=instanceMatrix*abSteamPos;
+     #endif
+     abSteamWorld=(modelMatrix*abSteamPos).xyz;
+     #include <project_vertex>`);
+    shader.fragmentShader=`varying vec3 abSteamWorld;
+     uniform vec4 abSteamClouds[${limit}],abSteamBounds;
+     uniform float abSteamWeights[${limit}];uniform int abSteamCount;uniform vec3 abSteamSun;
+     float abSteamTransmission(){
+      if(abSteamCount==0)return 1.;
+      vec2 p=abSteamWorld.xz-abSteamWorld.y*abSteamSun.xz/abSteamSun.y;
+      if(any(lessThan(p,abSteamBounds.xy))||any(greaterThan(p,abSteamBounds.zw)))return 1.;
+      float optical=0.;
+      for(int i=0;i<${limit};i++){
+       if(i>=abSteamCount)break;
+       vec4 cloud=abSteamClouds[i];
+       vec3 ray=cloud.xyz-abSteamWorld;
+       float along=dot(ray,abSteamSun);vec3 across=ray-abSteamSun*along;
+       float shell=1.-smoothstep(.20,1.,dot(across,across)/(cloud.w*cloud.w));
+       optical+=shell*smoothstep(0.,cloud.w,along)*abSteamWeights[i];
+      }
+      return exp(-optical);
+     }
+    `+shader.fragmentShader;
+   };
+   material.customProgramCacheKey=()=>key+':steam-transmission';
+   material.needsUpdate=true;
   }
-  c.shadowmap_pars_fragment=c.shadowmap_pars_fragment.replace(
-   'return step( compare, unpackRGBAToDepth( texture2D( depths, uv ) ) );',
-   'vec4 sampleDepth=texture2D(depths,uv); return 1.-sampleDepth.r*(1.-step(compare,unpackRGBAToDepth(vec4(0.,sampleDepth.yzw))));');
+  function begin(direction){
+   uniforms.abSteamCount.value=0;
+   if(direction==null||direction.y<.08)return;
+   sun.copy(direction);bounds.set(Infinity,Infinity,-Infinity,-Infinity);
+  }
+  function add(center,radius,opacity){
+   const i=uniforms.abSteamCount.value;
+   if(i>=limit||opacity<=.008)return;
+   const x=center.x-center.y*sun.x/sun.y,z=center.z-center.y*sun.z/sun.y;
+   const u=radius*Math.hypot(1,sun.x/sun.y),v=radius*Math.hypot(1,sun.z/sun.y);
+   clouds[i].set(center.x,center.y,center.z,radius);weights[i]=opacity*.70;
+   bounds.set(Math.min(bounds.x,x-u),Math.min(bounds.y,z-v),Math.max(bounds.z,x+u),Math.max(bounds.w,z+v));
+   uniforms.abSteamCount.value=i+1;
+  }
+  return {enable,begin,add,limit};
  }
- function create(THREE,scene,tunnel){
+ function create(THREE,scene,tunnel,shade){
   const puffs=Array.from({length:PUFF_CAPACITY},()=>({at:-Infinity,pos:new THREE.Vector3()}));
   const alpha=new THREE.InstancedBufferAttribute(new Float32Array(puffs.length),1).setUsage(THREE.DynamicDrawUsage);
   const white=new THREE.InstancedBufferAttribute(new Float32Array(puffs.length),1).setUsage(THREE.DynamicDrawUsage);
@@ -54,19 +112,11 @@
   };
   const plume=new THREE.InstancedMesh(geometry,material,puffs.length);
   plume.count=0;plume.frustumCulled=false;plume.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
-  depth.onBeforeCompile=shader=>{
-   shader.vertexShader='attribute float puffAlpha; varying float steamOpacity;\n'+shader.vertexShader.replace(
-    '#include <begin_vertex>','#include <begin_vertex>\nsteamOpacity=puffAlpha;');
-   shader.fragmentShader='varying float steamOpacity;\n'+shader.fragmentShader
-    .replace('gl_FragColor.r=1.;','')
-    .replace('gl_FragColor = packDepthToRGBA( fragCoordZ );',
-     'if(steamOpacity<.01)discard; gl_FragColor = packDepthToRGBA( fragCoordZ ); gl_FragColor.r=steamOpacity*.73;');
-  };
-  plume.customDepthMaterial=depth;plume.castShadow=true;scene.add(plume);
+  scene.add(plume);
   const dummy=new THREE.Object3D(),chimney=new THREE.Vector3(),eye=new THREE.Vector3(),tint=new THREE.Color(),order=[];
   let next=0,write=0,serial=0,previousAngle=null,turn=0;
-  const draw=(time,engine,speed,camera,angle)=>{
+  const draw=(time,engine,speed,camera,angle,sun)=>{
+   shade?.begin(sun);
    // The exhaust answers the cylinders, not a metronome. At a stop, the
    // fire still makes the occasional smaller plume through the blower.
    const before=Math.floor(turn*CHUFFS/TAU);
@@ -88,6 +138,10 @@
     if(!Number.isFinite(p.at)||time-p.at>=p.life)continue;
     p.depth=eye.dot(p.pos);order.push(p);
    }
+   const shadows=shade&&sun?.y>=.08?order.filter(p=>time-p.at>.18):[];
+   shadows.sort((a,b)=>a.at-b.at);
+   const count=Math.min(shadows.length,shade?.limit??0);
+   const selection=new Set(Array.from({length:count},(_,i)=>shadows[Math.floor((i+.5)*shadows.length/count)]));
    order.sort((a,b)=>b.depth-a.depth);
    let drawn=0;
    for(const p of order){
@@ -97,6 +151,7 @@
      p.pos.y+age*p.lift+.61*Math.sqrt(age),p.pos.z-age*.25+Math.cos(p.phase)*age*.24);
     dummy.rotation.set(p.phase+age*.43,p.phase*.69,p.phase*.36-age*.33);
     const look=appearance(age,p.life), stretch=Math.min(1,age/.35);
+    if(selection.has(p))shade.add(dummy.position,spread*1.22,look.opacity);
     const dissolve=1-smooth((age/p.life-.63)/.37)*.48;
     dummy.scale.set(spread*dissolve*(1+(p.width-1)*stretch),spread*dissolve*(1.27+(p.cloud?-.49:-.23)*stretch),spread*dissolve*(1+(.90-p.width)*stretch));dummy.updateMatrix();
     plume.setMatrixAt(drawn,dummy.matrix);
@@ -110,6 +165,6 @@
   draw.reset=()=>{for(const puff of puffs)puff.at=-Infinity;plume.count=0;next=0;previousAngle=null;turn=0;};
   return draw;
  }
- const api={create,installShadowOpacity,traits,expansion,appearance,PUFF_CAPACITY,MIN_INTERVAL,MAX_LIFE};
+ const api={create,transmission,traits,expansion,appearance,PUFF_CAPACITY,MIN_INTERVAL,MAX_LIFE};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnSteam=api;
 })(globalThis);

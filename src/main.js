@@ -18,7 +18,7 @@ const initialPreset=AlpenbahnGraphics.choose(mobile);
 let quality=perf.profile(initialPreset);
 let renderer;
 try {renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});} catch {q('assist').hidden=false;window.alpenbahnReady?.();return;}
-AlpenbahnSteam.installShadowOpacity(THREE);
+
 renderer.setClearColor(0xa6bbb3);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
 world.append(renderer.domElement);
@@ -222,19 +222,8 @@ const ballast=AlpenbahnBallast;
 const bedOnLand=ballast.grade(route,terrain.height,p=>tunnel.inside(p),terrain.waterAt,MAX_EARTHWORK);
 const ballastFinish=snow.collect(ballast.material(THREE),{amount:.42,slope:.48});
 const bedDeck=new THREE.MeshLambertMaterial({color:0x736855,side:THREE.DoubleSide});
-const bedTints=[0x8e8477,0x9a8f7e,0x857a6d,0x9c9285,0x908679].map(clr);
+const bedTints=[0xbab3a4,0xbfb8ab,0xb9b1a3,0xbeb9ad,0xbdb7a9].map(clr);
 const random=ballast.noise;
-const chipGeo=new THREE.IcosahedronGeometry(.63,0);
-const chipMat=snow.collect(new THREE.MeshLambertMaterial({color:0xffffff}),{amount:.42,slope:.48});
-const chipPalette=[0x88847b,0x9b958c,0x77736b,0xa7a093,0x92908b,0x716a62];
-// Distant stones are sub-pixel; the bed's original texture remains in all presets.
-const stoneBatches=[];
-let chips=[];
-function addChipBatch(){
- if(!chips.length)return;
- const mesh=batch(chipGeo,chipMat,chips,false);
- mesh.computeBoundingSphere();stoneBatches.push(mesh);chips=[];
-}
 function bedRow(i){
  const u=i/samples,center=route[i%samples],s=i%samples*length/samples;
  return ballast.profile(s,x=>{const p=loc(u,x);return height(p.x,p.z)-center.y;})
@@ -244,10 +233,6 @@ let ballastPos=[],ballastCol=[],deckPos=[],row=bedRow(0);
 for(let i=0;i<samples;i++){
  const next=bedRow(i+1);
  if(bedOnLand[i]){
-  for(const chip of ballast.chips(i)){
-   const [x,y,z]=ballast.point(row,next,chip.x,chip.t,[-1.58,-1.035,-.65,.62,1.035,1.58]);
-   chips.push([x,y+.006,z,chip.size,chip.height,chip.size*.86,chip.yaw,chipPalette[chip.color]]);
-  }
   for(let k=0;k<row.length-1;k++){
    const tone=bedTints[Math.floor(random(i*5+k)*bedTints.length)],shade=k===0||k===4?.85:1;
    for(const p of [row[k],next[k],row[k+1],row[k+1],next[k],next[k+1]]){
@@ -258,10 +243,15 @@ for(let i=0;i<samples;i++){
   const a=loc(i/samples,-1.05),b=loc(i/samples,1.05),c=loc((i+1)/samples,-1.05),d=loc((i+1)/samples,1.05);
   for(const p of [a,c,b,b,c,d])deckPos.push(p.x,p.y-.126,p.z);
  }
- if(i%32===31||i===samples-1)addChipBatch();
  if(i%128===127||i===samples-1){
   for(const [pos,col,finish] of [[ballastPos,ballastCol,ballastFinish],[deckPos,null,bedDeck]])if(pos.length){
-   const mesh=new THREE.Mesh(geometry(pos,col),finish);mesh.receiveShadow=true;scene.add(mesh);
+   const shape=geometry(pos,col);
+   if(finish===ballastFinish){
+    const uv=new Float32Array(pos.length/3*2);
+    for(let i=0,j=0;i<pos.length;i+=3){uv[j++]=pos[i]*.80;uv[j++]=pos[i+2]*.80;}
+    shape.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+   }
+   const mesh=new THREE.Mesh(shape,finish);mesh.receiveShadow=true;scene.add(mesh);
   }
   ballastPos=[];ballastCol=[];deckPos=[];
  }
@@ -661,7 +651,8 @@ for(const [i,vehicle] of vehicles.entries()){
  weldVehicle(vehicle);
 }
 const wet=AlpenbahnWet.create(THREE,scene,height,(x,z,y)=>dtrack(x,z)>2.35&&!terrain.waterAt(x,z,y)&&!tunnel.inside({x,z})&&!platformSite(x,z)&&!nearHouse(x,z),route,stock,vehicles,windowSill,lintel);
-const drawSteam=AlpenbahnSteam.create(THREE,scene,tunnel);
+const steamShade=AlpenbahnSteam.transmission(THREE);
+const drawSteam=AlpenbahnSteam.create(THREE,scene,tunnel,steamShade);
 let view=0,room=null;const seatLook=AlpenbahnLook.create();
 const names=['Außenansicht','Führerstand','Fenster links','Fenster rechts'];
 const cameraButton=q('camera-button');
@@ -985,12 +976,7 @@ function render(elapsed){
   animateWildlife(elapsed,sunAngle< -4,room?camera.position:guide,air);
  }
  village.update(elapsed,power,room?camera.position:guide);
- const stoneReach=61*camera.zoom*Math.sqrt(renderer.domElement.height/720);
- for(const mesh of stoneBatches){
-  const reach=stoneReach+mesh.boundingSphere.radius;
-  mesh.visible=mesh.boundingSphere.center.distanceToSquared(camera.position)<reach*reach;
- }
- drawSteam(elapsed,vehicles[0],speed,camera,crank);
+ drawSteam(elapsed,vehicles[0],speed,camera,crank,lighting.sunDirection);
  waterFx.capture(renderer,scene,camera,focus,elapsed,mobile,quality,Boolean(cabin||room));
  renderer.render(scene,camera);
 }
@@ -999,6 +985,7 @@ function frame(now){
  const dt=Math.min(.15,Math.max(0,(now-last)/1000));last=now;
  update(dt,throttle.step(dt,speedometer.held()));render((now-start)/1000);measureFps(performance.now());requestAnimationFrame(frame);
 }
+scene.traverse(o=>{if(o.isMesh&&o.receiveShadow)steamShade.enable(o.material);});
 await loadStep(96,'Licht, Schatten und das erste Bild werden vorbereitet …');
 update(0,throttle.state());render(0);
 if(renderErrors.size){

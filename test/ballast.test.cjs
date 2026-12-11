@@ -13,12 +13,11 @@ test('dry cuts get gravel; raised bridges, wet spans and tunnels retain their de
  const seq=[{x:0,y:.3,z:0},{x:1,y:.3,z:0},{x:2,y:.3,z:0},{x:3,y:.3,z:0},{x:4,y:.3,z:0}];
  assert.deepEqual(grade(seq,x=>x===1.5?-5:0,p=>p.x===4,x=>x===2.5,1.2),[true,false,false,false,false]);
 });
-test('individual gravel chips follow the bed and stay within the shoulders',()=>{
- const {chips,point}=require('../src/ballast');
- const stones=chips(91);
- assert.equal(stones.length,36);
- assert.deepEqual(stones,chips(91));
- assert.notDeepEqual(stones,chips(92));
- assert.ok(stones.every(s=>s.t>0&&s.t<1&&Math.abs(s.x)<1.32&&s.height>.05));
- assert.deepEqual(point([[-1,0,0],[1,1,0]],[[-1,0,4],[1,1,4]],0,.5,[-1,1]),[0,.5,2]);
+test('the gravel relief contains a range of heights and non-flat normals',()=>{
+ const {relief}=require('../src/ballast');
+ const {albedo,normals,heights}=relief(64,8);
+ assert.equal(heights.length,4096);assert.equal(albedo.length,16384);
+ assert.ok(Math.max(...heights)-Math.min(...heights)>.6);
+ assert.ok(new Set(normals.filter((_,i)=>i%4===0)).size>40);
+ assert.deepEqual(relief(64,8).normals,normals);
 });
