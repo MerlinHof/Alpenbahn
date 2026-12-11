@@ -43,7 +43,7 @@
   scene.add(plume);
   const dummy=new THREE.Object3D(),chimney=new THREE.Vector3(),eye=new THREE.Vector3(),tint=new THREE.Color(),order=[];
   let next=0,write=0,serial=0,previousAngle=null,turn=0;
-  return (time,engine,speed,camera,angle)=>{
+  const draw=(time,engine,speed,camera,angle)=>{
    // The exhaust answers the cylinders, not a metronome. At a stop, the
    // fire still makes the occasional smaller plume through the blower.
    const before=Math.floor(turn*CHUFFS/TAU);
@@ -84,6 +84,8 @@
    plume.count=drawn;
    if(drawn){plume.instanceMatrix.needsUpdate=true;plume.instanceColor.needsUpdate=true;alpha.needsUpdate=true;white.needsUpdate=true;}
   };
+  draw.reset=()=>{for(const puff of puffs)puff.at=-Infinity;plume.count=0;next=0;previousAngle=null;turn=0;};
+  return draw;
  }
  const api={create,traits,expansion,appearance,PUFF_CAPACITY,MIN_INTERVAL,MAX_LIFE};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnSteam=api;

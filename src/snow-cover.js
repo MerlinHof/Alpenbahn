@@ -30,12 +30,25 @@
      #endif
      snowWorld=${roof?'snowPoint.xyz':'(modelMatrix*snowPoint).xyz'};
      #include <project_vertex>`);
-    shader.fragmentShader='varying vec3 snowWorld; uniform float snowCover;\n'+shader.fragmentShader.replace('#include <lights_fragment_begin>',`
+    shader.fragmentShader=`varying vec3 snowWorld; uniform float snowCover;
+     float abSnowHash(vec2 p){
+      vec3 k=fract(vec3(p.xyx)*.1031);
+      k+=dot(k,k.yzx+33.33);
+      return fract((k.x+k.y)*k.z);
+     }
+     float abSnowNoise(vec2 p){
+      vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+      return mix(mix(abSnowHash(i),abSnowHash(i+vec2(1.,0.)),f.x),
+       mix(abSnowHash(i+vec2(0.,1.)),abSnowHash(i+1.),f.x),f.y);
+     }
+    `+shader.fragmentShader.replace('#include <lights_fragment_begin>',`
      if(snowCover>.001){
       float slopeUp=dot(normal,vec3(viewMatrix[1]));
       float settle=smoothstep(${slope.toFixed(3)},${Math.min(1,slope+.36).toFixed(3)},slopeUp);
       vec2 snowXZ=snowWorld.xz*${roof?'5.8':'1.'};
-      float drift=.5+.24*sin(dot(snowXZ,vec2(.34,.18)))+.16*sin(dot(snowXZ,vec2(.73,-.51)))+.10*sin(dot(snowXZ,vec2(1.16,.93)));
+      vec2 warp=vec2(abSnowNoise(snowXZ*.085+19.),abSnowNoise(snowXZ*.079-7.))-.5;
+      vec2 driftPoint=snowXZ+warp*8.;
+      float drift=.57*abSnowNoise(driftPoint*.14)+.30*abSnowNoise(driftPoint*.43+4.)+.13*abSnowNoise(snowXZ*1.1-9.);
       drift=mix(.5,drift,${grain.toFixed(3)});
       float depth=snowCover*1.34${roof?'':'+.09*clamp(snowWorld.y/100.,0.,1.)'};
       float frost=settle*smoothstep(drift*.71+.02,drift*.71+.24,depth)*${amount.toFixed(3)};

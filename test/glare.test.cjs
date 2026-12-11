@@ -1,10 +1,10 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {response}=require('../src/glare.js');
-test('headlights glare head-on but not from behind, and only while lit',()=>{
+test('headlight halo is softer and remains visible at oblique angles',()=>{
  const head=response('head',1,12,1);
- assert.ok(head.opacity>.85&&head.size>1);
- assert.equal(response('head',-.2,12,1).opacity,0);
+ assert.ok(head.opacity>.35&&head.opacity<.49&&head.size>1);
+ assert.ok(response('head',-.2,12,1).opacity>.18);
  assert.equal(response('head',1,12,0).opacity,0);
  assert.ok(response('head',1,86,1).opacity<head.opacity);
 });

@@ -102,7 +102,13 @@
       distance=wrap(distance+movement);speed=next;phase='cruise';
       return 0;
     }
-    return {state,step(dt,held){
+    return {state,seek(at){
+      if(!Number.isFinite(at))return state();
+      distance=wrap(at);speed=CRUISE;phase='cruise';profile=null;wasHeld=false;bypass=null;
+      const {gap,station}=nearest();
+      if(gap<CRUISE*BRAKE_SECONDS/2)bypass=station;
+      return state();
+    },step(dt,held){
       let left=Number.isFinite(dt)?Math.max(0,Math.min(.25,dt)):0;
       let released=wasHeld&&!held;wasHeld=held;
       while(left>1e-8){

@@ -51,3 +51,10 @@ test('train roof snowfall is independent, attached to the vehicle, and pauses in
  snow.update(271,{},20,true);
  assert.ok(roof.uniforms.snowCover.value<stored&&roof.uniforms.snowCover.value>.6);
 });
+test('the ground uses irregular multi-scale drift noise instead of repeating waves',()=>{
+ const material=create().collect(new THREE.MeshLambertMaterial());
+ const shader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader,fragmentShader:THREE.ShaderLib.lambert.fragmentShader};
+ material.onBeforeCompile(shader);
+ assert.match(shader.fragmentShader,/abSnowNoise\(driftPoint\*\.14\)/);
+ assert.doesNotMatch(shader.fragmentShader,/sin\(dot\(snowXZ/);
+});

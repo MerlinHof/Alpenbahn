@@ -62,13 +62,13 @@
  }
  function create(THREE,scene,camera,quality,button){
   let index=0,now=0,count=640;
-  const state=blend(),front=cycle(),rootCount=1420;
+  const state=blend(),front=cycle(),rootCount=6250;
   const wrap=(v,n)=>((v%n)+n)%n;
   const offsets=particleData(rootCount,randomFrom(771));
   function precipitation(snow){
    const stride=snow?3:6,g=new THREE.BufferGeometry(),data=new Float32Array(rootCount*stride);
    g.setAttribute('position',new THREE.BufferAttribute(data,3).setUsage(THREE.DynamicDrawUsage));
-   const mat=snow?new THREE.PointsMaterial({color:0xf9f6ec,size:.19,transparent:true,opacity:0,depthWrite:false}):
+   const mat=snow?new THREE.PointsMaterial({color:0xf9f6ec,size:.24,transparent:true,opacity:0,depthWrite:false}):
     new THREE.LineBasicMaterial({color:0xb8cdda,transparent:true,opacity:0,depthWrite:false});
    if(snow){
     const variations=new Float32Array(rootCount*3);
@@ -96,9 +96,9 @@
     mesh.visible=power>.003;
     if(!mesh.visible)return;
     const {x,y,z}=camera.position;
-    mat.opacity=power*(snow?.94:.41);
-    const n=snow?count:Math.floor(count*.69);
-    const width=snow?66:72,depth=snow?37:43,below=snow?13:16;
+    mat.opacity=power*(snow?1:.76);
+    const n=snow?count:Math.floor(count*.88);
+    const width=snow?58:64,depth=snow?28:32,below=snow?10:12;
     const breeze=snow?3.5*Math.sin(time*.26)+1.4*Math.sin(time*.79):0;
     for(let i=0;i<n;i++){
      const k=i*8,a=offsets[k],b=offsets[k+1],c=offsets[k+2],d=offsets[k+3],e=offsets[k+4],f=offsets[k+5],h=offsets[k+6],j=i*stride;
@@ -110,7 +110,7 @@
      const py=y+wrap(c*depth-time*fall-y+below,depth)-below;
      const pz=z+wrap(wz-z+width/2,width)-width/2;
      // Keep the particle's own attributes even while it's obscured by a cabin.
-     const hide=shelter&&(px-x)**2+(pz-z)**2<108;
+     const hide=shelter&&(px-x)**2+(pz-z)**2<17;
      data[j]=px;data[j+1]=hide?-10000:py;data[j+2]=pz;
      if(!snow){data[j+3]=px-.18;data[j+4]=data[j+1]+.74+d*.37;data[j+5]=pz+.071;}
     }
@@ -118,7 +118,7 @@
    };
   }
   const rain=precipitation(false),snow=precipitation(true);
-  function configure(q){count=q.pixels<600000?620:q.pixels<1000000?910:rootCount;}
+  function configure(q){count=q.pixels<600000?2900:q.pixels<1000000?4100:rootCount;}
   const path=button.querySelector('path');
   const label=button.querySelector('[data-weather-label]');
   function inform(){

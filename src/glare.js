@@ -8,13 +8,13 @@
   const head=kind==='head',tail=kind==='tail',strip=kind==='strip';
   const directed=head||tail,small=kind==='downlight';
   // Down-facing fixtures still glow when viewed across the platform.
-  const angle=directed?smooth(head?.24:0,head?.91:.70,alignment):
-   (kind==='platform'||small)?.23+.77*smooth(-.32,.68,alignment):1;
+  const angle=directed?.53+.47*smooth(-.20,.91,alignment):
+   (kind==='platform'||small)?.68+.32*smooth(-.32,.68,alignment):1;
   const scatter=clamp((air.fog||0)*.62+(air.rain||0)*.27+(air.snow||0)*.20,0,.75);
   const reach=head?74:tail?19:strip?23:small?35:kind==='platform'?58:40;
   const attenuation=1/(1+(distance/reach)**1.48);
-  const opacity=clamp(level,0,1)*angle*attenuation*(head?1:tail?.51:strip?.86:.97);
-  const size=(head?1.72:tail?.51:strip?.68:small?.63:kind==='platform'?1.56:1.04)*
+  const opacity=clamp(level,0,1)*angle*attenuation*(head?.47:tail?.51:strip?.86:.97);
+  const size=(head?1.25:tail?.51:strip?.68:small?.63:kind==='platform'?1.56:1.04)*
    Math.min(head?3.2:1.85,1+distance*.029)*(1+scatter*.85);
   return {opacity,size};
  }
@@ -23,11 +23,11 @@
   const ctx=canvas.getContext('2d'),image=ctx.createImageData(n,n);
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
    const u=(x+.5)/n*2-1,v=(y+.5)/n*2-1;
-   const r=Math.hypot(u,v),core=.98*Math.exp(-r*r/ .022),halo=.52*Math.exp(-r*r/.235);
+   const r=Math.hypot(u,v),core=.98*Math.exp(-r*r/ .022),halo=.62*Math.exp(-r*r/.174);
    const spokes=.095*Math.exp(-r*3.5)*Math.max(Math.exp(-v*v/.0013),Math.exp(-u*u/.0013));
    const i=(y*n+x)*4;
    image.data[i]=image.data[i+1]=image.data[i+2]=255;
-   image.data[i+3]=255*Math.min(1,(core+halo+spokes)*(1-smooth(.70,1,r)));
+   image.data[i+3]=255*Math.min(1,(core+halo+spokes)*(1-smooth(.53,.98,r)));
   }
   ctx.putImageData(image,0,0);
   const map=new THREE.CanvasTexture(canvas),sources=[],active=[],pool=[];
@@ -56,11 +56,14 @@
    const sprite=new THREE.Sprite(material);
    sprite.renderOrder=5;scene.add(sprite);pool.push(sprite);return sprite;
   }
-  function update(power,trainPower,headPower,air,mobile){
+  function update(power,trainPower,headPower,air,mobile,seated=null){
    active.length=0;
    camera.updateMatrixWorld();
    frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
    for(const s of sources){
+    // Coach light still illuminates through the actual apertures. Its
+    // optical halo is only composited from within that same carriage.
+    if(s.kind==='strip'&&s.parent!==seated)continue;
     const level=s.kind==='head'?headPower:s.moving?trainPower:power;
     if(level<=.001)continue;
     if(!s.moving&&s.parent){
@@ -80,16 +83,18 @@
      dot=dir.copy(aim).sub(point).normalize().dot(eye);
     }
     const {opacity,size}=response(s.kind,dot,dist,level,air);
-    if(opacity<.023)continue;
+    const far=s.kind==='head'?172:s.kind==='platform'?122:77;
+    const weight=(1-smooth(far*.66,far,dist))*smooth(.24,1.2,dist);
+    if(opacity*weight<.003)continue;
     bounds.center.copy(point);bounds.radius=Math.max(size,s.length)/2;
     if(!frustum.intersectsSphere(bounds))continue;
-    active.push({s,opacity,size,point:point.clone(),dist,score:opacity*size/dist});
+    active.push({s,opacity:opacity*weight,size,point:point.clone(),dist,score:opacity*weight*size/dist});
    }
    active.sort((a,b)=>b.score-a.score);
    const max=Math.min(active.length,mobile?17:28);
    for(let i=0;i<max;i++){
     const {s,opacity,size,point,dist}=active[i],sprite=acquire(i);
-    sprite.visible=true;sprite.material.opacity=opacity;sprite.material.color.setHex(s.color);
+    sprite.visible=true;sprite.material.depthTest=s.kind!=='strip';sprite.material.opacity=opacity;sprite.material.color.setHex(s.color);
     sprite.position.copy(point).lerp(camera.position,Math.min(.032/dist,.09));
     let width=size,rotation=0;
     if(s.length){

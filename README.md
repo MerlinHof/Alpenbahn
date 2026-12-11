@@ -15,6 +15,7 @@ Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/Me
 | Ziehen / mit einem Finger wischen | Um den Zug drehen |
 | Rechts-, Mittel- oder Umschalt-Ziehen | Bildausschnitt verschieben, weiterhin dem Zug folgen |
 | Scrollen / mit zwei Fingern zoomen | Abstand zum Zug ändern |
+| Auf die Streckenkarte tippen | Zur nächstgelegenen Stelle am Gleis springen |
 | Auf die Uhr klicken oder tippen | Eine Spielstunde vorspulen |
 | Wettersymbol anklicken | Wetter sofort wechseln; danach läuft der natürliche Wetterwechsel weiter |
 | Tacho gedrückt halten | Bis zu 250 km/h ohne Stationshalte; loslassen für Normalbetrieb |
@@ -23,7 +24,7 @@ Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/Me
 | Haus anklicken oder antippen | Möblierten Innenraum besuchen. Kamerataste oder Escape bringt dich zurück zum Zug. |
 | In einer Innenansicht ziehen oder mit zwei Fingern am Trackpad wischen | Den Blick am Sitzplatz drehen (auch mit den Pfeiltasten; Pos1 richtet ihn wieder aus) |
 
-Schneefall hinterlässt nach etwa 2½ Minuten eine Schneedecke auf Wiesen, Baumkronen, Felsen und Dächern. Sie bleibt beim Wetterwechsel liegen und taut anschließend langsam ab, bei Sonne oder Regen etwas schneller. Der Zug sammelt seinen eigenen Schnee; im Tunnel kommt keiner hinzu. Das Wetter wechselt im Laufe der Fahrt in zusammenhängenden Phasen. Ein Regen- oder Schneeschauer wird oft von Wolken oder Nebel angekündigt, aber nicht immer. Schnee ist morgens und nachts wahrscheinlicher.
+Schneefall hinterlässt nach etwa 2½ Minuten eine Schneedecke auf Wiesen, Baumkronen, Felsen und Dächern. Sie bleibt beim Wetterwechsel liegen und taut anschließend langsam ab, bei Sonne oder Regen etwas schneller. Der Zug sammelt seinen eigenen Schnee; im Tunnel kommt keiner hinzu. Das Wetter wechselt im Laufe der Fahrt in zusammenhängenden Phasen. Ein Regen- oder Schneeschauer wird oft von Wolken oder Nebel angekündigt, aber nicht immer. Schnee ist morgens und nachts wahrscheinlicher. Bei Regen bilden sich auf ebenen Stellen Pfützen, die langsam wieder trocknen. Regentropfen laufen an den Zugfenstern herunter.
 
 ## Licht und Kamera
 

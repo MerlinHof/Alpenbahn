@@ -546,6 +546,7 @@ for(let car=0;car<vehicles.length;car++){
  glare.add(vehicles[car],[0,car===0?1.900:band.y-.054,z],null,0xffdca2,'strip',car===0?1.34:stock[car].d-2*band.inset-.12);
 }
 for(const vehicle of vehicles)weldVehicle(vehicle);
+const wet=AlpenbahnWet.create(THREE,scene,height,(x,z,y)=>dtrack(x,z)>2.35&&!terrain.waterAt(x,z,y)&&!tunnel.inside({x,z})&&!platformSite(x,z)&&!nearHouse(x,z),route,stock,vehicles,windowSill,lintel);
 const drawSteam=AlpenbahnSteam.create(THREE,scene,tunnel);
 let view=0,room=null;const seatLook=AlpenbahnLook.create();
 const names=['Außenansicht','Führerstand','Fenster links','Fenster rechts'];
@@ -563,6 +564,12 @@ function setView(next,house=null){
 let azimuth=0,elevation=0,zoom=1,panX=0,panY=0,timeOffset=0;
 const guide=V(),desired=V(),look=V(),camPos=V(),trainDir=V(),offset=V();
 let initialized=false;
+const minimap=AlpenbahnMinimap.create(q('minimap'),extent,height,terrain.waterAt,route,
+ stops.map(s=>({...s,total:length})),u=>{
+  if(room)setView(0);
+  initialized=false;previousDistance=null;drawSteam.reset();
+  update(0,throttle.seek(u*length));
+ });
 q('clock-button').addEventListener('click',()=>{timeOffset=(timeOffset+AlpenbahnSolar.DAY_SECONDS/24)%AlpenbahnSolar.DAY_SECONDS;});
 const canvas=renderer.domElement;
 canvas.setAttribute('aria-label','Zugansicht. Ziehen zum Umschauen, Haus antippen zum Betreten.');
@@ -819,7 +826,9 @@ function render(elapsed){
  }
  head.emissiveIntensity=beam*2.35;
  headWasOn=headOn;
- glare.update(power,trainPower,beam,air,mobile);
+ glare.update(power,trainPower,beam,air,mobile,cabin?vehicles[cabin.car]:null);
+ wet.update(elapsed,air.rain,ambient,cabin,inTunnel);
+ minimap.update(elapsed,vehicles[0].position);
 
  aperture.update(vehicles,power,camera.position,guide,trainPower);
  interior.illuminate(cabin,trainPower,elapsed);
