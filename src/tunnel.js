@@ -105,6 +105,10 @@
    }
    return a;
   }
+  function focusWeight(d){
+   return bores.reduce((a,b)=>Math.max(a,
+    smooth((d-b.start+6)/28)*smooth((b.end-d+6)/28)),0);
+  }
   function approach(d){
    if(d===null)return 0;
    return bores.reduce((a,b)=>Math.max(a,1-smooth(Math.min(Math.abs(d-b.start),Math.abs(d-b.end))/26)),0);
@@ -172,7 +176,7 @@
    return t*t*(3-2*t);
   }
   const overlaps=box=>bores.some(({bounds:{min,max}})=>box.min.x<max.x+PAD&&box.max.x>min.x-PAD&&box.min.z<max.z+PAD&&box.max.z>min.z-PAD);
-  return {clip,build,inside,approaching,overlaps,bores,portalCut,cover,approach};
+  return {clip,build,inside,approaching,overlaps,bores,portalCut,cover,approach,focusWeight};
  }
  const api={create,spans};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnTunnel=api;

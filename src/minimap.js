@@ -86,7 +86,7 @@
   const panel=canvas.parentElement,close=panel.querySelector('#map-close');
   let expanded=false;
   function show(open){
-   expanded=open;panel.classList.toggle('expanded',open);close.hidden=!open;
+   expanded=open;selected=-1;train.material.color.setHex(0xd66a48);panel.classList.toggle('expanded',open);close.hidden=!open;
    canvas.setAttribute('aria-expanded',String(open));
    canvas.setAttribute('aria-label',open?'Streckenkarte. Ziehen zum Drehen, tippen oder Pfeiltasten zum Springen.':'Streckenkarte öffnen');
    canvas.title=open?'Ziehen zum Drehen · tippen zum Springen':'Streckenkarte öffnen';
@@ -101,7 +101,8 @@
   function draw(){
    camera.position.set(Math.sin(az)*Math.cos(pitch)*4,Math.sin(pitch)*4,Math.cos(az)*Math.cos(pitch)*4);
    camera.lookAt(0,.01,0);camera.updateMatrixWorld();
-   if(last)train.position.copy(project(last,.055));
+   const point=expanded&&selected>=0?route[Math.round(stops[selected].at/stops[selected].total*route.length)%route.length]:last;
+   if(point)train.position.copy(project(point,.055));
    renderer.render(scene,camera);dirty=false;
   }
   canvas.addEventListener('pointerdown',e=>{
@@ -135,9 +136,10 @@
     const delta=e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1;
     selected=selected<0?(delta<0?stops.length-1:0):(selected+delta+stops.length)%stops.length;
     train.material.color.setHex(0xf3a06a);train.position.copy(project(route[Math.round(stops[selected].at/stops[selected].total*route.length)%route.length],.055));
-    jump(stops[selected].at/stops[selected].total);show(false);return;
+    // Arrow keys choose a station without moving the real train.
+    dirty=true;return;
    }
-   if(selected<0)selected=0;
+   if(selected<0)return;
    jump(stops[selected].at/stops[selected].total);show(false);
   });
   return {update(time,p,elevation=30,air={}){

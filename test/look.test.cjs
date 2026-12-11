@@ -79,3 +79,34 @@ test('a seated camera can turn past the rear and continue around repeatedly',()=
   }
  }
 });
+test('a touch landmark follows the finger in the exterior and every seated view',()=>{
+ const THREE=require('../vendor/three.min.js'),{aimFromSeat,orbitDelta}=require('../src/look.js');
+ const camera=new THREE.PerspectiveCamera(51,1.5,.1,1100),car=new THREE.Group(),V=(...v)=>new THREE.Vector3(...v);
+ const project=p=>{camera.updateMatrixWorld(true);return p.clone().project(camera);};
+ function outside(dx,dy){
+  const [a,e]=orbitDelta(dx,dy,'touch'),b=.24+e;
+  camera.position.set(Math.sin(a)*Math.cos(b)*75,Math.sin(b)*75,Math.cos(a)*Math.cos(b)*75);
+  camera.lookAt(V(0,0,0));
+ }
+ const outsideLand=V(0,0,-400);
+ const points=[[[-.68,1.67,-1.72],[-.99,1.65,2.81]],[[.38,1.43,.39],[1.45,1.33,.75]],
+  [[-.38,1.43,.39],[-1.45,1.33,.75]]];
+ const seated=points.map(([e,a])=>{
+  const eye=V(...e),dir=V(...a).sub(eye),view=create(),target=V();
+  return {land:eye.clone().addScaledVector(dir.clone().normalize(),400),draw(dx,dy){
+   view.reset();view.drag(dx,dy,450,false,'touch');
+   aimFromSeat(camera,car,eye,V(...view.direction(1,dir.x,dir.y,dir.z)),target);
+  }};
+ });
+ for(const {land,draw} of [{land:outsideLand,draw:outside},...seated]){
+  draw(0,0);const center=project(land);
+  draw(30,0);assert.ok(project(land).x>center.x);
+  draw(0,30);assert.ok(project(land).y<center.y);
+ }
+});
+
+test('mouse orbit retains the established input signs',()=>{
+ const {orbitDelta}=require('../src/look.js');
+ assert.deepEqual(orbitDelta(100,50,'mouse'),[-.6,.2]);
+ assert.deepEqual(orbitDelta(100,50,'touch'),[.6,-.2]);
+});

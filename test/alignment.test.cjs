@@ -137,3 +137,13 @@ test('Spiegelalp is on a clear terrace, and neither portal approach hides a sche
   assert.ok(terrain.height(p.x,p.z)-p.y>4.2);
  }
 });
+
+test('the outside camera rises and returns gradually at both long-tunnel portals',()=>{
+ const length=trace.getLength(),t=require('../src/tunnel').create(THREE,trace,length,map.tunnels,terrain);
+ const {start,end}=t.bores.find(b=>b.name==='Spiegelgrat');
+ assert.equal(t.focusWeight(start-6),0);
+ assert.equal(t.focusWeight(start+25),1);
+ assert.equal(t.focusWeight(end-25),1);
+ assert.equal(t.focusWeight(end+6),0);
+ assert.ok(t.focusWeight(start-1)<t.focusWeight(start+6));
+});

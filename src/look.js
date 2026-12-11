@@ -26,12 +26,18 @@
    }
   };
  }
+ // A touch drag moves the scene with the finger in both camera modes.
+ // Desktop retains its established orbit convention.
+ function orbitDelta(dx,dy,pointerType){
+  const sign=pointerType==='touch'?-1:1;
+  return [-dx*.006*sign,dy*.004*sign];
+ }
  // Input eye and direction remain in carriage space; Three mutates vectors
  // passed to localToWorld, so transform only the camera and target outputs.
  function aimFromSeat(camera,car,eye,direction,target){
   car.localToWorld(camera.position.copy(eye));
   camera.lookAt(car.localToWorld(target.copy(eye).add(direction)));
  }
- const api={create,aimFromSeat};
+ const api={create,aimFromSeat,orbitDelta};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnLook=api;
 })(globalThis);
