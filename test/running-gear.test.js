@@ -63,9 +63,16 @@ test('both wheel types meet the rail crown and coach phase follows distance',()=
  assert.ok(Math.min(...RAIL_PROFILE.map(p=>p[1]))<0);
  assert.ok(Math.abs(advance(0,COACH_RADIUS*Math.PI/2,COACH_RADIUS)-Math.PI/2)<1e-10);
 });
-test('steam uses the normal shadow pass without a custom depth shader',()=>{
+test('steam writes opacity into the normal shadow map',()=>{
  const THREE=require('../vendor/three.min.js'),scene=new THREE.Scene();
  require('../src/steam').create(THREE,scene,{inside:()=>false});
  assert.equal(scene.children[0].castShadow,true);
- assert.equal(scene.children[0].customDepthMaterial,undefined);
+ const shader={vertexShader:'#include <begin_vertex>',fragmentShader:'gl_FragColor = packDepthToRGBA( fragCoordZ );'};
+ scene.children[0].customDepthMaterial.onBeforeCompile(shader);
+ assert.match(shader.vertexShader,/steamOpacity=puffAlpha/);
+ assert.match(shader.fragmentShader,/gl_FragColor.r=steamOpacity/);
+ const copy={...THREE.ShaderChunk},lib=Object.fromEntries(['depth','distanceRGBA'].map(k=>[k,{...THREE.ShaderLib[k]}]));
+ require('../src/steam').installShadowOpacity({ShaderChunk:copy,ShaderLib:lib});
+ assert.match(copy.shadowmap_pars_fragment,/sampleDepth.r\*/);
+ assert.match(lib.depth.fragmentShader,/gl_FragColor.r=1/);
 });

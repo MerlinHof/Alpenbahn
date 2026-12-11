@@ -32,7 +32,7 @@ test('the rounded relief retains map corners and rejects taps outside its footpr
 test('expanded relief preserves the whole map across aspect ratios and azimuths',()=>{
  const {boundary,fitRelief}=require('../src/minimap');
  for(const aspect of [.66,1.12,1.23,1.64])for(const az of [-1.4,-.645,0,.78,2.4])for(const pitch of [.53,1.05,1.51]){
-  const frame=fitRelief(aspect,az,pitch);
+  const frame=fitRelief(aspect);
   assert.ok(Math.abs(frame.x/frame.y-aspect)<1e-12);
   for(let i=0;i<96;i++){
    const [x,t]=boundary(i*Math.PI/48),z=t*.865;
@@ -44,7 +44,7 @@ test('expanded relief preserves the whole map across aspect ratios and azimuths'
 });
 test('dragging the map never changes its projection scale, and opening uses uniform scale',()=>{
  const {fitRelief,entryTransform}=require('../src/minimap');
- assert.deepEqual(fitRelief(1.23,0,.53),fitRelief(1.23,1.25,1.51));
+ assert.deepEqual(fitRelief(1.23),fitRelief(1.23,1));
  assert.equal(entryTransform({left:8,top:60,width:120,height:100},
   {left:20,top:100,width:400,height:300}),'translate(-152px,-140px) scale(0.3)');
 });
@@ -52,4 +52,12 @@ test('relief exaggeration is halved without moving the datum',()=>{
  const {reliefHeight}=require('../src/minimap');
  assert.equal(reliefHeight(0),.037);
  assert.ok(Math.abs((reliefHeight(200)-reliefHeight(0))-.205)<1e-10);
+});
+test('expanded-camera magnification scales both projection axes equally',()=>{
+ const {fitRelief}=require('../src/minimap');
+ for(const a of [.45,1,1.65,2.4]){
+  const standard=fitRelief(a),larger=fitRelief(a,1.48);
+  assert.ok(Math.abs(standard.x/larger.x-1.48)<1e-10);
+  assert.ok(Math.abs(standard.y/larger.y-1.48)<1e-10);
+ }
 });

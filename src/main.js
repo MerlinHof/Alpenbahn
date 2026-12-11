@@ -18,6 +18,7 @@ const initialPreset=AlpenbahnGraphics.choose(mobile);
 let quality=perf.profile(initialPreset);
 let renderer;
 try {renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});} catch {q('assist').hidden=false;window.alpenbahnReady?.();return;}
+AlpenbahnSteam.installShadowOpacity(THREE);
 renderer.setClearColor(0xa6bbb3);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
 world.append(renderer.domElement);
@@ -215,24 +216,41 @@ function chunked(geo,material,items,shadow=true,cell=64){
  }
  return [...bins.values()].map(items=>batch(geo,material,items,shadow));
 }
-function strip(offset,width,y,color){
- const material=new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide});
- const exposed=offset?material:snow.collect(new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide}),{amount:.48,slope:.60});
- let covered=[],open=[];
- for(let i=0;i<samples;i++){
-  const u=i/samples,v=(i+1)/samples;
-  const [a,b,c,d]=[loc(u,offset-width/2),loc(u,offset+width/2),loc(v,offset-width/2),loc(v,offset+width/2)];
-  const pos=offset||tunnel.inside(route[i])?covered:open;
-  for(const p of [a,b,c,b,d,c])pos.push(p.x,p.y+y,p.z);
-  if(i%100===99||i===samples-1){
-   for(const [vertices,finish] of [[covered,material],[open,exposed]])if(vertices.length){
-    const m=new THREE.Mesh(geometry(vertices),finish);m.receiveShadow=true;scene.add(m);
-   }
-   covered=[];open=[];
-  }
- }
+// The cross-section stays just below the sleepers; its shoulders taper
+// into the actual rendered terrain. Bridges and bores keep their own decks.
+const ballast=AlpenbahnBallast;
+const bedOnLand=ballast.grade(route,terrain.height,p=>tunnel.inside(p),terrain.waterAt,MAX_EARTHWORK);
+const ballastFinish=snow.collect(ballast.material(THREE),{amount:.42,slope:.48});
+const bedDeck=new THREE.MeshLambertMaterial({color:0x736855,side:THREE.DoubleSide});
+const bedTints=[0x8e8477,0x9a8f7e,0x857a6d,0x9c9285,0x908679].map(clr);
+const random=ballast.noise;
+function bedRow(i){
+ const u=i/samples,center=route[i%samples],s=i%samples*length/samples;
+ return ballast.profile(s,x=>{const p=loc(u,x);return height(p.x,p.z)-center.y;})
+  .map(([x,y])=>{const p=loc(u,x);return [p.x,p.y+y,p.z];});
 }
-strip(0,2.12,-.14,0x6d6251);strip(0,1.82,-.119,0x807460);
+let ballastPos=[],ballastCol=[],deckPos=[],row=bedRow(0);
+for(let i=0;i<samples;i++){
+ const next=bedRow(i+1);
+ if(bedOnLand[i]){
+  for(let k=0;k<row.length-1;k++){
+   const tone=bedTints[Math.floor(random(i*5+k)*bedTints.length)],shade=k===0||k===4?.85:1;
+   for(const p of [row[k],next[k],row[k+1],row[k+1],next[k],next[k+1]]){
+    ballastPos.push(...p);ballastCol.push(tone.r*shade,tone.g*shade,tone.b*shade);
+   }
+  }
+ }else{
+  const a=loc(i/samples,-1.05),b=loc(i/samples,1.05),c=loc((i+1)/samples,-1.05),d=loc((i+1)/samples,1.05);
+  for(const p of [a,c,b,b,c,d])deckPos.push(p.x,p.y-.126,p.z);
+ }
+ if(i%128===127||i===samples-1){
+  for(const [pos,col,finish] of [[ballastPos,ballastCol,ballastFinish],[deckPos,null,bedDeck]])if(pos.length){
+   const mesh=new THREE.Mesh(geometry(pos,col),finish);mesh.receiveShadow=true;scene.add(mesh);
+  }
+  ballastPos=[];ballastCol=[];deckPos=[];
+ }
+ row=next;
+}
 const ties=[];for(let s=0;s<length;s+=1.17){const p=loc(s/length),t=track.getTangentAt(s/length);ties.push([p.x,p.y-.045,p.z,1.86,.13,.20,Math.atan2(t.x,t.z),rand()<.25?0x736047:0x5c4c3b]);}
 chunked(boxGeo,mat(0xffffff),ties,false);
 const railProfile=AlpenbahnGear.RAIL_PROFILE;

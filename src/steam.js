@@ -24,6 +24,21 @@
   // lighting pick out the facets before the cloud fades away.
   return {opacity:1-smooth((progress-.06)/.94), white:1-smooth((progress-.06)/.28)};
  }
+ // The shadow map already stores packed depth in RGBA. The least
+ // significant byte is expendable; use it for the nearest caster's opacity.
+ // All ordinary surfaces remain opaque, with 24 bits of packed depth.
+ function installShadowOpacity(THREE){
+  const c=THREE.ShaderChunk;
+  for(const name of ['depth','distanceRGBA']){
+   const shader=THREE.ShaderLib[name];
+   shader.fragmentShader=shader.fragmentShader.replace(
+    /(gl_FragColor\s*=\s*packDepthToRGBA\([^;]+;)/,
+    '$1 gl_FragColor.r=1.;');
+  }
+  c.shadowmap_pars_fragment=c.shadowmap_pars_fragment.replace(
+   'return step( compare, unpackRGBAToDepth( texture2D( depths, uv ) ) );',
+   'vec4 sampleDepth=texture2D(depths,uv); return 1.-sampleDepth.r*(1.-step(compare,unpackRGBAToDepth(vec4(0.,sampleDepth.yzw))));');
+ }
  function create(THREE,scene,tunnel){
   const puffs=Array.from({length:PUFF_CAPACITY},()=>({at:-Infinity,pos:new THREE.Vector3()}));
   const alpha=new THREE.InstancedBufferAttribute(new Float32Array(puffs.length),1).setUsage(THREE.DynamicDrawUsage);
@@ -39,7 +54,15 @@
   };
   const plume=new THREE.InstancedMesh(geometry,material,puffs.length);
   plume.count=0;plume.frustumCulled=false;plume.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  plume.castShadow=true;scene.add(plume);
+  const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
+  depth.onBeforeCompile=shader=>{
+   shader.vertexShader='attribute float puffAlpha; varying float steamOpacity;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>','#include <begin_vertex>\nsteamOpacity=puffAlpha;');
+   shader.fragmentShader='varying float steamOpacity;\n'+shader.fragmentShader.replace(
+    'gl_FragColor = packDepthToRGBA( fragCoordZ );',
+    'if(steamOpacity<.01)discard; gl_FragColor = packDepthToRGBA( fragCoordZ ); gl_FragColor.r=steamOpacity;');
+  };
+  plume.customDepthMaterial=depth;plume.castShadow=true;scene.add(plume);
   const dummy=new THREE.Object3D(),chimney=new THREE.Vector3(),eye=new THREE.Vector3(),tint=new THREE.Color(),order=[];
   let next=0,write=0,serial=0,previousAngle=null,turn=0;
   const draw=(time,engine,speed,camera,angle)=>{
@@ -86,6 +109,6 @@
   draw.reset=()=>{for(const puff of puffs)puff.at=-Infinity;plume.count=0;next=0;previousAngle=null;turn=0;};
   return draw;
  }
- const api={create,traits,expansion,appearance,PUFF_CAPACITY,MIN_INTERVAL,MAX_LIFE};
+ const api={create,installShadowOpacity,traits,expansion,appearance,PUFF_CAPACITY,MIN_INTERVAL,MAX_LIFE};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnSteam=api;
 })(globalThis);

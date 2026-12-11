@@ -20,8 +20,8 @@
  // Use a single world-to-pixel scale for the entire drag. The reference
  // radius circumscribes the relief at every azimuth; only the view rotates.
  const reliefRadius=Math.hypot(1,.865)*2**(-1/6);
- function fitRelief(aspect){
-  const y=Math.max(reliefRadius+.075,(reliefRadius+.018)/aspect)*1.012;
+ function fitRelief(aspect,detail=1){
+  const y=Math.max(reliefRadius+.075,(reliefRadius+.018)/aspect)*1.012/detail;
   return {x:y*aspect,y,center:.075};
  }
  function entryTransform(from,to){
@@ -199,9 +199,13 @@
     animation.onfinish=()=>{animation.cancel();animation=null;veil?.cancel();veil=null;setCompact();};
    }else setCompact();
   }
+  // Enlarge the inhabited railway rather than padding to the farthest
+  // decorative peak. Guarantee every stop stays in view at any rotation.
+  const extentOfRoute=Math.max(...line.map(p=>Math.hypot(p.x,p.z)));
+  const mapScale=Math.min(1.48,reliefRadius/(extentOfRoute+.044));
   let aspect=230/205;
   function fitCamera(){
-   const fit=expanded?fitRelief(aspect):{x:1.42,y:1.42/aspect,center:0};
+   const fit=expanded?fitRelief(aspect,mapScale):{x:1.42,y:1.42/aspect,center:0};
    Object.assign(camera,{left:-fit.x,right:fit.x,top:fit.center+fit.y,bottom:fit.center-fit.y});camera.updateProjectionMatrix();
   }
   function resize(){
