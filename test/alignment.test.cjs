@@ -102,3 +102,13 @@ test('Seebrugg is in the valley and trains take a level bore through the mountai
  for(const d of [start-3,start,end,end+3])assert.ok(renderer.portalCut(d)>.99);
  for(const d of [start-14,start+3,end-3,end+14])assert.equal(renderer.portalCut(d),0);
 });
+
+test('Silbersee has a long supported railway crossing at a safe water clearance',()=>{
+ const {greatLake}=map, length=trace.getLength();
+ let wet=0,clearance=Infinity;
+ for(let d=0;d<length;d+=.6){
+  const p=trace.getPointAt(d/length);
+  if(terrain.waterAt(p.x,p.z)===greatLake){wet+=.6;clearance=Math.min(clearance,p.y-greatLake.y);}
+ }
+ assert.ok(wet>210&&clearance>1.3);
+});

@@ -153,20 +153,14 @@ function ground(){
 }
 function geometry(pos,col){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));if(col)g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();return g;}
 ground();
+const waterFx=AlpenbahnWater.create(THREE);
 for(const lake of lakes){
- // Subdivide for vertex lighting, with no texture and no per-face colors.
- // The perimeter of the rectangular mesh is buried under the hills.
  const g=new THREE.PlaneGeometry(lake.rx*2.7,lake.rz*2.7,24,24);g.rotateX(-Math.PI/2);
- const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:lake.color}));
+ const m=new THREE.Mesh(g,waterFx.material(lake.color));
  m.position.set(lake.x,lake.y,lake.z);m.receiveShadow=true;scene.add(m);
 }
 for(const stream of streams){
- const pos=[];
- for(let z=stream.from;z<stream.to;z+=2){
-  const next=Math.min(z+2,stream.to),row=(t,f)=>[stream.x(t)+f*stream.width*1.14,stream.y(t),t];
-  const a=row(z,-1),b=row(z,1),c=row(next,-1),d=row(next,1);pos.push(...a,...c,...b,...c,...d,...b);
- }
- const m=new THREE.Mesh(geometry(pos),new THREE.MeshLambertMaterial({color:0x648f94,side:THREE.DoubleSide}));
+ const m=new THREE.Mesh(geometry(AlpenbahnWater.ribbon(stream,height)),waterFx.material(0x648f94));
  m.receiveShadow=true;scene.add(m);
 }
 
@@ -229,7 +223,7 @@ chunked(boxGeo,mat(0xffffff),ties,false);strip(.59,.105,.093,0xaaa79a);strip(-.5
 // Keep the stone lake viaduct, and span smaller dry hollows with open timber
 // supports rather than changing the relief to prop up the ballast.
 const deck=mat(0x7d786b),stone=mat(0x9a8f7e),cap=mat(0xab9c83),timber=mat(0x715741);
-const supports=[], woodDeck=[],woodRails=[],woodPiers=[];
+const supports=[], woodDeck=[],woodRails=[],woodPiers=[],lakeDeck=[],lakeRails=[],lakePiers=[],lakeCaps=[];
 for(let i=0;i<route.length;i+=2){
  const a=route[i],b=route[(i+2)%samples];
  const x=(a.x+b.x)/2,z=(a.z+b.z)/2,y=(a.y+b.y)/2,bottom=terrain.height(x,z);
@@ -242,16 +236,23 @@ for(let i=0;i<route.length;i+=2){
   supports.push([x,(bodyBottom+y-.152)/2,z,1.93,Math.max(.05,y-.152-bodyBottom),d+.09,angle,0x897d66]);
   continue;
  }
- const overLake=!!wet?.bridge;
- if(overLake){const obj=box(scene,deck,x,y-.285,z,2.50,.28,d+.055);obj.rotation.y=angle;}
+ const longBridge=wet===AlpenbahnRoute.greatLake||(x>824&&x<934&&z>290&&z<469&&gap>1.3);
+ const overLake=longBridge||!!wet?.bridge;
+ if(longBridge)lakeDeck.push([x,y-.38,z,2.52,.46,d+.08,angle]);
+ else if(overLake){const obj=box(scene,deck,x,y-.285,z,2.50,.28,d+.055);obj.rotation.y=angle;}
  else woodDeck.push([x,y-.285,z,2.50,.28,d+.055,angle]);
  for(const side of [-1,1]){
   const railX=x+side*Math.cos(angle)*1.15,railZ=z-side*Math.sin(angle)*1.15;
-  if(overLake){const rail=box(scene,cap,railX,y-.058,railZ,.135,.18,d+.065);rail.rotation.y=angle;}
+  if(longBridge)lakeRails.push([railX,y-.070,railZ,.13,.19,d+.075,angle]);
+  else if(overLake){const rail=box(scene,cap,railX,y-.058,railZ,.135,.18,d+.065);rail.rotation.y=angle;}
   else woodRails.push([railX,y-.058,railZ,.135,.18,d+.065,angle]);
  }
- if(i%(overLake?10:4)===0){
-  if(overLake){
+ if(i%(longBridge?18:overLake?10:4)===0){
+  if(longBridge){
+   const base=height(x,z)-.23,top=y-.60;
+   lakePiers.push([x,(base+top)/2,z,1.57,top-base,1.13,angle]);
+   lakeCaps.push([x,y-.58,z,2.31,.27,1.65,angle]);
+  }else if(overLake){
    const pier=box(scene,stone,x,(bottom+y-.40)/2,z,1.76,y-.4-bottom,.80);pier.rotation.y=angle;
    const capital=box(scene,cap,x,y-.49,z,2.15,.22,1.14);capital.rotation.y=angle;
   }else{
@@ -263,6 +264,7 @@ for(let i=0;i<route.length;i+=2){
  }
 }
 chunked(boxGeo,mat(0xffffff),supports);
+for(const [pieces,material] of [[lakeDeck,deck],[lakeRails,cap],[lakePiers,stone],[lakeCaps,cap]])chunked(boxGeo,material,pieces);
 for(const pieces of [woodDeck,woodRails,woodPiers])chunked(boxGeo,timber,pieces);
 tunnel.build(scene,geometry,mat,box,loc);
 const village=AlpenbahnVillage.create({THREE,scene,height,terrain,lakes,dtrack,platformSite,stops,length,loc,mat,box,geometry,batch,snow,registerHouse:aperture.registerHouse,registerGlare:glare.add});
@@ -409,7 +411,7 @@ function windowBand(car,material,w,d,windows,loco){
  const shell=new THREE.Mesh(geometry(vertices),material);shell.castShadow=true;shell.receiveShadow=true;car.add(shell);
 
 }
-snow.collect(roof,{amount:.94,grain:.61,layer:"train"});
+
 const vehicles=[], liningStripe=mat(0xcfaa76), roofEdge=mat(0x773b31), folds=mat(0x853b32), hub=mat(0x827363);
 const coal=mat(0x32443e), iron=mat(0x454947), brass=mat(0xc5a36d), brick=mat(0x9f4d39);
 let animateGear,previousDistance=null,crank=0;
@@ -520,8 +522,9 @@ for(const [i,{w,d,windows}] of stock.entries()){
  }
  windowBand(car,material,w,d,windows,false);
  body(car,chamfer(w+.04,d+.045,.27),roofEdge,ceiling,.075);
- body(car,chamfer(w-.02,d-.05,.28),roof,ceiling+.076,.076);
- body(car,chamfer(w-.33,d-.18,.29),roof,ceiling+.153,.075);
+ const frostedRoof=snow.collect(mat(roof.color),{amount:.94,grain:.79,layer:"train",vehicle:i});
+ body(car,chamfer(w-.02,d-.05,.28),frostedRoof,ceiling+.076,.076);
+ body(car,chamfer(w-.33,d-.18,.29),frostedRoof,ceiling+.153,.075);
  for(const side of [-1,1]){
   const x=side*(w/2+.044);
   for(const z of windows){
@@ -651,8 +654,8 @@ function update(dt,ride){
  }
  desired.copy(surfaceFocus).add(offset);
  desired.y=Math.max(desired.y,height(desired.x,desired.z)+6);
- // Portrait framing should not strand the following camera behind a ridge.
- if(compact)for(let i=2;i<=10;i++){
+ // Keep the following camera above intervening ridges at every screen size.
+ for(let i=2;i<=10;i++){
   const t=i/11, x=mix(surfaceFocus.x,desired.x,t),z=mix(surfaceFocus.z,desired.z,t);
   const ceiling=height(x,z)+1.4;
   desired.y=Math.max(desired.y,surfaceFocus.y+(ceiling-surfaceFocus.y)/t);
@@ -831,10 +834,11 @@ function render(elapsed){
  const cabin=interior.views[view];
  const focus=room?camera.position:cabin?shadowFocus.copy(vehicles[cabin.car].position).setY(vehicles[cabin.car].position.y+1):guide;
  const inTunnel=tunnel.inside(vehicles[0].position);
- const viewerInTunnel=tunnel.inside(camera.position);
+ const viewerInTunnel=tunnel.inside(camera.position,true);
  const air=weather.update(elapsed,viewerInTunnel?'tunnel':Boolean(cabin||room),AlpenbahnSolar.clockAt(solarTime));
  const sunAngle=lighting.update(solarTime,focus,Boolean(cabin||room),air);
- snow.update(elapsed,air,sunAngle,inTunnel);
+ lighting.reflect(waterFx,elapsed);
+ snow.update(elapsed,air,sunAngle,i=>tunnel.inside(vehicles[i].position));
  const ambient=ambientBrightness(sunAngle,air);
  const power=lightFade(ambient,elapsed);
  const trainPower=trainFade(inTunnel?0:ambient,elapsed);

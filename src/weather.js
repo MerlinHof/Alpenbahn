@@ -26,25 +26,29 @@
  }
  // Weather follows fronts rather than jumping between unrelated states.
  // Fog can precede a front or form on a cool morning, but isn't mandatory.
+ const isMorning=hour=>hour>=5&&hour<11;
+ function nextMode(index,hour,r){
+  const morning=isMorning(hour),night=hour>=20||hour<5,cold=night||hour<11;
+  if(morning&&index!==0&&r<.79)return 0;
+  if(index===0)return r<(morning?.86:night?.41:.52)?0:r<(morning?.94:night?.86:.95)?1:2;
+  if(index===1)return r<.34?0:r<.46?2:r<(cold?.76:.91)?3:4;
+  if(index===2)return r<.51?0:r<.64?1:r<(cold?.81:.93)?3:4;
+  if(index===3)return r<.55?0:cold&&r>.87?4:1;
+  return r<.58?0:r<.68?2:1;
+ }
  function cycle(random=Math.random){
-  let index=0, next=190;
-  const night=hour=>hour>=20||hour<9;
+  let index=0,next=190,lockedUntil=0,wasMorning=false;
   return {step(time,hour){
+   const morning=isMorning(hour),dawn=morning&&!wasMorning;wasMorning=morning;
+   if(dawn&&index!==0&&time>=lockedUntil)next=Math.min(next,time+8+random()*18);
    if(time<next)return null;
-   const r=random(),cold=night(hour)||hour<11;
-   index=[
-    ()=>night(hour)&&r<.28?2:1,                 // clear → cloud or morning mist
-    ()=>r<.20?0:r<.37?2:r<(cold?.75:.91)?3:4, // overcast → mixed outlook
-    ()=>r<.27?0:r<.49?1:r<(cold?.66:.87)?3:4, // fog → lift, rain or snow
-    ()=>cold&&r<.19?4:1,                      // rain → snow or cloud
-    ()=>r<.16?2:1                              // snow → lingering fog or cloud
-   ][index]();
-   next=time+([150,77,64,100,175][index])+random()*[190,85,80,150,155][index];
-   return index;
+   const mode=nextMode(index,hour,random());
+   next=time+([210,68,55,75,180][mode])+random()*[190,85,72,125,110][mode];
+   if(mode===index)return null;
+   index=mode;return index;
   },override(mode,time){
    index=mode;
-   // Let the player enjoy their selection, including enough time for snow to settle.
-   next=time+(mode===4?235:175);
+   next=lockedUntil=time+(mode===4?235:175);
   }};
  }
  function particleData(count,random=Math.random){
@@ -145,6 +149,6 @@
    return air;
   }};
  }
- const api={create,blend,cycle,particleData,randomFrom,modes,transition};
+ const api={create,blend,cycle,nextMode,particleData,randomFrom,modes,transition};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnWeather=api;
 })(globalThis);

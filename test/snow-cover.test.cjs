@@ -13,7 +13,8 @@ test('a change to sunshine leaves snow on the ground, then melts it gradually',(
  const sunny=advance(1,40,{},40),night=advance(1,40,{},-12),rain=advance(1,40,{cloud:1,rain:1},20);
  assert.ok(sunny>.8&&sunny<night&&night<1);
  assert.ok(rain<night);
- assert.equal(advance(sunny,300,{},40),0);
+ assert.ok(advance(sunny,300,{},40)>.20);
+ assert.equal(advance(sunny,450,{},40),0);
 });
 test('materials share the same snowpack and compose with existing shader hooks',()=>{
  const snow=create();
@@ -46,10 +47,10 @@ test('train roof snowfall is independent, attached to the vehicle, and pauses in
  assert.equal(land.uniforms.snowCover.value,1);
  assert.equal(roof.uniforms.snowCover.value,0);
  for(let t=171;t<=270;t++)snow.update(t,{snow:1},0,false);
- assert.ok(roof.uniforms.snowCover.value>.6);
+ assert.ok(roof.uniforms.snowCover.value>.60);
  const stored=roof.uniforms.snowCover.value;
  snow.update(271,{},20,true);
- assert.ok(roof.uniforms.snowCover.value<stored&&roof.uniforms.snowCover.value>.6);
+ assert.ok(roof.uniforms.snowCover.value<stored&&roof.uniforms.snowCover.value>.60);
 });
 test('the ground uses irregular multi-scale drift noise instead of repeating waves',()=>{
  const material=create().collect(new THREE.MeshLambertMaterial());
@@ -57,4 +58,17 @@ test('the ground uses irregular multi-scale drift noise instead of repeating wav
  material.onBeforeCompile(shader);
  assert.match(shader.fragmentShader,/abSnowNoise\(driftPoint\*\.14\)/);
  assert.doesNotMatch(shader.fragmentShader,/sin\(dot\(snowXZ/);
+});
+
+test('roof seed and actual snowpack vary by carriage and by shelter',()=>{
+ const snow=create();
+ const shaders=[0,1,2].map(vehicle=>{
+  const shader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader,fragmentShader:THREE.ShaderLib.lambert.fragmentShader};
+  snow.collect(new THREE.MeshLambertMaterial(),{layer:'train',vehicle}).onBeforeCompile(shader);
+  return shader.uniforms;
+ });
+ for(let t=0;t<=100;t++)snow.update(t,{snow:1},0,i=>i===2);
+ assert.equal(new Set(shaders.map(s=>s.snowSeed.value)).size,3);
+ assert.equal(shaders[2].snowCover.value,0);
+ assert.ok(shaders[1].snowCover.value>shaders[0].snowCover.value);
 });

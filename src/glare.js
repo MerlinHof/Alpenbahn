@@ -94,7 +94,8 @@
     }
     const {opacity,size}=response(s.kind,dot,dist,level,air);
     const far=s.kind==='head'?172:s.kind==='platform'?122:77;
-    const weight=(1-smooth(far*.66,far,dist))*smooth(.24,1.2,dist);
+    const haze=smooth(.52,.98,air?.fog??0);
+    const weight=(1-smooth(far*.66,far,dist))*smooth(.24,1.2,dist)*Math.exp(-haze*(dist/52)**2);
     if(opacity*weight<.003)continue;
     bounds.center.copy(point);bounds.radius=Math.max(size,s.length)/2;
     if(!frustum.intersectsSphere(bounds))continue;

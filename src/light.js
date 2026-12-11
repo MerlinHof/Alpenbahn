@@ -10,12 +10,12 @@
     Object.assign(sun.shadow.camera,{left:-119,right:119,top:119,bottom:-119,near:3,far:410});
     sun.shadow.bias=-.00043;sun.shadow.normalBias=.10;sun.shadow.radius=.65;
     scene.add(ambient,sun,sun.target,moon);
-    const uniforms={low:{value:new THREE.Color()},high:{value:new THREE.Color()},tint:{value:new THREE.Color()},sun:{value:sunDir},night:{value:0},glow:{value:0},disk:{value:0},cloud:{value:0},flow:{value:0}};
+    const uniforms={low:{value:new THREE.Color()},high:{value:new THREE.Color()},tint:{value:new THREE.Color()},sun:{value:sunDir},night:{value:0},glow:{value:0},disk:{value:0},cloud:{value:0},flow:{value:0},veil:{value:0},veilColor:{value:new THREE.Color()}};
     const sky=new THREE.Mesh(new THREE.SphereGeometry(850,32,20),new THREE.ShaderMaterial({
       side:THREE.BackSide,depthWrite:false,uniforms,
       vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:`
-varying vec3 p;uniform vec3 low;uniform vec3 high;uniform vec3 tint;uniform vec3 sun;uniform float night;uniform float glow;uniform float disk;uniform float cloud;uniform float flow;
+varying vec3 p;uniform vec3 low;uniform vec3 high;uniform vec3 tint;uniform vec3 sun;uniform float night;uniform float glow;uniform float disk;uniform float cloud;uniform float flow; uniform float veil; uniform vec3 veilColor;
 vec2 hash2(vec2 v){return fract(sin(vec2(dot(v,vec2(147.1,312.7)),dot(v,vec2(269.5,183.3))))*43758.5453);}
 float mist(vec3 v){
  vec3 i=floor(v),f=fract(v); f=f*f*f*(f*(f*6.-15.)+10.);
@@ -47,7 +47,7 @@ void main(){
  float star=(1.-smoothstep(.028,.100,length(d)))*step(.81,r.y);
  c+=vec3(.56,.68,.94)*star*night*smoothstep(.04,.25,n.y)*(.24+r.x*.62);
  }
- gl_FragColor=vec4(c,1.);
+ gl_FragColor=vec4(mix(c,veilColor,veil),1.);
  #include <colorspace_fragment>
 }`}));
     scene.add(sky);
@@ -55,7 +55,7 @@ void main(){
     const nightHigh=color(0x0d152b),dayHigh=color(0x789fb5),twilightHigh=color(0x536d9c);
     const nightAmb=color(0x92a6d9), dayAmb=color(0xfff4db), duskAmb=color(0xf6c1a8), groundNight=color(0x384867), groundDay=color(0x73917d);
     const sunWhite=color(0xffebce), sunRed=color(0xff7041), glowDay=color(0xffe0a4), glowDusk=color(0xff8049);
-    const fogDay=color(0xacc2bc),grayDay=color(0xa6b5b7),grayNight=color(0x344351),mistAir=color(0x849498),mistNight=color(0x232e3c),weatherSky=color(0xffffff),fogTint=color(0xffffff);
+    const fogDay=color(0xacc2bc),grayDay=color(0xa6b5b7),grayNight=color(0x344351),mistAir=color(0x849498),mistNight=color(0x232e3c),weatherSky=color(0xffffff),fogTint=color(0xffffff),waterSky=color(0xffffff);
     const smooth=(a,b,x)=>{const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
     let lastMinute=-1,wasNight=false,previousTime=-Infinity,sunWasUp=false,cabinView=false,dirty=true;
     let refresh=AlpenbahnPerformance.cadence(quality.sunInterval);
@@ -124,7 +124,10 @@ void main(){
       moon.intensity=.36*(1-day)*(1-cloud*.68);
       scene.fog.color.copy(uniforms.low.value).lerp(fogDay,day*.72);
       scene.fog.color.lerp(fogTint,haze*.72);
-      scene.fog.density=.00215+.0009*(1-day)+cloud*.00066+haze*.0124;
+      const thick=smooth(.52,.98,haze);
+      scene.fog.density=.00215+.0009*(1-day)+cloud*.00066+haze*.006+thick*.016;
+      uniforms.veil.value=thick;
+      uniforms.veilColor.value.copy(scene.fog.color);
       sky.position.copy(camera.position);
       const minute=Math.floor(hour*60);
       if(minute!==lastMinute){
@@ -133,7 +136,7 @@ void main(){
       const dark=h< -3;if(dark!==wasNight){wasNight=dark;document.body.dataset.night=String(dark);}
       return h;
     }
-    return {update,configure};
+    return {update,configure,reflect(water,time){water.update(time,waterSky.copy(uniforms.high.value).lerp(scene.fog.color,uniforms.veil.value),sunDir,sun.intensity*.35);}};
   }
   root.AlpenbahnLight={create};
 })(globalThis);

@@ -3,7 +3,7 @@
  // Horizontal alignment through the meadows, reservoir crossing and high valley.
  // Elevation is calculated separately from the terrain.
  const world={left:-1368,right:1368,front:-1290,back:1074};
- const greatLake={name:'Silbersee',x:1070,z:507,rx:225,rz:363,y:-2.2,color:0x538e97,phase:2.4,alpine:true};
+ const greatLake={name:'Silbersee',x:1070,z:507,rx:225,rz:363,y:-2.2,color:0x538e97,phase:2.4,alpine:true,bridge:true};
  const tarns=[
   {x:-755,z:323,rx:91,rz:47,y:1.55,color:0x659399,phase:.81},
   {x:-1020,z:-180,rx:148,rz:81,y:1.3,color:0x4d8991,phase:4.7},
@@ -25,7 +25,7 @@
   [-860,-76],[-953,-97],[-1046,-68],[-1062,23],[-1022,103],[-956,169],[-925,241],
   [-896,318],[-865,391],[-799,448],[-711,468],[-630,472],[-575,500],[-559,534],[-566,567],[-581,644],
   [-550,725],[-464,800],[-325,852],[-184,887],[-40,895],[108,853],[241,813],
-  [395,782],[544,780],[677,738],[740,658],[766,553],[769,463],[746,381],[708,287],
+  [395,782],[544,780],[677,738],[740,658],[766,553],[787,505],[825,464],[881,429],[920,394],[928,352],[903,313],[850,280],[776,264],[708,250],
   [660,229],[600,185],[493,145],[374,100],[346,84],[316,67],[281,47],[247,28],[212,9],[185,-6],[179,-14],[184,-29],[188,-36],[194,-57],[192,-73],[181,-94],
   [164,-106],[145,-116],[107,-120],[72,-121],[45,-132],[35,-153],
   [29,-177],[32,-199],[54,-223],[64,-242],[56,-256],[32,-270],
@@ -40,7 +40,7 @@
   {name:'Tannenried',point:[-373,375],side:1,width:4.2,style:'shelter'},
   {name:'Waldhöhe',point:[-476,792],side:1,width:4.8,style:'chalet'},
   {name:'Seewind',point:[746,570],side:-1,width:4.2,style:'shelter'},
-  {name:'Spiegelalp',point:[-860,-76],side:-1,width:3.5,style:'shelter'},
+  {name:'Spiegelalp',point:[-1000,94],side:1,width:3.5,style:'shelter'},
   {name:'Hochalm',point:[-56,-270],side:-1,width:5.7,style:'chalet'}
  ];
  const lakes=[
@@ -55,9 +55,9 @@
  }
  // Geographic infrastructure corridors are map data; grade, clearance and
  // station fit rules are shared by every railway using the planner.
- const crossings=[{minX:39,maxX:176,minZ:-137,maxZ:-100,deck:2.45}];
+ const crossings=[{minX:39,maxX:176,minZ:-137,maxZ:-100,deck:2.45},{minX:816,maxX:957,minZ:270,maxZ:480,deck:.40}];
  const tunnels=[
-  {name:'Spiegelgrat',minX:-857,maxX:-707,minZ:-77,maxZ:91,ceilingProfile:8.1,level:true},
+  {name:'Spiegelgrat',minX:-962,maxX:-707,minZ:-115,maxZ:91,ceilingProfile:7.0,level:true},
   {name:'Western ridge',minX:-162,maxX:-136,minZ:-110,maxZ:-67,ceilingProfile:5.25},
   {name:'Seebrugg mountain',minX:182,maxX:317,minZ:-9,maxZ:72,ceilingProfile:.45,level:true}
  ];

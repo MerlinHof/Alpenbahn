@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- const BUILD_SECONDS=158, MELT_SECONDS=279;
+ const BUILD_SECONDS=158, MELT_SECONDS=405;
  const clamp=x=>Math.max(0,Math.min(1,x));
  function advance(cover,dt,air,elevation){
   const snow=clamp(air.snow??0),rain=clamp(air.rain??0),cloud=clamp(air.cloud??0);
@@ -12,17 +12,19 @@
  }
  function create(){
   const snowCover={value:0};
-  const roofCover={value:0};
+  const roofs=new Map();
   const patched=new WeakSet();
   let time=null;
-  function collect(material,{amount=1,slope=.3,grain=.8,layer='land'}={}){
+  function collect(material,{amount=1,slope=.3,grain=.8,layer='land',vehicle=0}={}){
    if(patched.has(material))return material;
    patched.add(material);
+   const roof=layer==='train';
+   if(roof&&!roofs.has(vehicle))roofs.set(vehicle,{value:0});
    const old=material.onBeforeCompile,key=material.customProgramCacheKey();
    material.onBeforeCompile=function(shader,renderer){
     old.call(this,shader,renderer);
-    const roof=layer==='train';
-    shader.uniforms.snowCover=roof?roofCover:snowCover;
+    shader.uniforms.snowCover=roof?roofs.get(vehicle):snowCover;
+    shader.uniforms.snowSeed={value:roof?vehicle*23.731:0};
     shader.vertexShader='varying vec3 snowWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',`
      vec4 snowPoint=vec4(transformed,1.);
      #ifdef USE_INSTANCING
@@ -30,7 +32,7 @@
      #endif
      snowWorld=${roof?'snowPoint.xyz':'(modelMatrix*snowPoint).xyz'};
      #include <project_vertex>`);
-    shader.fragmentShader=`varying vec3 snowWorld; uniform float snowCover;
+    shader.fragmentShader=`varying vec3 snowWorld; uniform float snowCover,snowSeed;
      float abSnowHash(vec2 p){
       vec3 k=fract(vec3(p.xyx)*.1031);
       k+=dot(k,k.yzx+33.33);
@@ -45,7 +47,7 @@
      if(snowCover>.001){
       float slopeUp=dot(normal,vec3(viewMatrix[1]));
       float settle=smoothstep(${slope.toFixed(3)},${Math.min(1,slope+.36).toFixed(3)},slopeUp);
-      vec2 snowXZ=snowWorld.xz*${roof?'5.8':'1.'};
+      vec2 snowXZ=snowWorld.xz*${roof?'5.8':'1.'}+vec2(snowSeed,-snowSeed*.63);
       vec2 warp=vec2(abSnowNoise(snowXZ*.085+19.),abSnowNoise(snowXZ*.079-7.))-.5;
       vec2 driftPoint=snowXZ+warp*8.;
       float drift=.57*abSnowNoise(driftPoint*.14)+.30*abSnowNoise(driftPoint*.43+4.)+.13*abSnowNoise(snowXZ*1.1-9.);
@@ -63,13 +65,17 @@
    material.needsUpdate=true;
    return material;
   }
-  return {collect,update(elapsed,air,elevation,trainSheltered=false){
+  return {collect,update(elapsed,air,elevation,sheltered=false){
    if(time!==null){
     const dt=Math.min(1,elapsed-time);
     snowCover.value=advance(snowCover.value,dt,air,elevation);
     // Snow sticks to the vehicle, independently of the ground it passes.
-    const exposure=trainSheltered?{}:air;
-    roofCover.value=advance(roofCover.value,dt*(exposure.snow>0?1.18:1.55),exposure,trainSheltered?-12:elevation);
+    for(const [vehicle,cover] of roofs){
+     const underCover=typeof sheltered==='function'?sheltered(vehicle):sheltered;
+     const exposure=underCover?{}:air;
+     const rate=exposure.snow>0?(vehicle===0?1.02:1.09+(vehicle%3)*.10):(vehicle===0?1.43:1.05+(vehicle%4)*.085);
+     cover.value=advance(cover.value,dt*rate,exposure,underCover?-12:elevation);
+    }
    }
    time=elapsed;
    return snowCover.value;

@@ -19,25 +19,24 @@ test('weather transitions ease and remain continuous during quick re-selection',
  assert.deepEqual(state.sample(2),current);
  assert.deepEqual({...state.sample(4)},{cloud:.89,fog:.47,rain:0,snow:1});
 });
-test('natural weather builds from clear skies before precipitation, with cold snow more likely',()=>{
- const {cycle}=require('../src/weather');
- for(const [hour,expected] of [[13,3],[10,4]]){
-  const front=cycle(()=>.83);
-  assert.equal(front.step(189,hour),null);
-  assert.equal(front.step(190,hour),1);
-  assert.equal(front.step(200,hour),null);
-  assert.equal(front.step(400,hour),expected);
- }
- const mist=cycle(()=>.21);
- assert.equal(mist.step(190,6),2);
- assert.equal(mist.step(400,8),0);
+test('fair weather is preferred and mornings after a storm tend to clear',()=>{
+ const {cycle,nextMode}=require('../src/weather');
+ assert.equal(nextMode(3,8,.64),0);
+ assert.equal(nextMode(4,8,.73),0);
+ assert.equal(nextMode(0,8,.75),0);
+ assert.equal(nextMode(1,15,.83),3);
+ assert.equal(nextMode(1,3,.83),4);
+ const front=cycle(()=>.69);
+ assert.equal(front.step(190,14),1);
+ assert.equal(front.step(200,6),null);
+ assert.equal(front.step(225,6),0);
 });
-test('manual snow holds long enough to build cover and can clear to a cloudy spell',()=>{
+test('manual snow holds long enough to build cover; then weather may clear',()=>{
  const {cycle}=require('../src/weather');
- const front=cycle(()=>.75);
+ const front=cycle(()=>.35);
  front.override(4,200);
  assert.equal(front.step(434,11),null);
- assert.equal(front.step(435,11),1);
+ assert.equal(front.step(435,11),0);
 });
 test('flake size, speed, and trajectory are independently varied',()=>{
  const {particleData,randomFrom}=require('../src/weather');

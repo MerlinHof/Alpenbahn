@@ -65,7 +65,11 @@ function height(x,z){
   if(dx>=w*3)continue;
   const fade=smooth(river.from,river.from+25,z)*(1-smooth(river.to-25,river.to,z));
   const bed=river.y(z)-.66;
-  y=mix(y,mix(bed,y,smooth(w*.62,w*2.9,dx)),fade);
+  // Build shallow wet gravel inside the banks, even where an
+  // adjacent valley floor falls lower than the river waterline.
+  const blend=smooth(w*.65,w*2.95,dx);
+  const channel=mix(bed,Math.max(y,river.y(z)+.28),blend);
+  y=mix(y,channel,fade);
  }
  return y;
 }

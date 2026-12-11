@@ -83,10 +83,10 @@
   const pinned=horizontal.map((p,i)=>picked[i].bridge||ridge(p));
   // Keep the reservoir crossing safely above water and the bore below the ridge.
   for(let i=0;i<n;i++)if(pinned[i])profile[i]=picked[i].bridge?picked[i].bridge.deck:ridge(horizontal[i]).level?ridge(horizontal[i]).ceilingProfile:Math.min(profile[i],ridge(horizontal[i]).ceilingProfile-.25);
-  for(let cycle=0;cycle<540;cycle++){
+  for(let cycle=0;cycle<850;cycle++){
    for(let i=0;i<n;i++){
     const j=(i+1)%n;
-    let bound=MAX_GRADE*.73;
+    let bound=MAX_GRADE*.69;
     if(nearest.some(at=>delta(i,at)>-29&&delta(i,at)<4))bound=.045;
     const d=distances[i]*bound,diff=profile[j]-profile[i];
     if(Math.abs(diff)<=d)continue;

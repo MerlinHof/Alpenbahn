@@ -96,7 +96,7 @@
    }
    return a;
   }
-  const inside=p=>bores.some(b=>b.box(p,PAD,false)&&b.query(p)<PAD);
+  const inside=(p,vertical=false)=>bores.some(b=>b.box(p,PAD,vertical)&&b.query(p)<PAD);
   function build(scene,geometry,mat,box,loc){
    const ring=radius=>{
     const out=[[-radius,-.36],[-radius,1.42]];
@@ -112,7 +112,7 @@
     const t=Math.min(end,d+1);
     for(let i=1;i<inner.length;i++){
      quad(coords,point(d,inner[i-1]),point(d,inner[i]),point(t,inner[i-1]),point(t,inner[i]));
-     quad(masonry,point(d,outer[i-1]),point(d,outer[i]),point(t,outer[i-1]),point(t,outer[i]));
+     if(d<start+4||t>end-4)quad(masonry,point(d,outer[i-1]),point(d,outer[i]),point(t,outer[i-1]),point(t,outer[i]));
     }
    }
    for(const d of [start,end]){
