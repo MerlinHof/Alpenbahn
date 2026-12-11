@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {advance,linkage,TAU,RADIUS,PILOT_RADIUS,ROD,PISTON_Y}=require('../src/running-gear');
-const {traits}=require('../src/steam');
+const {traits,appearance,PUFF_CAPACITY,MIN_INTERVAL,MAX_LIFE}=require('../src/steam');
 test('wheel rotation follows rail distance, and a stopped engine does not creep',()=>{
  const turn=advance(0,Math.PI*RADIUS/2);
  assert.ok(Math.abs(turn-TAU*.25)<1e-10);
@@ -30,8 +30,9 @@ test('even a large cloud leaves the stack narrow and only grows after launch',()
  const {expansion}=require('../src/steam');
  assert.equal(expansion(0,1.3),expansion(0,.23));
  assert.equal(expansion(.09,1.3),expansion(0,1.3));
- assert.ok(expansion(1,1.3)>.9);
- assert.ok(expansion(2,1.3)>expansion(1,1.3));
+ assert.ok(expansion(1,1.3)<.8);
+ assert.ok(expansion(2,1.3)>.9);
+ assert.ok(expansion(4,1.3)>expansion(2,1.3));
 });
 
 test('the leading and driving wheels counter forward travel at their own rolling radius',()=>{
@@ -42,4 +43,16 @@ test('the leading and driving wheels counter forward travel at their own rolling
   // At the contact patch +X rotation produces negative Z velocity.
   assert.ok(Math.abs(distance+(-r)*roll)<1e-10);
  }
+});
+
+test('young puffs are solid white, with a twice-longer life and enough slots at full speed',()=>{
+ for(let i=0;i<80;i++){
+  const p=traits(i,.7), base=p.cloud?7:5;
+  assert.ok(p.life>=base&&p.life<base+1.04);
+  assert.deepEqual(appearance(0,p.life),{opacity:1,white:1});
+  assert.deepEqual(appearance(.2,p.life),{opacity:1,white:1});
+  assert.ok(appearance(p.life*.5,p.life).opacity>.5);
+  assert.deepEqual(appearance(p.life,p.life),{opacity:0,white:0});
+ }
+ assert.ok(PUFF_CAPACITY>MAX_LIFE/MIN_INTERVAL);
 });
