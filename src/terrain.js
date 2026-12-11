@@ -75,7 +75,7 @@ function height(x,z){
 }
 
  function waterAt(x,z,y=height(x,z)){
-    return lakes.find(l=>Math.abs(x-l.x)<l.rx*1.35&&Math.abs(z-l.z)<l.rz*1.35&&y<l.y)
+    return lakes.find(l=>Math.abs(x-l.x)<l.rx*1.35&&Math.abs(z-l.z)<l.rz*1.35&&y<l.y&&(!l.shoreLimit||lakeDistance(l,x,z)<l.shoreLimit))
    ||streams.find(r=>z>r.from+7&&z<r.to-7&&Math.abs(x-r.x(z))<r.width*1.2&&y<r.y(z));
  }
  const api={height,waterAt};

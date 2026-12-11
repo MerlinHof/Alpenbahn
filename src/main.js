@@ -168,13 +168,14 @@ await ground();
 await loadStep(51,'Gewässer, Gleise und Brücken entstehen …');
 const waterFx=AlpenbahnWater.create(THREE),mapRivers=[];
 for(const lake of lakes){
- const g=new THREE.PlaneGeometry(lake.rx*2.7,lake.rz*2.7,24,24);g.rotateX(-Math.PI/2);
+ const g=lake.shoreLimit?geometry(AlpenbahnWater.lakeFan(lake,AlpenbahnRoute.boundary)):
+  new THREE.PlaneGeometry(lake.rx*2.7,lake.rz*2.7,24,24).rotateX(-Math.PI/2);
  const m=new THREE.Mesh(g,waterFx.material(lake.color));
  m.position.set(lake.x,lake.y,lake.z);m.receiveShadow=true;scene.add(m);waterFx.register(m,lake);
 }
 for(const stream of streams){
  const ribbon=AlpenbahnWater.ribbon(stream,height);mapRivers.push(ribbon);
- const m=new THREE.Mesh(geometry(ribbon),waterFx.material(0x648f94));
+ const m=new THREE.Mesh(geometry(ribbon),waterFx.material(lakes.find(l=>l.name===stream.lakeOutlet&&stream.lakeOutlet)?.color??0x648f94));
  m.receiveShadow=true;scene.add(m);waterFx.register(m);
 }
 

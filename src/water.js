@@ -22,6 +22,15 @@
   }
   return vertices;
  }
+ function lakeFan(lake,boundary,steps=144){
+  const vertices=[];
+  const point=i=>{
+   const a=i/steps*Math.PI*2,r=lake.shoreLimit*boundary(lake,a);
+   return [Math.cos(a)*lake.rx*r,0,Math.sin(a)*lake.rz*r];
+  };
+  for(let i=0;i<steps;i++)vertices.push(0,0,0,...point(i+1),...point(i));
+  return vertices;
+ }
  function create(THREE){
   const sky={value:new THREE.Color()}, sunDir={value:new THREE.Vector3()}, sunEnergy={value:0},elapsed={value:0},reflection={value:null},projection={value:new THREE.Matrix4()};
   const surfaces=[],mirror=new THREE.PerspectiveCamera(),clip=new THREE.Plane(new THREE.Vector3(0,1,0),0);
@@ -125,6 +134,6 @@
   }
   return {material,register,capture,update(time,color,sun,energy){elapsed.value=time;sky.value.copy(color);sunDir.value.copy(sun);sunEnergy.value=energy;}};
  }
- const api={ribbon,create};
+ const api={ribbon,lakeFan,create};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnWater=api;
 })(globalThis);

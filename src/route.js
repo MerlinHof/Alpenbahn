@@ -7,13 +7,15 @@
  const tarns=[
   {x:-755,z:323,rx:91,rz:47,y:1.55,color:0x659399,phase:.81},
   {x:-1020,z:-180,rx:148,rz:81,y:1.3,color:0x4d8991,phase:4.7},
-  {name:'Silberalpsee',x:-368,z:-480,rx:94,rz:64,y:3.85,color:0x5c8e91,phase:2.7},
+  {name:'Silberalpsee',x:-368,z:-480,rx:94,rz:64,y:3.85,color:0x5c8e91,phase:2.7,shoreLimit:1.22},
   {x:480,z:-298,rx:111,rz:54,y:3.45,color:0x5c9199,phase:1.9},
   {name:'Spiegelsee',x:-911,z:40,rx:68,rz:42,y:2.4,color:0x639ca1,phase:2.1}
  ];
  const streams=[
   {from:50,to:455,x:z=>-231+40*Math.sin(z*.012)+20*Math.sin(z*.024),y:z=>3.65-z*.0055,width:3.15},
-  {from:-430,to:-205,x:z=>-360+65*Math.sin((z+425)*.009)+7*Math.cos(z*.035),y:z=>3.4-(z+430)*.012,width:3.8},
+  {from:-465,to:-205,x:z=>-360+65*Math.sin((z+425)*.009)+7*Math.cos(z*.035),
+   y:z=>{const t=Math.max(0,Math.min(1,(z+408)/36));return 3.85+.006-(.71+(z+408)*.0085)*t*t*(3-2*t);},
+   width:3.8,lakeOutlet:'Silberalpsee'},
   {from:150,to:353,x:z=>393+58*Math.cos(z*.008)+14*Math.sin(z*.035),y:z=>4.8-z*.006,width:2.8},
   {from:-412,to:-218,x:z=>-786+36*Math.sin((z+400)*.012),y:z=>3.7-(z+412)*.006,width:3.3}
  ];
