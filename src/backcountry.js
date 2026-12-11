@@ -1,10 +1,43 @@
 (function(root){
  'use strict';
+ const mix=(a,b,t)=>a+(b-a)*t;
+ function hash(x,z){
+  let n=Math.imul(x,0x1f123bb5)^Math.imul(z,0x5f356495);
+  n=Math.imul(n^(n>>>16),0x45d9f3b);
+  return ((n^(n>>>16))>>>0)/4294967296;
+ }
+ function noise(x,z,span){
+  const u=x/span,v=z/span,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
+  const s=a*a*(3-2*a),t=b*b*(3-2*b);
+  return mix(mix(hash(i,j),hash(i+1,j),s),mix(hash(i,j+1),hash(i+1,j+1),s),t);
+ }
+ // Continuous across scenery cells. Long, warped bands are disrupted by
+ // finer glades and branching fingers, not stamped as radial disks.
+ function forestField(x,z){
+  const w=x+150*(noise(x+30,z-300,177)-.5);
+  const v=z+144*(noise(x-700,z+12,151)-.5);
+  return .49*noise(w+600,v,99)+.36*noise(w,v-360,43)+.15*noise(x,z,16);
+ }
+ function groveChance(x,z,cx,cz,rx,rz){
+  const u=(x-cx)/rx,v=(z-cz)/rz;
+  const nx=u+.58*(noise(x-525,z,Math.max(10,rx*.74))-.5);
+  const nz=v+.64*(noise(x,z+350,Math.max(10,rz*.72))-.5);
+  const extent=Math.abs(nx)*.67+Math.abs(nz)*.74;
+  const envelope=Math.max(0,1-extent*.69);
+  const taper=Math.max(0,Math.min(1,(1.70-Math.max(Math.abs(u),Math.abs(v)))*2.65));
+  const f=forestField(x,z);
+  return Math.min(1,Math.max(0,(f-.29)*3.25)*envelope**1.48*taper);
+ }
+ function grovePoint(rand,cx,cz,rx,rz){
+  const x=cx+(3.4*rand()-1.70)*rx,z=cz+(3.4*rand()-1.70)*rz;
+  return rand()<groveChance(x,z,cx,cz,rx,rz)?[x,z]:null;
+ }
+
  function create({THREE,extent,height,waterAt,clear,chunked,mat,geometry,mobile,lakes,streams,route,snow}){
   let seed=491725;
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const a=()=>rand()*Math.PI*2,choice=v=>v[(rand()*v.length)|0];
-  const bough=[],bark=[],boulder=[],shrub=[],debris=[],grass=[],flower=[],stonebanks=[],bells=[],rosettes=[],limestone=[],roots=[];
+  const bough=[],bark=[],boulder=[],shrub=[],debris=[],grass=[],flower=[],stonebanks=[],bells=[],rosettes=[],limestone=[],roots=[],erratics=[],dwarfPine=[],cairns=[];
   const timber=[0x67503c,0x77583e,0x5e4937],greens=[0x405a38,0x4c603b,0x536741,0x64734e];
   const rocks=[0x998e78,0xb0a38b,0x888976,0xb3a38e],petals=[0xf1df9d,0xc988a0,0xede0c5,0xa98aba];
   const dry=(x,z,max=1.35)=>{
@@ -13,11 +46,12 @@
    if(waterAt(x,z,y)||Math.abs(y-height(x+1.6,z+.7))>max)return null;
    return y;
   };
-  function props(x,z,zone){
+  const treeline=(x,z)=>49+29*noise(x-611,z+265,220);
+  function props(x,z,zone=forestField(x,z)){
    const y=dry(x,z);if(y===null)return;
    const n=rand(),r=a();
-   if(n<zone&&y<52){
-    const h=2+rand()*5.6,d=h*(.25+rand()*.10);
+   if(n<Math.max(.025,(zone-.36)*1.94)&&y<treeline(x,z)){
+    const stunted=y>47||zone<.43,h=stunted?1.1+rand()*3.5:2+rand()*5.6,d=h*(.25+rand()*.15);
     bough.push([x,y+h*.68,z,d,h,d,r,choice(greens)]);
     bark.push([x,y+h*.24,z,.095+h*.021,h*.48,.095+h*.021,r,choice(timber)]);
     if(rand()<.12){
@@ -39,8 +73,40 @@
   // Seed the entire map in cells: broad forest belts, breaks in meadows,
   // rock fields higher up, with larger clumps and small local variation.
   for(let tz=extent.front+24;tz<extent.back;tz+=48)for(let tx=extent.left+24;tx<extent.right;tx+=48){
-   const zone=Math.max(.08,Math.min(.78,.32+.30*Math.sin(tx*.012+tz*.013)*Math.sin(tz*.019)+.16*Math.cos((tx-tz)*.006)));
-   for(let i=0;i<(mobile?10:17);i++)props(tx+(rand()-.5)*47,tz+(rand()-.5)*47,zone);
+   for(let i=0;i<(mobile?12:20);i++)props(tx+(rand()-.5)*48,tz+(rand()-.5)*48);
+  }
+  // Large distant shapes stay legible from a moving train. Scree fans
+  // follow the fall line, dwarf pines hug the treeline, and the occasional
+  // old cairn sits on a stable saddle. All feet use the drawn terrain.
+  const lightStone=[0xbab29e,0xa79f8b,0x958d7b,0xc0ad95];
+  for(let tz=extent.front+21;tz<extent.back;tz+=62)for(let tx=extent.left+21;tx<extent.right;tx+=62){
+   const x=tx+(rand()-.5)*56,z=tz+(rand()-.5)*56,y=dry(x,z,4.2);
+   if(y===null)continue;
+   const ex=(height(x+8,z)-height(x-8,z))/16,ez=(height(x,z+8)-height(x,z-8))/16;
+   const slope=Math.hypot(ex,ez),angle=Math.atan2(ex,ez);
+   if(y>30&&slope>.27&&slope<1.38&&noise(x+78,z-92,72)>.53){
+    const length=8+rand()*31,width=3+rand()*8;
+    for(let i=0;i<(mobile?8:15);i++){
+     const d=(rand()-.5)*length,n=(rand()-.5)*width*(1.15-d/length);
+     const px=x+d*Math.sin(angle)+n*Math.cos(angle),pz=z+d*Math.cos(angle)-n*Math.sin(angle);
+     const py=dry(px,pz,4.2);if(py===null)continue;
+     const w=.43+rand()**1.8*3.1;
+     erratics.push([px,py+w*.055,pz,w,w*(.48+rand()*.2),w*(.57+rand()*.84),angle+(rand()-.5),choice(lightStone)]);
+    }
+   }else if(y>31&&y<treeline(x,z)+13&&slope<.61&&forestField(x,z)>.53){
+    for(let i=0;i<(mobile?4:8);i++){
+     const d=rand()*11,a0=a(),px=x+Math.sin(a0)*d,pz=z+Math.cos(a0)*d*.72,py=dry(px,pz,1.3);
+     if(py===null)continue;
+     const w=.6+rand()*1.5;
+     dwarfPine.push([px,py+w*.17,pz,w,w*.52,w*.82,a0,choice(greens)]);
+    }
+   }else if(y>35&&slope<.21&&rand()<.13){
+    const b=a();
+    for(let i=0;i<5;i++){
+     const r=.97-i*.161;
+     cairns.push([x+(hash(tx,i)-.5)*.11,y+.08+i*.23,z+(hash(tz,i)-.5)*.085,r,.37-i*.029,r*.81,b+i*.34,choice(lightStone)]);
+    }
+   }
   }
   // Rocky lake bays, mixed young woodland, reeds and boulders on the river banks.
   for(const lake of lakes)for(let i=0;i<(lake.alpine?320:76);i++){
@@ -180,6 +246,9 @@
   place(new THREE.ConeGeometry(.54,1,6),tree,bough,true,180,725);
   place(box,tint,bark,true,180,260);
   place(stone,rock,boulder,true,180,390);
+  place(new THREE.DodecahedronGeometry(1,0),rock,erratics,true,190,500);
+  place(stone,tree,dwarfPine,false,150,310);
+  place(new THREE.DodecahedronGeometry(1,0),rock,cairns,true,140,240);
   place(stone,tree,shrub,false,155,190);
   place(box,wood,debris,false,155,120);
   place(stone,rock,stonebanks,false,155,250);
@@ -197,5 +266,6 @@
   return update;
 
  }
- root.AlpenbahnBackcountry={create};
+ const api={create,forestField,groveChance,grovePoint};
+ if(typeof module==='object')module.exports=api;else root.AlpenbahnBackcountry=api;
 })(globalThis);

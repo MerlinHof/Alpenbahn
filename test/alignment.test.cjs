@@ -77,8 +77,8 @@ test('Seebrugg is in the valley and trains take a level bore through the mountai
  const tunnel=require('../src/tunnel.js');
  const length=trace.getLength();
  const bores=tunnel.spans(trace,length,map.tunnels,terrain);
- assert.equal(bores.length,3);
- assert.ok(bores.some(b=>b.name==='Spiegelgrat'&&b.end-b.start>100));
+ assert.equal(bores.length,2);
+ assert.ok(!bores.some(b=>b.name==='Spiegelgrat'));
  const {start,end}=bores.find(run=>run.name==='Seebrugg mountain');
  assert.ok(end-start>130);
  let peakCover=0;
@@ -117,7 +117,7 @@ test('Spiegelalp is on a clear terrace, and neither portal approach hides a sche
  const length=trace.getLength(),n=Math.ceil(length/.55);
  const route=Array.from({length:n},(_,i)=>trace.getPointAt(i/n));
  const tunnel=require('../src/tunnel.js').create(THREE,trace,length,map.tunnels,terrain);
- const long=tunnel.bores.find(b=>b.name==='Spiegelgrat');
+ const long=tunnel.bores.find(b=>b.name==='Seebrugg mountain');
  for(const st of stations){
   const [x,z]=st.point;
   const at=route.reduce((best,p,i)=>(p.x-x)**2+(p.z-z)**2<(route[best].x-x)**2+(route[best].z-z)**2?i:best,0)*length/n;
@@ -140,10 +140,22 @@ test('Spiegelalp is on a clear terrace, and neither portal approach hides a sche
 
 test('the outside camera rises and returns gradually at both long-tunnel portals',()=>{
  const length=trace.getLength(),t=require('../src/tunnel').create(THREE,trace,length,map.tunnels,terrain);
- const {start,end}=t.bores.find(b=>b.name==='Spiegelgrat');
+ const {start,end}=t.bores.find(b=>b.name==='Seebrugg mountain');
  assert.equal(t.focusWeight(start-6),0);
  assert.equal(t.focusWeight(start+25),1);
  assert.equal(t.focusWeight(end-25),1);
  assert.equal(t.focusWeight(end+6),0);
  assert.ok(t.focusWeight(start-1)<t.focusWeight(start+6));
+});
+
+
+test('Spiegelgrat runs through the open valley and rounds the far tarn before rejoining the line',()=>{
+ const points=Array.from({length:2500},(_,i)=>trace.getPointAt(i/2500));
+ const index=(x,z)=>points.findIndex(p=>Math.hypot(p.x-x,p.z-z)<48);
+ const landmarks=[[-620,301],[-620,20],[-400,-351],[-250,-485],[-550,-835],[-747,-620],[-920,-82],[-895,211]].map(p=>index(...p));
+ assert.ok(landmarks.every((i,j)=>i>=0&&(j===0||i>landmarks[j-1])),JSON.stringify(landmarks));
+ assert.ok(trace.getLength()>7950);
+ const lake=lakes.find(l=>l.x===-368&&l.z===-480);
+ assert.ok(points.some(p=>Math.hypot(p.x-lake.x,p.z-lake.z)<155));
+ assert.ok(!map.tunnels.some(t=>t.name==='Spiegelgrat'));
 });

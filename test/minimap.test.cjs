@@ -29,3 +29,16 @@ test('the rounded relief retains map corners and rejects taps outside its footpr
   assert.ok(!inside(x*1.015,z*.865*1.015));
  }
 });
+test('expanded relief preserves the whole map across aspect ratios and azimuths',()=>{
+ const {boundary,fitRelief}=require('../src/minimap');
+ for(const aspect of [.66,1.12,1.23,1.64])for(const az of [-1.4,-.645,0,.78,2.4])for(const pitch of [.53,1.05,1.51]){
+  const frame=fitRelief(aspect,az,pitch);
+  assert.ok(Math.abs(frame.x/frame.y-aspect)<1e-12);
+  for(let i=0;i<96;i++){
+   const [x,t]=boundary(i*Math.PI/48),z=t*.865;
+   assert.ok(Math.abs(Math.cos(az)*x-Math.sin(az)*z)<=frame.x);
+   const y=-(Math.sin(az)*x+Math.cos(az)*z)*Math.sin(pitch);
+   assert.ok(Math.abs(y-frame.center)<=frame.y);
+  }
+ }
+});

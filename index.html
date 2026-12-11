@@ -1,7 +1,23 @@
 <!doctype html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Alpenbahn</title>
-<link rel="stylesheet" href="./styles/main.css?v=20">
+<link rel="stylesheet" href="./styles/main.css?v=21">
+<style id="first-paint">
+*{box-sizing:border-box}
+body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
+.loading .toolbar{visibility:hidden}
+#loading[hidden]{display:none}
+#load-progress[hidden]{display:none}
+#loading{position:fixed;inset:0;display:grid;place-items:center;z-index:6;background:#f2ecda;color:#424d36;padding:20px;text-align:center}
+.loading-card{width:min(100%,290px)}
+.loading-card img{display:block;width:min(100%,240px);height:auto;margin:0 auto 15px}
+.loading-card h1{font-family:Georgia,serif;font-size:clamp(34px,8vw,48px);letter-spacing:-.045em;margin:0}
+.loading-card p{display:grid;place-items:center;min-block-size:3.80625rem;font-size:.875rem;line-height:1.45;margin:.65rem 0;color:#58624a;text-wrap:balance}
+.loading-meter{display:flex;align-items:center;justify-content:center;gap:12px;margin:18px auto 0}
+.loading-card progress{width:min(54vw,170px);height:7px;accent-color:#78845d}
+#load-percent{min-width:3ch;color:#58624a;font-size:12px;font-variant-numeric:tabular-nums}
+.loading-meter[hidden]{display:none}
+</style>
 </head>
 <body class="loading"><main id="world" aria-label="Interaktive 3D-Alpenlandschaft"></main>
 <div class="toolbar">
@@ -42,8 +58,8 @@
 <div id="map-dismiss" aria-hidden="true" hidden></div>
 <div id="map-panel">
  <canvas id="minimap" tabindex="0" role="button" aria-expanded="false" aria-label="Streckenkarte öffnen" title="Streckenkarte öffnen"></canvas>
- <button id="map-close" type="button" aria-label="Streckenkarte schließen" hidden>×</button>
 </div>
+<button id="map-close" type="button" aria-label="Streckenkarte schließen" hidden>×</button>
 <div class="assist" id="assist" hidden><div class="panel error"><strong>3D-Ansicht nicht verfügbar</strong>Öffne Alpenbahn in einem Browser mit aktiviertem WebGL.</div></div>
 
 <section id="loading" role="status" aria-live="polite">
@@ -66,7 +82,7 @@
   "./src/weather.js?v=4",
   "./src/light.js?v=11",
   "./src/motion.js?v=15",
-  "./src/route.js?v=16",
+  "./src/route.js?v=17",
   "./src/interior.js?v=17",
   "./src/paper.js?v=2",
   "./src/lamps.js?v=2",
@@ -83,15 +99,15 @@
   "./src/running-gear.js?v=3",
   "./src/steam.js?v=9",
   "./src/visit.js?v=1",
-  "./src/backcountry.js?v=8",
+  "./src/backcountry.js?v=9",
   "./src/paths.js?v=4",
   "./src/enclosure.js?v=1",
   "./src/surface.js?v=1",
   "./src/glare.js?v=5",
-  "./src/minimap.js?v=6",
+  "./src/minimap.js?v=7",
   "./src/wet-weather.js?v=3",
   "./src/water.js?v=4",
-  "./src/main.js?v=36"
+  "./src/main.js?v=37"
 ];
  const status=document.getElementById('load-status'), progress=document.getElementById('load-progress');
  const meter=document.getElementById('load-meter'), percent=document.getElementById('load-percent');

@@ -315,9 +315,20 @@ function surfaceTrackDistance(x,z,y=height(x,z)){
 }
 const trees=[], larches=[], birches=[], trunks=[], treeColors=[0x304a30,0x3e5936,0x405636,0x485c3a,0x314934,0x4c6039];
 const groves=[[-28,48,16,10,65],[-63,15,12,24,68],[-15,-47,30,11,113],[61,12,10,26,73],[59,-33,17,14,57],[-76,-41,18,26,88],[86,-47,18,16,58],[-9,9,13,9,29],[25,3,9,12,30],[-102,-64,28,21,75],[101,-31,20,19,69],[-55,83,27,21,75],[39,80,31,20,81],[-934,-134,49,32,280],[-873,197,58,27,370],[-746,311,55,49,430],[-1075,115,47,37,278],[-1010,363,46,74,330],[-883,465,52,34,292],[-778,438,34,26,192],[-895,248,44,41,183],[823,579,43,33,210],[843,248,34,21,145],[-308,366,38,28,192],[-442,790,56,30,225],[-112,69,24,28,87],[91,64,15,26,54],[141,63,38,19,100],[211,2,24,44,86],[194,-108,20,35,110],[90,-164,37,18,115],[14,-196,27,42,110],[-120,-282,29,28,95],[-155,-181,30,40,107],[-190,-81,34,32,90],[-118,-34,22,32,76],[-31,-250,24,22,70],[-17,-312,39,22,66],[253,-123,32,31,86]];
-const placed=[];
-for(const [cx,cz,rx,rz,n] of groves){for(let i=0;i<n;i++){const a=range(0,Math.PI*2),r=Math.sqrt(rand()),x=cx+Math.cos(a)*rx*r,z=cz+Math.sin(a)*rz*r,y=height(x,z);if(y>35||nearHouse(x,z)||lakes.some(l=>y<l.y+.2&&!l.sea&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||surfaceTrackDistance(x,z,y)<3.3||placed.some(p=>(p[0]-x)**2+(p[1]-z)**2<2.8))continue;
- placed.push([x,z]);const h=range(1.8,5.9),w=h*range(.28,.44),phase=range(0,6.28),color=treeColors[Math.floor(rand()*treeColors.length)];
+const placed=new Map(),sampleGrove=AlpenbahnBackcountry.grovePoint;
+function crowd(x,z){
+ const gx=Math.floor(x/2),gz=Math.floor(z/2);
+ for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
+  const p=placed.get(key(gx+i,gz+j));
+  if(p&&(p[0]-x)**2+(p[1]-z)**2<2.8)return true;
+ }
+ return placed.has(key(gx,gz));
+}
+for(const [cx,cz,rx,rz,n] of groves){for(let i=0;i<n*5.2;i++){
+ const point=sampleGrove(rand,cx,cz,rx,rz);if(!point)continue;
+ const [x,z]=point,y=height(x,z);
+ if(y>35||nearHouse(x,z)||terrain.waterAt(x,z,y)||platformSite(x,z)||surfaceTrackDistance(x,z,y)<3.3||crowd(x,z))continue;
+ placed.set(key(Math.floor(x/2),Math.floor(z/2)),point);const h=range(1.8,5.9),w=h*range(.28,.44),phase=range(0,6.28),color=treeColors[Math.floor(rand()*treeColors.length)];
  const kind=(i+Math.round(cx*31))%9;
  if(kind===1||kind===-1){
   birches.push([x,y+h*.66,z,w*1.14,h*.70,w*.92,phase,[0x889c5d,0x9ea763,0x7d985c][i%3]]);
@@ -336,11 +347,12 @@ const moreForest=[
 ];
 const moss=new Map(),bigFir=[],highPine=[],newBark=[],deadwood=[],twigs=[];
 for(const [cx,cz,rx,rz,count] of moreForest){
- for(let i=0;i<(mobile?count*.69:count);i++){
-  const a=range(0,Math.PI*2),r=Math.sqrt(rand()),x=cx+Math.cos(a)*rx*r,z=cz+Math.sin(a)*rz*r;
+ for(let i=0;i<count*(mobile?3.5:5.0);i++){
+  const point=sampleGrove(rand,cx,cz,rx,rz);if(!point)continue;
+  const [x,z]=point,a=range(0,Math.PI*2);
   const gx=Math.floor(x/2.5),gz=Math.floor(z/2.5),k=key(gx,gz);
-  if(moss.has(k)||nearHouse(x,z)||surfaceTrackDistance(x,z)<3.15||platformSite(x,z))continue;
-  const y=height(x,z);if(y>64||terrain.waterAt(x,z,y)||Math.abs(y-height(x+1.15,z+.9))>1.3)continue;
+  if(moss.has(k)||crowd(x,z)||nearHouse(x,z)||platformSite(x,z))continue;
+  const y=height(x,z);if(y>64||surfaceTrackDistance(x,z,y)<3.15||terrain.waterAt(x,z,y)||Math.abs(y-height(x+1.15,z+.9))>1.3)continue;
   moss.set(k,true);
   const h=range(2.4,8.0),w=h*range(.28,.37),color=treeColors[Math.floor(rand()*treeColors.length)];
   (i%6===0?highPine:bigFir).push([x,y+h*.63,z,w,h,w,a,color]);
@@ -679,8 +691,8 @@ function update(dt,ride){
  for(const wheel of coachWheels)wheel.rotation.x=coachRoll;
  previousDistance=ride.distance;
  for(let i=0;i<vehicles.length;i++)place(i,u-(i*spacing)/length);
- const mid=loc(u-2.5*spacing/length);
- guide.set(mid.x,mid.y+1.5,mid.z);
+ const engine=vehicles[0].position;
+ guide.set(engine.x,engine.y+1.35,engine.z);
  camera.near=(view||room) ? .10 : .65;
  if(room){
   seatEye.set(-room.w*.22,1.35,-room.d*.29);
@@ -705,8 +717,7 @@ function update(dt,ride){
  // not its underground altitude. Otherwise the ridge-clearance loop can
  // lift the camera hundreds of units or point it straight into solid rock.
  surfaceFocus.copy(guide);
- const midDistance=wrap(u-2.5*spacing/length)*length;
- const underground=tunnel.focusWeight(midDistance);
+ const underground=tunnel.focusWeight(wrap(u)*length);
  if(underground>0){
   surfaceFocus.y=mix(guide.y,Math.max(guide.y,height(guide.x,guide.z)+2.5),underground);
  }
@@ -723,7 +734,7 @@ function update(dt,ride){
  camera.position.copy(camPos);camera.lookAt(look);
  // Shift the composition, not the orbit pivot: every mode remains train-relative.
  camera.fov=compact?51:45;camera.updateProjectionMatrix();
- camera.projectionMatrix.elements[8]+=panX;camera.projectionMatrix.elements[9]+=panY+.35;
+ camera.projectionMatrix.elements[8]+=panX;camera.projectionMatrix.elements[9]+=panY;
  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 }
 // Keep every light in the scene at zero intensity by day. Neither the shader

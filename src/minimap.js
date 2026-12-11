@@ -17,6 +17,19 @@
   return [c*r,s*r];
  }
  function inside(x,z){return Math.abs(x)**6+Math.abs(z/.865)**6<=1.004;}
+ function fitRelief(aspect,az,pitch){
+  const c=Math.cos(az),s=Math.sin(az),tilt=Math.sin(pitch),rise=Math.cos(pitch);
+  let hw=0,lo=Infinity,hi=-Infinity;
+  for(let i=0;i<96;i++){
+   const [x,t]=boundary(i*Math.PI/48),z=t*.865;
+   hw=Math.max(hw,Math.abs(c*x-s*z));
+   const y=-(s*x+c*z)*tilt;lo=Math.min(lo,y);hi=Math.max(hi,y);
+  }
+  const floorPad=.036,peakPad=.30*rise,center=(hi+lo+peakPad-floorPad)/2;
+  const halfHeight=(hi-lo+peakPad+floorPad)/2;
+  const y=Math.max(halfHeight,hw/aspect)*1.025;
+  return {x:y*aspect,y,center};
+ }
  function create(canvas,extent,height,waterAt,route,stops,jump,THREE,details={}){
   const scene=new THREE.Scene();
   const camera=new THREE.OrthographicCamera(-1.60,1.60,1.425,-1.425,.1,10);
@@ -141,10 +154,11 @@
   };
   for(const s of stops)marker(.014,0xf5dfb1,0x8b683f).position.copy(project(route[Math.round(s.at/s.total*route.length)%route.length],.023));
   const train=marker(.023,0xd66a48,0xb64c2e);
-  const panel=canvas.parentElement,close=panel.querySelector('#map-close'),dismiss=document.getElementById('map-dismiss');
-  let expanded=false;
+  const panel=canvas.parentElement,close=document.getElementById('map-close'),dismiss=document.getElementById('map-dismiss');
+  const overview=Object.freeze({az:-Math.PI*.205,pitch:1.05});
+  let expanded=false,az=overview.az,pitch=overview.pitch;
   function show(open){
-   expanded=open;dismiss.hidden=!open;selected=-1;train.material.color.setHex(0xd66a48);panel.classList.toggle('expanded',open);close.hidden=!open;
+   expanded=open;az=overview.az;pitch=overview.pitch;dismiss.hidden=!open;selected=-1;train.material.color.setHex(0xd66a48);panel.classList.toggle('expanded',open);close.hidden=!open;
    canvas.setAttribute('aria-expanded',String(open));
    canvas.setAttribute('aria-label',open?'Streckenkarte. Ziehen zum Drehen, tippen oder Pfeiltasten zum Springen.':'Streckenkarte öffnen');
    canvas.title=open?'Ziehen zum Drehen · tippen zum Springen':'Streckenkarte öffnen';
@@ -152,17 +166,24 @@
    dirty=true;
    if(!open)canvas.focus({preventScroll:true});
   }
+  let aspect=230/205;
+  function fitCamera(){
+   const fit=expanded?fitRelief(aspect,az,pitch):{x:1.42,y:1.42/aspect,center:0};
+   Object.assign(camera,{left:-fit.x,right:fit.x,top:fit.center+fit.y,bottom:fit.center-fit.y});camera.updateProjectionMatrix();
+  }
   function resize(){
-   const span=expanded?1.32:1.47;
-   Object.assign(camera,{left:-span,right:span,top:span*205/230,bottom:-span*205/230});camera.updateProjectionMatrix();
-   const w=Math.min(expanded?1500:420,Math.max(1,Math.round(canvas.clientWidth*Math.min(expanded?1.7:1.55,window.devicePixelRatio||1))));
-   renderer.setSize(w,Math.round(w*205/230),false);dirty=true;
+   const size=canvas.getBoundingClientRect();aspect=size.width/Math.max(1,size.height);
+   const dpr=Math.min(expanded?1.7:1.55,window.devicePixelRatio||1);
+   const w=Math.min(expanded?1920:420,Math.max(1,Math.round(size.width*dpr)));
+   const h=Math.round(w/Math.max(.15,aspect));
+   if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
+   fitCamera();dirty=true;
   }
   close.addEventListener('click',()=>show(false));
   dismiss.addEventListener('click',()=>show(false));
   window.addEventListener('resize',resize);
   document.addEventListener('keydown',e=>{if(expanded&&e.key==='Escape'){e.preventDefault();show(false);}},true);
-  let az=-.28,pitch=1.12,previousTick=-Infinity,selected=-1,last=null,press=null,dirty=true;
+  let previousTick=-Infinity,selected=-1,last=null,press=null,dirty=true;
   resize();
   const cast=new THREE.Raycaster(),ndc=new THREE.Vector2(),hit=V(),zero=new THREE.Plane(V(0,1),0);
   function draw(){
@@ -182,7 +203,7 @@
    if(!press.moved&&Math.hypot(dx,dy)<4)return;
    press.moved=true;press.x=e.clientX;press.y=e.clientY;
    if(!expanded)return;
-   az-=dx*.018;pitch=THREE.MathUtils.clamp(pitch+dy*.013,.53,1.51);dirty=true;
+   az-=dx*.018;pitch=THREE.MathUtils.clamp(pitch+dy*.013,.53,1.51);fitCamera();dirty=true;
   });
   canvas.addEventListener('pointerup',e=>{
    if(press?.id!==e.pointerId)return;
@@ -221,6 +242,6 @@
    previousTick=time;draw();
   }};
  }
- const api={create,nearest,boundary,inside};
+ const api={create,nearest,boundary,inside,fitRelief};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnMinimap=api;
 })(globalThis);
