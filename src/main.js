@@ -110,24 +110,24 @@ function stationBay({along,signed}){
  return mask;
 }
 const platformSite=(x,z)=>stationBay(nearTrack(x,z))>.04;
-const palette={grass:[0x899d5d,0x8c9f5e,0x8b9e5d,0x90a262,0x869b5b,0x8da05e,0x87995b], rock:[0xb09677,0xab9b82,0xb6a48b,0xbeaa8f,0x948878,0xc0ad92],snow:[0xf6efdc,0xf5ecd9,0xeee7d7,0xe4e9e3],scree:[0x9b9f70,0xa8ac80,0xa2a07a,0xa8a184]};
 const clr=c=>new THREE.Color(c);
-function terrainPalette(x,y,z,slope,jitter=0){
-
- let list=palette.grass;
- const snowline=57+5*Math.sin(x*.26)+5*Math.sin((x+z)*.34)+jitter;
- if(lakes.some(lake=>lake.alpine&&Math.abs(y-lake.y)<1.23&&lakeDistance(lake,x,z)<1.18))list=[0xe6cc94,0xdbc38e,0xd7bd88,0xe3c994];
- else if(lakes.some(lake=>!lake.sea&&Math.abs(y-lake.y)<.64&&lakeDistance(lake,x,z)<1.18))list=palette.scree;
- else if(y>snowline+(slope>.56?7:0))list=palette.snow;
- else if(y>25+3*Math.sin(z*.24)||(y>11&&slope>.43))list=palette.rock;
- else if(y>15 || (y>7 && slope>.29))list=palette.scree;
- return list;
+const paletteWeights=AlpenbahnLandform.build(lakes,lakeDistance),paperColors=new Map();
+function shade(x,y,z,slope,jitter,swatch,tone=1){
+ const color=clr(0);
+ for(const [palette,weight] of paletteWeights(x,y,z,slope,jitter)){
+  if(weight<=.001)continue;
+  const ink=palette[swatch];
+  if(!paperColors.has(ink))paperColors.set(ink,clr(ink));
+  const c=paperColors.get(ink);
+  color.r+=c.r*weight;color.g+=c.g*weight;color.b+=c.b*weight;
+ }
+ return color.multiplyScalar(tone);
 }
+const terrainPalette=(x,y,z,slope)=>[shade(x,y,z,slope,0,0).getHex()];
 function faceColor(a,b,c,detail){
  const x=(a[0]+b[0]+c[0])/3,y=(a[1]+b[1]+c[1])/3,z=(a[2]+b[2]+c[2])/3;
  const h1=V(b[0]-a[0],b[1]-a[1],b[2]-a[2]),h2=V(c[0]-a[0],c[1]-a[1],c[2]-a[2]);
- const list=terrainPalette(x,y,z,1-Math.abs(h1.cross(h2).normalize().y),range(-3,4));
- const col=clr(list[Math.floor(rand()*list.length)]);return col.multiplyScalar(range(.98,1.023)+(detail?.065*Math.sin(x*.057+z*.051)*Math.cos(z*.090):0));
+ return shade(x,y,z,1-Math.abs(h1.cross(h2).normalize().y),range(-1.8,1.8),Math.floor(rand()*4),range(.976,1.024));
 }
 async function ground(){
  const incomingSeed=seed;
@@ -391,7 +391,7 @@ const breeze=time=>winds.forEach(wind=>wind(time));
 batch(boxGeo,mat(0xffffff),trunks);
 const rocks=[];for(let i=0;i<360;i++){const x=range(-238,238),z=range(-322,105),y=height(x,z);if(dtrack(x,z)<2.9||lakes.some(l=>y<l.y+.2&&!l.sea&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||y>30)continue;const s=range(.25,1.35);rocks.push([x,y-.025,z,s,s*.57,s*.81,range(0,6.28),rand()>.5?0x9c9b7a:0x8c8a6e]);}batch(new THREE.DodecahedronGeometry(1,0),snow.collect(mat(0xffffff),{slope:.34}),rocks);
 AlpenbahnLandscapeDetail.create({THREE,height,waterAt:terrain.waterAt,lakes,route,batch,geometry,mobile,snow,
- clear:(x,z)=>surfaceTrackDistance(x,z)>5.2&&!platformSite(x,z)});
+ clear:(x,z)=>surfaceTrackDistance(x,z)>5.2&&!nearHouse(x,z)&&!platformSite(x,z)});
 const updateBackcountry=AlpenbahnBackcountry.create({THREE,extent,height,waterAt:terrain.waterAt,chunked,mat,geometry,mobile,lakes,streams,route,snow,
  clear:(x,z)=>surfaceTrackDistance(x,z)>6.5&&!nearHouse(x,z)&&!platformSite(x,z)});
 const animateWildlife=AlpenbahnWildlife.create({THREE,scene,height,waterAt:terrain.waterAt,
@@ -644,7 +644,7 @@ const minimap=AlpenbahnMinimap.create(q('minimap'),extent,height,terrain.waterAt
   initialized=false;previousDistance=null;drawSteam.reset();
   update(0,throttle.seek(u*length));
  },THREE,{terrainPalette,forests:[trees,larches,birches,bigFir,highPine,updateBackcountry.trees].filter(Boolean),houses:village.houses,lakes,rivers:mapRivers});
-q('clock-button').addEventListener('click',()=>{timeOffset=(timeOffset+AlpenbahnSolar.DAY_SECONDS/24)%AlpenbahnSolar.DAY_SECONDS;});
+q('clock-button').addEventListener('click',()=>{timeOffset+=AlpenbahnSolar.DAY_SECONDS/24;});
 const canvas=renderer.domElement;
 canvas.setAttribute('aria-label','Zugansicht. Ziehen zum Umschauen, Haus antippen zum Betreten.');
 canvas.tabIndex=0;
@@ -941,7 +941,7 @@ function render(elapsed){
  if(updateScenery(elapsed)){
   updateBackcountry(camera.position);
   breeze(elapsed);
-  animateWildlife(elapsed,sunAngle< -4,room?camera.position:guide);
+  animateWildlife(elapsed,sunAngle< -4,room?camera.position:guide,air);
  }
  village.update(elapsed,power,room?camera.position:guide);
  drawSteam(elapsed,vehicles[0],speed,camera,crank);

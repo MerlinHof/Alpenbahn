@@ -521,13 +521,19 @@
     lampGlass.emissive.setHex(0xffbc73);lampGlass.emissiveIntensity=power*1.25;night=power;
    }
    for(const {g,l,j,li,wake} of ducks){
-    const rate=(.077-li*.009)*(1+(j%3-1)*.19),phase=li*1.6-j*.13;
+    // Swim at roughly the same ground speed on big and small lakes.
+    // Previously the last lake's rate was negative, and the next-to-last
+    // almost motionless. Ellipse size should set angular speed, not list order.
+    const mean=(l.rx+l.rz)*.5;
+    const rate=(1.34/(10+mean))*(1+(j%3-1)*.13),phase=li*1.6-j*.16;
     const a=time*rate+phase,rx=l.rx*(li===1?.36:.48)+j*.17,rz=l.rz*.31+j*.19;
     const weave=.54+j*.16,b=time*(.31+j*.043)+j*2.7;
     const dx=Math.cos(a)*rx+Math.sin(b)*weave,dz=Math.sin(a)*rz+Math.cos(b)*weave;
     const x=l.x+dx,z=l.z+dz-((li===1)?6:0);
-    const wet=terrain.waterAt(x,z,terrain.height(x,z));
+    const nearby=(x-focus.x)**2+(z-focus.z)**2<270**2;
+    const wet=nearby&&terrain.waterAt(x,z,height(x,z));
     g.visible=wake.visible=wet===l;
+    if(!g.visible)continue;
     g.position.set(x,l.y+.012+Math.sin(time*2.7+j)*.024,z);
     g.rotation.y=Math.atan2(-Math.sin(a)*rx*rate+Math.cos(b)*weave*(.31+j*.043),Math.cos(a)*rz*rate-Math.sin(b)*weave*(.31+j*.043));
     g.rotation.z=Math.sin(time*2.1+j)*.045;

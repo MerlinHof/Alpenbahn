@@ -168,6 +168,40 @@
     if(j%17===0)props(x+.8,z+.61,.72);
    }
   }
+  // Tarn margins have alternating cobble beaches and little pockets of
+  // sedge. Walk the *rendered* shoreline, including concave bays and islands,
+  // and stop at that exact water level rather than dressing a smooth ellipse.
+  const shingle=[],sedges=[],savedSeed=seed;
+  for(const lake of lakes){
+   const count=lake.alpine?176:96;
+   for(let i=0;i<count;i++){
+    const angle=(i+rand()*.83)/count*2*Math.PI,dx=Math.cos(angle),dz=Math.sin(angle);
+    const density=noise(lake.x+dx*lake.rx,lake.z+dz*lake.rz,28);
+    let anchor=null;
+    for(let t=.76;t<1.27;t+=.011){
+     const x=lake.x+dx*t*lake.rx,z=lake.z+dz*t*lake.rz;
+     if(waterAt(x,z,height(x,z)))continue;
+     const y=dry(x,z,.58);
+     if(y!==null&&y>=lake.y+.02&&y<lake.y+.66){anchor=[x,z];break;}
+    }
+    if(!anchor)continue;
+    const [x0,z0]=anchor;
+    for(let k=0;k<(mobile?4:8);k++){
+     const along=(rand()-.5)*(lake.alpine?6:3.1),inland=rand()**1.8*2.15;
+     const x=x0-dz*along+dx*inland,z=z0+dx*along+dz*inland,y=dry(x,z,.70);
+     if(y===null||y<lake.y||y-lake.y>1.18)continue;
+     if(density<.54){
+      const size=.115+rand()**2*.56;
+      shingle.push([x,y+size*.035,z,size,size*.34,size*.69,a(),choice(lightStone)]);
+     }else{
+      const h=.29+rand()*.61;
+      sedges.push([x,y-.025,z,.48,h,.48,a(),choice([0x778451,0x909355,0xa29a60])]);
+      if(k%3===0)sedges.push([x-.07,y-.028,z+.07,.29,h*.86,.31,a(),0x707d48]);
+     }
+    }
+   }
+  }
+  seed=savedSeed;
   // Old stumps, bleached roots and a few irregular log booms at the water's edge.
   for(const lake of lakes)for(let i=0;i<38;i++){
    const angle=a(),r=1.05+rand()*.22,x=lake.x+Math.cos(angle)*lake.rx*r,z=lake.z+Math.sin(angle)*lake.rz*r,y=dry(x,z);
@@ -324,6 +358,30 @@
     for(const side of [-.17,.16])item(masonry,u+side,v,.021,.24,.073,.27,rand()*3,choice(rockColors));
    }
   }
+  // Distinct stretches on the north loop: open flower meadows towards
+  // Silberalpsee, then irregular pockets of young woodland approaching
+  // Hintergrat. Bias these into the folds; don't line them up beside the rail.
+  for(const [cx,cz,direction,span,kind] of [
+   [-354,-397,.57,28,0],[-287,-445,-1.03,20,0],[-272,-510,.67,33,0],[-349,-554,.82,22,0],
+   [-369,-725,2.1,24,1],[-524,-806,1.43,35,1],[-626,-775,-.60,32,1],
+   [-682,-783,.61,20,1],[-707,-719,-1.30,29,1],[-721,-604,1.2,25,1],
+  ]){
+   const sin=Math.sin(direction),cos=Math.cos(direction);
+   for(let j=0;j<(mobile?36:78);j++){
+    const u=(rand()-.5)*span*2,v=(rand()-.5)*span*.67;
+    const x=cx+u*cos-v*sin,z=cz+u*sin+v*cos,y=dry(x,z,1.38);
+    if(y===null||y>56||noise(x,z,11)<.34)continue;
+    if(kind===1&&j%3===0&&forestField(x,z)>.46){
+     props(x,z,.85);continue;
+    }
+    const h=.23+rand()*.31;
+    grass.push([x,y-.025,z,.66,h,.53,a(),choice([0x808d4d,0x899957,0x96a163])]);
+    if(j%4!==0){
+     const n=.105+rand()*.09,palette=kind===1?[0xeede99,0xecc66c,0xe5d6a5]:[0xad92c2,0xdfa6b0,0xf5e2be];
+     rosettes.push([x,y+h*.78,z,n,.125,n,a(),choice(palette)]);
+    }
+   }
+  }
   // Keep the shelter floor and furniture clear of tall procedural props,
   // but leave the low grasses and flowers to grow around the walls.
   const accessible=(x,z)=>!clearings.some(p=>(p.x-x)**2+(p.z-z)**2<13);
@@ -351,6 +409,7 @@
   place(stone,tree,shrub,false,155,190);
   place(box,wood,debris,false,155,120);
   place(stone,rock,stonebanks,false,155,250);
+  place(stone,rock,shingle,false,145,143);
   place(new THREE.ConeGeometry(.52,1,5),tint,flower,false,155,155);
   place(new THREE.IcosahedronGeometry(.60,0),tint,bells,false,125,155);
   place(new THREE.DodecahedronGeometry(.64,0),tint,rosettes,false,125,155);
@@ -361,7 +420,9 @@
   place(box,wood,canvas,true,180,210);
   place(stone,tint,coals,false,180,170);
   const fronds=mat(0xffffff);fronds.side=THREE.DoubleSide;
-  place(geometry([-.28,0,0,.24,0,0,.02,1,.05, 0,0,-.26,0,0,.24,.14,.82,0]),fronds,grass,false,155,168);
+  const blades=geometry([-.28,0,0,.24,0,0,.02,1,.05, 0,0,-.26,0,0,.24,.14,.82,0]);
+  place(blades,fronds,grass,false,155,168);
+  place(blades,fronds,sedges,false,145,143);
   const update=camera=>{
    for(const {mesh,center,reach} of visibility)mesh.visible=camera.distanceToSquared(center)<reach;
   };

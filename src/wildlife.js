@@ -115,12 +115,52 @@
   const specks=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.075),glint,30);
   const dust=new THREE.Object3D();
   specks.frustumCulled=false;scene.add(specks);
-  const flySites=[[-28,49],[35,43],[172,-43],[43,-175],[-48,-259],[-863,-98],[-1009,86],[-784,381]];
+  const flySites=[[-28,49],[35,43],[172,-43],[43,-175],[-48,-259],[-863,-98],[-1009,86],[-784,381],[-309,-420],[-637,-781]];
   const flies=Array.from({length:30},(_,i)=>{
    const [cx,cz]=flySites[i%flySites.length],a=i*2.399963,reach=2+(i*7%12);
    return [cx+Math.sin(a)*reach,cz+Math.cos(a)*reach];
   });
-  const update=(time,night,focus)=>{
+  // A handful of butterflies only near clear-weather meadows. Each pair
+  // of wings is instanced, with its own offset and a lazy, asymmetric flight.
+  const butterflySites=[[13,39],[-43,49],[173,-79],[-59,-255],[-345,362],[-304,-414],
+   [-321,-427],[-582,-809],[-643,-787],[-750,-734],[-905,58],[-778,438],[724,617],[399,124]];
+  const butterflies=[];
+  for(const [x,z] of butterflySites)for(let i=0;i<5;i++){
+   const u=x+(rand()-.5)*8,v=z+(rand()-.5)*6;
+   if(waterAt(u,v)||!clear(u,v))continue;
+   butterflies.push({u,v,phase:rand()*16,color:[0xe6b965,0xf5dfb9,0xa0a5d5,0xd18d74][i%4]});
+  }
+  const butterflyGeo=geometry([0,0,.03,.13,0,.05,.22,0,-.045,
+   0,0,.03,.22,0,-.045,.14,0,-.115, 0,0,.03,.14,0,-.115,0,0,-.115]);
+  const butterflyMesh=new THREE.InstancedMesh(butterflyGeo,new THREE.MeshLambertMaterial({side:THREE.DoubleSide}),butterflies.length*2);
+  butterflyMesh.count=0;butterflyMesh.frustumCulled=false;
+  butterflyMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(butterflyMesh);
+  const butterflyColor=new THREE.Color(),flutter=new THREE.Object3D(),hinge=new THREE.Object3D();flutter.add(hinge);
+  function flutterAt(time,focus,air,night){
+   let count=0;
+   if(!night&&(air?.rain??0)+(air?.snow??0)<.24&&(air?.fog??0)<.5)
+    for(const {u,v,phase,color} of butterflies){
+     if((u-focus.x)**2+(v-focus.z)**2>70**2)continue;
+     const a=time*.70+phase,b=time*.96+phase*1.7;
+     const x=u+Math.sin(a)*1.12+Math.sin(b)*.36,z=v+Math.cos(b)*.87;
+     if(!clear(x,z)||waterAt(x,z))continue;
+     flutter.position.set(x,height(x,z)+.49+.30*Math.sin(time*1.32+phase),z);
+     flutter.rotation.set(.16*Math.sin(a),Math.atan2(.78*Math.cos(a)+.35*Math.cos(b),-.84*Math.sin(b)),.21*Math.sin(b));
+     butterflyColor.setHex(color);
+     for(const side of [-1,1]){
+      hinge.rotation.z=side*(.35+Math.sin(time*18.6+phase)*1.0);
+      // Negative determinant is not supported by InstancedMesh. Rotate the
+      // left wing about its length and keep both wing scales positive.
+      hinge.rotation.z+=(side<0?Math.PI:0);
+      flutter.updateMatrixWorld(true);
+      butterflyMesh.setMatrixAt(count,hinge.matrixWorld);butterflyMesh.setColorAt(count++,butterflyColor);
+     }
+    }
+   butterflyMesh.count=count;
+   if(count){butterflyMesh.instanceMatrix.needsUpdate=true;butterflyMesh.instanceColor.needsUpdate=true;}
+  }
+  const update=(time,night,focus,air)=>{
+   flutterAt(time,focus,air,night);
    for(const {g,w,f,i} of birds){
     const c=roosts[f], a=time*(.136+f*.018)+f*2.7+i*.135;
     const x=c[0]+Math.cos(a)*(27+i*1.6),z=c[1]+Math.sin(a)*(16+i*.9);

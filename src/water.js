@@ -23,7 +23,7 @@
   return vertices;
  }
  function create(THREE){
-  const sky={value:new THREE.Color()},elapsed={value:0},reflection={value:null},projection={value:new THREE.Matrix4()};
+  const sky={value:new THREE.Color()}, sunDir={value:new THREE.Vector3()}, sunEnergy={value:0},elapsed={value:0},reflection={value:null},projection={value:new THREE.Matrix4()};
   const surfaces=[],mirror=new THREE.PerspectiveCamera(),clip=new THREE.Plane(new THREE.Vector3(0,1,0),0);
   const target=new THREE.WebGLRenderTarget(384,256,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
   reflection.value=target.texture;
@@ -36,11 +36,11 @@
    const reflectHere={value:0};m.userData.reflectHere=reflectHere;
    m.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{waterSky:sky,waterTime:elapsed,waterReflection:reflection,
-     waterProject:projection,waterReflectHere:reflectHere});
+     waterProject:projection,waterReflectHere:reflectHere,waterSun:sunDir,waterSunEnergy:sunEnergy});
     shader.vertexShader='varying vec3 waterWorld; varying vec4 waterUV; uniform mat4 waterProject;\n'+shader.vertexShader.replace('#include <project_vertex>',
      'waterWorld=(modelMatrix*vec4(transformed,1.)).xyz; waterUV=waterProject*vec4(waterWorld,1.);\n#include <project_vertex>');
     shader.fragmentShader=`varying vec3 waterWorld; varying vec4 waterUV; uniform vec3 waterSky;
-     uniform float waterTime,waterReflectHere; uniform sampler2D waterReflection;
+     uniform vec3 waterSun; uniform float waterTime,waterReflectHere,waterSunEnergy; uniform sampler2D waterReflection;
      float abWaveHash(vec2 q){
       vec3 p=fract(vec3(q.xyx)*.1031);p+=dot(p,p.yzx+31.7);return fract((p.x+p.y)*p.z);
      }
@@ -63,6 +63,12 @@
        (texture2D(waterReflection,uv+vec2(.004,.003)).rgb+texture2D(waterReflection,uv-vec2(.004,.003)).rgb)*.27;
       vec3 surface=mix(outgoingLight,waterSky,.075+.10*graze);
       outgoingLight=mix(surface,nearby,available*(.12+.37*graze));
+      // A restrained, view-dependent glimmer even outside the one planar
+      // reflection capture. Keep it irregular and away from the shadow side.
+      vec3 halfway=normalize(v+waterSun);
+      vec3 tinyWave=normalize(vec3(rip.x*.15,1.,rip.y*.18));
+      float sheen=pow(max(dot(halfway,tinyWave),0.),94.)*(.29+abWave(p*.82+waterTime*.27)*.71);
+      outgoingLight+=vec3(.94,.74,.50)*sheen*waterSunEnergy*(.085+.08*graze)*(1.-available*.61);
       #include <opaque_fragment>`);
    };
    return m;
@@ -117,7 +123,7 @@
     renderer.shadowMap.enabled=shadow;renderer.shadowMap.needsUpdate=shadowPending;
    }
   }
-  return {material,register,capture,update(time,color){elapsed.value=time;sky.value.copy(color);}};
+  return {material,register,capture,update(time,color,sun,energy){elapsed.value=time;sky.value.copy(color);sunDir.value.copy(sun);sunEnergy.value=energy;}};
  }
  const api={ribbon,create};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnWater=api;
