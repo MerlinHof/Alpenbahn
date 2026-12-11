@@ -96,6 +96,19 @@
    }
    return a;
   }
+  function cover(d){
+   if(d===null)return 0;
+   let a=0;
+   for(const b of bores){
+    const from=Math.min(d-b.start,b.end-d);
+    if(from>=0)a=Math.max(a,smooth(from/.9));
+   }
+   return a;
+  }
+  function approach(d){
+   if(d===null)return 0;
+   return bores.reduce((a,b)=>Math.max(a,1-smooth(Math.min(Math.abs(d-b.start),Math.abs(d-b.end))/26)),0);
+  }
   const inside=(p,vertical=false)=>bores.some(b=>b.box(p,PAD,vertical)&&b.query(p)<PAD);
   function build(scene,geometry,mat,box,loc){
    const ring=radius=>{
@@ -103,7 +116,7 @@
     for(let j=1;j<=16;j++){const a=Math.PI*j/16;out.push([-radius*Math.cos(a),1.42+radius*Math.sin(a)]);}
     out.push([radius,-.36]);return out;
    };
-   const inner=ring(2.14),outer=ring(2.94);
+   const inner=ring(2.14),outer=ring(3.08);
    const point=(d,[x,y])=>{const p=loc(d/length,x);return [p.x,p.y+y,p.z];};
    for(const {start,end} of bores){
    const coords=[],masonry=[];
@@ -135,7 +148,7 @@
    const lining=mat(0x65594d);lining.side=THREE.DoubleSide;
    const bore=new THREE.Mesh(geometry(coords),lining);bore.castShadow=true;bore.receiveShadow=true;scene.add(bore);
    const stones=[mat(0x9b8e77),mat(0xab997f),mat(0x8c816f)],coping=mat(0xb4a58c),plaque=mat(0x59604d);
-   for(const d of [start,end]){
+   for(const d of [start-.48,end+.48]){
     const p=loc(d/length),t=track.getTangentAt(d/length),g=new THREE.Group();
     g.position.copy(p);g.rotation.y=Math.atan2(t.x,t.z);scene.add(g);
     for(const side of [-1,1])for(let i=0;i<4;i++)box(g,stones[i%3],side*2.36,.07+i*.40,0,.37,.40,.62);
@@ -145,7 +158,7 @@
      m.rotation.z=a-Math.PI/2;
     }
     box(g,coping,0,3.97,0,1.86,.19,.75);
-    box(g,plaque,0,3.81,d===start?-.37:.37,.64,.20,.045);
+    box(g,plaque,0,3.81,d<start?-.37:.37,.64,.20,.045);
    }
   }
   }
@@ -159,7 +172,7 @@
    return t*t*(3-2*t);
   }
   const overlaps=box=>bores.some(({bounds:{min,max}})=>box.min.x<max.x+PAD&&box.max.x>min.x-PAD&&box.min.z<max.z+PAD&&box.max.z>min.z-PAD);
-  return {clip,build,inside,approaching,overlaps,bores,portalCut};
+  return {clip,build,inside,approaching,overlaps,bores,portalCut,cover,approach};
  }
  const api={create,spans};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnTunnel=api;

@@ -57,6 +57,7 @@ canvas.house-target{cursor:pointer}
 #weather-button{justify-content:center;min-width:36px;padding:0 7px}
 @media (pointer:coarse),(max-width:490px){#weather-button{min-width:44px}}
 
-#minimap{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 53px);left:max(12px,env(safe-area-inset-left));width:clamp(125px,15vw,184px);height:auto;aspect-ratio:160/139;filter:drop-shadow(0 3px 4px #172a2255);cursor:crosshair;touch-action:manipulation}
+#minimap{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 53px);left:max(12px,env(safe-area-inset-left));width:clamp(122px,16vw,196px);height:auto;aspect-ratio:230/205;filter:drop-shadow(0 4px 5px #15251c50);cursor:grab;touch-action:none}
 #minimap:focus-visible{outline:2px solid #c7683c;outline-offset:3px}
 .loading #minimap{visibility:hidden}
+#minimap[hidden]{display:none}

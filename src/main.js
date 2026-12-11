@@ -74,13 +74,13 @@ function gradeGround(x,z){
   return y+fade*folds;
  }
  if(terrain.waterAt(x,z,y))return y;
- const portal=tunnel.portalCut(near.along);
- // Excavate only a short approach to each bore, all the way across its
- // clear opening. Deep mountain cover stays exactly where it was.
- if(portal>0&&dist<5.4)
-  return mix(y,Math.min(y,railY-.47),portal*(1-smooth(2.42,5.4,dist)));
- if(tunnel.inside({x,z}))return y;
- let ground=mix(Math.min(y,railY-.38),y,smooth(1.95,5.2,dist));
+ const portal=tunnel.approach(near.along);
+ // Blend against the untouched mountainside in the bore itself. Outside
+ // the masonry, excavate an open cutting instead of capping it with rock.
+ const keep=tunnel.cover(near.along);
+ const cutWidth=5.1+portal*3.0;
+ const cut=(1-keep)*(1-smooth(2.42,cutWidth,dist));
+ let ground=mix(y,Math.min(y,railY-.47),cut);
  const bay=stationBay(near);
  if(bay)ground=mix(ground,Math.min(ground,railY-.07),bay);
  return ground;
@@ -383,9 +383,12 @@ function weldVehicle(car){
 // narrow pillars form the frame; a softly lit interior sits behind the openings.
 const {stock,sill:windowSill,lintel,ceiling,spacing}=AlpenbahnInterior;
 const paneWidth=.78,windowY=(windowSill+lintel)/2;
+function chamferRing(w,d,bevel){
+ const x=w/2,end=d/2;
+ return [[-x,-end+bevel],[-x+bevel,-end],[x-bevel,-end],[x,-end+bevel],[x,end-bevel],[x-bevel,end],[-x+bevel,end],[-x,end-bevel]];
+}
 function lowerShell(car,material,w,d){
- const x=w/2,end=d/2,bevel=.24;
- const ring=[[-x,-end+bevel],[-x+bevel,-end],[x-bevel,-end],[x,-end+bevel],[x,end-bevel],[x-bevel,end],[-x+bevel,end],[-x,end-bevel]];
+ const ring=chamferRing(w,d,.24);
  for(const [i,[ax,az]] of ring.entries()){
   const [bx,bz]=ring[(i+1)%ring.length],dx=bx-ax,dz=bz-az;
   const m=box(car,material,(ax+bx)/2,.46+(windowSill-.46)/2,(az+bz)/2,.052,windowSill-.46,Math.hypot(dx,dz)-.008);
@@ -507,6 +510,7 @@ function steamEngine(car,w,d){
  box(car,iron,0,.64,-end-.18,.23,.12,.58);
  animateGear=AlpenbahnGear.create(THREE,car,box,mat,weldVehicle);
 }
+const fasciaMaterial=mat(red.color);fasciaMaterial.side=THREE.DoubleSide;
 for(const [i,{w,d,windows}] of stock.entries()){
  const loco=i===0,end=d/2;
  const car=new THREE.Group();scene.add(car);vehicles.push(car);
@@ -514,12 +518,15 @@ for(const [i,{w,d,windows}] of stock.entries()){
  box(car,sill,0,.37,0,w*.84,.23,d-.10);
  const material=red;
  lowerShell(car,material,w,d);
- // Fascia runs around the cabin; a solid extrusion here used to hide
- // the ceiling liner and light strip from anyone sitting inside.
- for(const side of [-1,1]){
-  box(car,material,side*(w/2-.034),(lintel+ceiling)/2,0,.068,ceiling-lintel,d-.40);
-  box(car,material,0,(lintel+ceiling)/2,side*(end-.044),w-.30,ceiling-lintel,.088);
+ // The lintel-to-roof band follows the same continuous chamfered
+ // perimeter as the glazing below. It is a hollow shell, not a solid lid.
+ const ring=chamferRing(w,d,.24),panels=[];
+ for(let j=0;j<ring.length;j++){
+  const a=ring[j],b=ring[(j+1)%ring.length],lo=lintel-.012,hi=ceiling+.017;
+  for(const [p,y] of [[a,lo],[b,hi],[b,lo],[a,lo],[a,hi],[b,hi]])panels.push(p[0],y,p[1]);
  }
+ const fascia=new THREE.Mesh(geometry(panels),fasciaMaterial);
+ fascia.castShadow=fascia.receiveShadow=true;car.add(fascia);
  windowBand(car,material,w,d,windows,false);
  body(car,chamfer(w+.04,d+.045,.27),roofEdge,ceiling,.075);
  const frostedRoof=snow.collect(mat(roof.color),{amount:.94,grain:.79,layer:"train",vehicle:i});
@@ -572,7 +579,7 @@ const minimap=AlpenbahnMinimap.create(q('minimap'),extent,height,terrain.waterAt
   if(room)setView(0);
   initialized=false;previousDistance=null;drawSteam.reset();
   update(0,throttle.seek(u*length));
- });
+ },THREE);
 q('clock-button').addEventListener('click',()=>{timeOffset=(timeOffset+AlpenbahnSolar.DAY_SECONDS/24)%AlpenbahnSolar.DAY_SECONDS;});
 const canvas=renderer.domElement;
 canvas.setAttribute('aria-label','Zugansicht. Ziehen zum Umschauen, Haus antippen zum Betreten.');
@@ -859,7 +866,7 @@ function render(elapsed){
  headWasOn=headOn;
  glare.update(power,trainPower,beam,air,mobile,cabin?vehicles[cabin.car]:null,haloBlocked);
  wet.update(elapsed,air.rain,ambient,cabin,cabin?tunnel.inside(vehicles[cabin.car].position):inTunnel,speed*AlpenbahnMotion.KMH_PER_UNIT);
- minimap.update(elapsed,vehicles[0].position);
+ minimap.update(elapsed,vehicles[0].position,sunAngle,air);
 
  aperture.update(vehicles,power,camera.position,guide,trainPower);
  interior.illuminate(cabin,trainPower,elapsed);

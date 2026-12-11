@@ -112,3 +112,28 @@ test('Silbersee has a long supported railway crossing at a safe water clearance'
  }
  assert.ok(wet>210&&clearance>1.3);
 });
+
+test('Spiegelalp is on a clear terrace, and neither portal approach hides a scheduled stop',()=>{
+ const length=trace.getLength(),n=Math.ceil(length/.55);
+ const route=Array.from({length:n},(_,i)=>trace.getPointAt(i/n));
+ const tunnel=require('../src/tunnel.js').create(THREE,trace,length,map.tunnels,terrain);
+ const long=tunnel.bores.find(b=>b.name==='Spiegelgrat');
+ for(const st of stations){
+  const [x,z]=st.point;
+  const at=route.reduce((best,p,i)=>(p.x-x)**2+(p.z-z)**2<(route[best].x-x)**2+(route[best].z-z)**2?i:best,0)*length/n;
+  for(let offset=-30;offset<=5;offset++){
+   const d=(at+offset+length)%length,p=trace.getPointAt(d/length);
+   assert.equal(tunnel.cover(d),0,st.name);
+   assert.ok(terrain.height(p.x,p.z)-p.y<(st.name==='Spiegelalp'?1.0:1.55),st.name);
+  }
+ }
+ for(const d of [long.start-.1,long.end+.1,long.start-4,long.end+4]){
+  assert.equal(tunnel.cover(d),0);
+  assert.ok(tunnel.approach(d)>.9);
+ }
+ for(let d=long.start+3;d<long.end-3;d+=3){
+  const p=trace.getPointAt(d/length);
+  assert.equal(tunnel.cover(d),1);
+  assert.ok(terrain.height(p.x,p.z)-p.y>4.2);
+ }
+});
