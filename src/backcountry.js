@@ -145,7 +145,7 @@
     rosettes.push([x,y+h*.81,z,.17+rand()*.095,.135,.17+rand()*.095,angle,choice(palette)]);
    }
   }
-  const tint=mat(0xffffff),tree=snow.collect(mat(0xffffff),{amount:.86,slope:.12,grain:.43}),
+  const tint=mat(0xffffff),tree=snow.collect(mat(0xffffff),{amount:1,slope:-.11,grain:.36}),
    rock=snow.collect(mat(0xffffff),{slope:.36}),wood=snow.collect(mat(0xffffff),{amount:.75,slope:.44}),box=new THREE.BoxGeometry(),stone=new THREE.IcosahedronGeometry(1,0);
   const visibility=[];
   const place=(geo,mat,items,shadows,cell,reach)=>{

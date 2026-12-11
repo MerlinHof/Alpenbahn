@@ -58,11 +58,13 @@ test('dragging moves the distant scene the same way inside and outside',()=>{
   assert.equal(Math.sign(movements[0]),Math.sign(movements[1]));
  }
 });
-test('phone swipe reverses both axes relative to the old touch mapping, preserving mouse',()=>{
+test('phone swipe fixes train pitch while preserving mouse and house input',()=>{
  const mouse=create(),phone=create();
  mouse.drag(60,130,393,true,'mouse');phone.drag(60,130,393,true,'touch');
  const [mx,my]=mouse.direction(1,0,0,1),[tx,ty]=phone.direction(1,0,0,1);
- assert.ok(my<-.5&&ty<-.5);
+ assert.ok(my<-.5&&ty>.5);
+ const house=create();house.drag(60,130,393,false,'touch',false);
+ assert.ok(house.direction(1,0,0,1)[1]<-.5);
  assert.ok(mx<-.1&&tx>.1);
 });
 test('a seated camera can turn past the rear and continue around repeatedly',()=>{

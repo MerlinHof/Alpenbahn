@@ -90,7 +90,7 @@
    }
   }
   const material=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
-  const whiteRock=snow.collect(material.clone(),{slope:.38}), evergreen=snow.collect(material.clone(),{slope:.12,amount:.84});
+  const whiteRock=snow.collect(material.clone(),{slope:.38}), evergreen=snow.collect(material.clone(),{slope:-.09,amount:1,grain:.38});
   for(const {type,items} of patches.values())
    batch(types[type],type==='rock'||type==='wood'?whiteRock:type==='foliage'?evergreen:material,items,false);
  }

@@ -5,12 +5,12 @@
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   return {
    reset(){yaw=pitch=wantYaw=wantPitch=0;},
-   drag(dx,dy,span,isCab,pointerType){
+   drag(dx,dy,span,isCab,pointerType,train=true){
     if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
     const gain=2.15/Math.max(170,span);
     const touch=pointerType==='touch';
     wantYaw+=(touch?dx:-dx)*gain;
-    const vertical=-dy;
+    const vertical=touch&&train?dy:-dy;
     wantPitch=clamp(wantPitch+vertical*gain,-1.12,1.10);
    },
    direction(dt,x,y,z){

@@ -138,7 +138,7 @@
     else box(g,lampMetal,lx,ly+.07,lz-.078,.045,.045,.225);
     box(g,lampMetal,lx,ly+.12,lz,.224,.068,.207);
     box(g,lampGlass,lx,ly,lz,.125,.178,.117,false);
-    registerGlare?.(g,[lx,ly-.055,lz+.061],null,0xffce8b,'house');
+    registerGlare?.(g,[lx,ly-.055,lz+.061],null,0xffce8b,'lantern');
     box(g,lampMetal,lx,ly-.102,lz,.143,.032,.136);
     outside.push({from:g.localToWorld(new THREE.Vector3(lx,ly-.13,lz)),aim:g.localToWorld(new THREE.Vector3(lx,.08,lz+.92)),power:tall?19:8});
    }

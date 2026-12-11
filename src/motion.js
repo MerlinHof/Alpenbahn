@@ -1,7 +1,7 @@
 (function(root){
   'use strict';
   const TOP_KMH=250, KMH_PER_UNIT=9.3;
-  const CRUISE=60/KMH_PER_UNIT, BRAKE_SECONDS=8, WAIT_SECONDS=5, DEPART_SECONDS=10;
+  const CRUISE=67/KMH_PER_UNIT, BRAKE_SECONDS=8, WAIT_SECONDS=5, DEPART_SECONDS=10;
   const ramp=t=>t*t*(3-2*t);
   const area=t=>t*t*t*(1-t/2);
   function service(length,stops,initial){
@@ -114,6 +114,6 @@
       return state();
     }};
   }
-  const api={service,playback,TOP_KMH,CRUISE,BRAKE_SECONDS,WAIT_SECONDS,DEPART_SECONDS};
+  const api={service,playback,TOP_KMH,KMH_PER_UNIT,CRUISE,BRAKE_SECONDS,WAIT_SECONDS,DEPART_SECONDS};
   if(typeof module==='object')module.exports=api;else root.AlpenbahnMotion=api;
 })(globalThis);

@@ -32,3 +32,22 @@ test('materials share the same snowpack and compose with existing shader hooks',
  snow.update(2,{snow:1},0);
  assert.ok(shader.uniforms.snowCover.value>0);
 });
+test('train roof snowfall is independent, attached to the vehicle, and pauses inside tunnels',()=>{
+ const snow=create();
+ const shader=layer=>{
+  const material=snow.collect(new THREE.MeshLambertMaterial(),{layer});
+  const shader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader,fragmentShader:THREE.ShaderLib.lambert.fragmentShader};
+  material.onBeforeCompile(shader);return shader;
+ };
+ const land=shader('land'),roof=shader('train');
+ assert.match(roof.vertexShader,/snowWorld=snowPoint.xyz/);
+ assert.doesNotMatch(roof.fragmentShader,/snowWorld.y\/100/);
+ for(let t=0;t<=170;t++)snow.update(t,{snow:1},0,true);
+ assert.equal(land.uniforms.snowCover.value,1);
+ assert.equal(roof.uniforms.snowCover.value,0);
+ for(let t=171;t<=270;t++)snow.update(t,{snow:1},0,false);
+ assert.ok(roof.uniforms.snowCover.value>.6);
+ const stored=roof.uniforms.snowCover.value;
+ snow.update(271,{},20,true);
+ assert.ok(roof.uniforms.snowCover.value<stored&&roof.uniforms.snowCover.value>.6);
+});

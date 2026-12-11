@@ -314,7 +314,7 @@ for(const [cx,cz,rx,rz,count] of moreForest){
   }
  }
 }
-const forestMat=mat(0xffffff), snowyFir=snow.collect(mat(0xffffff),{amount:.87,slope:.15,grain:.40});
+const forestMat=mat(0xffffff), snowyFir=snow.collect(mat(0xffffff),{amount:1,slope:-.12,grain:.35});
 chunked(new THREE.ConeGeometry(.52,1,6),snowyFir,bigFir);
 chunked(new THREE.ConeGeometry(.59,1,7),snowyFir,highPine);
 chunked(boxGeo,forestMat,newBark);
@@ -326,7 +326,7 @@ const tiered=new THREE.LatheGeometry([
  new THREE.Vector2(.15,.10),new THREE.Vector2(.23,.25),new THREE.Vector2(.0,.50)
 ],7);
 const winds=[[new THREE.ConeGeometry(.52,1,5),trees],[tiered,larches],[new THREE.IcosahedronGeometry(.55,0),birches]].map(([geo,items])=>{
- const crown=batch(geo,snow.collect(mat(0xffffff),{amount:.91,slope:.12,grain:.45}),items);crown.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+ const crown=batch(geo,snow.collect(mat(0xffffff),{amount:1,slope:-.08,grain:.38}),items);crown.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
  crown.computeBoundingSphere();crown.boundingSphere.radius+=1;return AlpenbahnPaper.wind(THREE,crown,items);
 });
 const breeze=time=>winds.forEach(wind=>wind(time));
@@ -409,7 +409,7 @@ function windowBand(car,material,w,d,windows,loco){
  const shell=new THREE.Mesh(geometry(vertices),material);shell.castShadow=true;shell.receiveShadow=true;car.add(shell);
 
 }
-snow.collect(roof,{amount:.76,grain:.60});
+snow.collect(roof,{amount:.94,grain:.61,layer:"train"});
 const vehicles=[], liningStripe=mat(0xcfaa76), roofEdge=mat(0x773b31), folds=mat(0x853b32), hub=mat(0x827363);
 const coal=mat(0x32443e), iron=mat(0x454947), brass=mat(0xc5a36d), brick=mat(0x9f4d39);
 let animateGear,previousDistance=null,crank=0;
@@ -456,7 +456,7 @@ function steamEngine(car,w,d){
  turned(gold,0,2.135,.38,.149,.169,.059);
  turned(tank,0,1.945,-.25,.134,.21,.23);
  for(const x of [-.085,.085])turned(brass,x,2.097,-.30,.034,.047,.135,8);
- const cabRoof=snow.collect(mat(0x273b34),{amount:.70,grain:.6});
+ const cabRoof=snow.collect(mat(0x273b34),{amount:.94,grain:.61,layer:"train"});
  // Cab and coal bunker: folded roof, window frames, step treads and grab rails.
  for(const side of [-1,1])box(car,tank,side*(w/2-.046),1.01,-1.53,.092,.40,1.69);
  box(car,tank,0,1.47,-2.36,w-.07,1.25,.092);
@@ -542,7 +542,8 @@ for(const [i,{w,d,windows}] of stock.entries()){
 const interior=AlpenbahnInterior.create(THREE,box,mat,vehicles,scene,shadowBudget>0);
 for(let car=0;car<vehicles.length;car++){
  const band=AlpenbahnInterior.lightBand;
- for(const z of [-.85,0,.85])glare.add(vehicles[car],[0,car===0?1.905:band.y-.051,z+(car===0?-1.49:0)],null,0xffdca2,'strip');
+ const z=car===0?-1.49:0;
+ glare.add(vehicles[car],[0,car===0?1.900:band.y-.054,z],null,0xffdca2,'strip',car===0?1.34:stock[car].d-2*band.inset-.12);
 }
 for(const vehicle of vehicles)weldVehicle(vehicle);
 const drawSteam=AlpenbahnSteam.create(THREE,scene,tunnel);
@@ -568,7 +569,7 @@ canvas.setAttribute('aria-label','Zugansicht. Ziehen zum Umschauen, Haus antippe
 canvas.tabIndex=0;
 const gestures=AlpenbahnGestures.create(canvas,{move({dx,dy,pointerType,before,after,pan,count,primary}){
  if(view||room){
-  if(primary)seatLook.drag(dx,dy,Math.min(canvas.clientWidth,canvas.clientHeight),view===1,pointerType);
+  if(primary)seatLook.drag(dx,dy,Math.min(canvas.clientWidth,canvas.clientHeight),view===1,pointerType,!room);
  }else if(count===2&&before>4){
   zoom=clamp(zoom*before/Math.max(4,after),.43,1.64);
   panX=clamp(panX-dx*.0014,-.17,.17);panY=clamp(panY+dy*.0014,-.12,.12);
@@ -608,7 +609,7 @@ function place(i,u){
 const aim=V(),seatEye=V(),seatDirection=V();
 function update(dt,ride){
  const u=ride.distance/length;
- speed=ride.speed;speedometer.update(speed*9.3);
+ speed=ride.speed;speedometer.update(speed*AlpenbahnMotion.KMH_PER_UNIT);
  const rolled=previousDistance===null?0:wrap((ride.distance-previousDistance)/length)*length;
  crank=animateGear(rolled);previousDistance=ride.distance;
  for(let i=0;i<vehicles.length;i++)place(i,u-(i*spacing)/length);
@@ -679,7 +680,7 @@ const lampPost=mat(0x4c554d), lampBulb=mat(0xffe4a4);
 const downlightTrim=new THREE.CylinderGeometry(.123,.101,.047,10);
 const downlightGlass=new THREE.CylinderGeometry(.077,.085,.028,10);
 function platformLamp(bank,parent,{power=51,distance=13,angle=.83,position,target,penumbra=.59}){
- glare.add(parent,position,target,0xffd995,'platform');
+ glare.add(parent,position,target,0xffd995,distance<5?'downlight':'platform');
  bank.push({power,distance,angle,penumbra,position:parent.localToWorld(V(...position)),target:parent.localToWorld(V(...target))});
 }
 function ceilingLights(bank,parent,x,y,span,slope,side){
@@ -797,9 +798,9 @@ function render(elapsed){
  const cabin=interior.views[view];
  const focus=room?camera.position:cabin?shadowFocus.copy(vehicles[cabin.car].position).setY(vehicles[cabin.car].position.y+1):guide;
  const inTunnel=tunnel.inside(vehicles[0].position);
- const air=weather.update(elapsed,inTunnel?'tunnel':Boolean(cabin||room));
+ const air=weather.update(elapsed,inTunnel?'tunnel':Boolean(cabin||room),AlpenbahnSolar.clockAt(solarTime));
  const sunAngle=lighting.update(solarTime,focus,Boolean(cabin||room),air);
- snow.update(elapsed,air,sunAngle);
+ snow.update(elapsed,air,sunAngle,inTunnel);
  const ambient=ambientBrightness(sunAngle,air);
  const power=lightFade(ambient,elapsed);
  const trainPower=trainFade(inTunnel?0:ambient,elapsed);

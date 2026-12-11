@@ -13,3 +13,14 @@ test('fog spreads the halo without increasing raw glare intensity',()=>{
  assert.ok(fog.size>clear.size);
  assert.equal(fog.opacity,clear.opacity);
 });
+test('all major fixtures have a visible halo at an ordinary viewing angle',()=>{
+ for(const kind of ['strip','house','lantern','platform','downlight']){
+  const live=response(kind,.18,12,1),off=response(kind,.18,12,0);
+  assert.ok(live.opacity>.17&&live.size>.60,kind);
+  assert.equal(off.opacity,0,kind);
+ }
+});
+test('the same optical gain applies across all fixture types',()=>{
+ const {HALO_GAIN}=require('../src/glare');
+ assert.ok(HALO_GAIN>=2&&HALO_GAIN<=3);
+});

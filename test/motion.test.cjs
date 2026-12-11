@@ -115,3 +115,9 @@ test('the surveyed circuit keeps normal service and bypass behavior under irregu
   for(const stop of platforms)assert.ok([...visits].some(v=>Math.abs(v-stop)<1e-8));
  }
 });
+test('normal service cruises at 67 km/h',()=>{
+ const {service,CRUISE,KMH_PER_UNIT}=require('../src/motion');
+ const run=service(1600,[500,1150],0);
+ assert.equal(Math.round(CRUISE*KMH_PER_UNIT),67);
+ assert.equal(Math.round(run.at(0).speed*KMH_PER_UNIT),67);
+});
