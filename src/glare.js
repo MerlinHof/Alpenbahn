@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- const HALO_GAIN=2.5;
+ const HALO_GAIN=1.75;
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
  const smooth=(a,b,n)=>{const t=clamp((n-a)/(b-a),0,1);return t*t*(3-2*t)};
  function response(kind,alignment,distance,level,air={}){
@@ -30,7 +30,8 @@
    image.data[i+3]=255*Math.min(1,(core+halo+spokes)*(1-smooth(.53,.98,r)));
   }
   ctx.putImageData(image,0,0);
-  const map=new THREE.CanvasTexture(canvas),sources=[],active=[],pool=[];
+  const map=new THREE.CanvasTexture(canvas),sources=[],active=[],pool=[],fringe=[];
+  const probe=new THREE.Vector3();
   const point=new THREE.Vector3(),aim=new THREE.Vector3(),eye=new THREE.Vector3(),dir=new THREE.Vector3(),clip=new THREE.Vector3();
   const viewProjection=new THREE.Matrix4(),frustum=new THREE.Frustum(),bounds=new THREE.Sphere();
   function add(parent,position,target,color,kind,length=0){
@@ -40,23 +41,32 @@
    const moving=['head','tail','strip'].includes(kind);
    sources.push({parent,position:vector(position),target:target?vector(target):null,color,kind,length,moving});
   }
-  function acquire(i){
-   if(pool[i])return pool[i];
+  function acquire(i,list=pool){
+   if(list[i])return list[i];
    // A world-space sprite with a depth test: the locomotive, roofs and terrain
    // can hide this optical halo. It does not add another world light.
    const material=new THREE.SpriteMaterial({map,transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,
     blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,depthWrite:false,
     depthTest:true,toneMapped:false,fog:false,opacity:0});
+   const beam={value:0},edge={value:0};
    material.onBeforeCompile=shader=>{
-    // Apply the optical gain to the halo contribution, not to the
-    // scene lights. Premultiplying avoids SRC_ALPHA clamping the gain.
-    shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',
-     '#include <fog_fragment>\ngl_FragColor.rgb *= gl_FragColor.a * '+HALO_GAIN.toFixed(2)+';');
+    shader.uniforms.stripCore=beam;shader.uniforms.opticalBleed=edge;
+    shader.fragmentShader='uniform float stripCore; uniform float opticalBleed;\n'+shader.fragmentShader
+     .replace('#include <map_fragment>',`#include <map_fragment>
+      if(stripCore>.001){
+       vec2 p=vMapUv*2.-1.;
+       float r=length(vec2(max(0.,abs(p.x)-stripCore)/(1.-stripCore),p.y));
+       diffuseColor.a=opacity*(.56*exp(-r*r/.165)+.35*exp(-r*r/.019))*(1.-smoothstep(.59,.98,r));
+      }
+      if(opticalBleed>0.)diffuseColor.a*=opticalBleed;
+     `)
+     .replace('#include <fog_fragment>','#include <fog_fragment>\ngl_FragColor.rgb *= gl_FragColor.a * '+HALO_GAIN.toFixed(2)+';');
    };
+   material.userData.beam=beam;material.userData.bleed=edge;
    const sprite=new THREE.Sprite(material);
-   sprite.renderOrder=5;scene.add(sprite);pool.push(sprite);return sprite;
+   sprite.renderOrder=5;scene.add(sprite);list.push(sprite);return sprite;
   }
-  function update(power,trainPower,headPower,air,mobile,seated=null){
+  function update(power,trainPower,headPower,air,mobile,seated=null,blocked=()=>false){
    active.length=0;
    camera.updateMatrixWorld();
    frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -108,8 +118,21 @@
      width+=Math.hypot(aim.x,aim.y)*1.24;
     }
     sprite.material.rotation=rotation;sprite.scale.set(width,size,1);
+    sprite.material.userData.beam.value=s.length?Math.max(.001,1-size/width):0;
+    const glow=acquire(i,fringe);
+    // Keep source visibility separate from the soft optical spill. The
+    // low-energy outer fringe can spill over nearby silhouettes.
+    const soft=s.kind!=='strip'&&!blocked(camera.position,point,s.parent,probe);
+    glow.visible=soft;
+    if(soft){
+     glow.renderOrder=6;glow.material.depthTest=false;
+     glow.material.opacity=opacity;glow.material.color.copy(sprite.material.color);
+     glow.material.userData.bleed.value=.31;
+     glow.position.copy(sprite.position);glow.scale.set(width*1.17,size*1.17,1);
+     sprite.material.opacity=opacity*.69;
+    }
    }
-   for(let i=max;i<pool.length;i++)pool[i].visible=false;
+   for(let i=max;i<pool.length;i++){pool[i].visible=false;if(fringe[i])fringe[i].visible=false;}
   }
   return {add,update};
  }

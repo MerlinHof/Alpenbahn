@@ -8,17 +8,22 @@
   {x:-755,z:323,rx:91,rz:47,y:1.55,color:0x659399,phase:.81},
   {x:-1020,z:-180,rx:148,rz:81,y:1.3,color:0x4d8991,phase:4.7},
   {x:-368,z:-480,rx:94,rz:64,y:3.85,color:0x5c8e91,phase:2.7},
-  {x:480,z:-298,rx:111,rz:54,y:3.45,color:0x5c9199,phase:1.9}
+  {x:480,z:-298,rx:111,rz:54,y:3.45,color:0x5c9199,phase:1.9},
+  {name:'Spiegelsee',x:-911,z:40,rx:68,rz:42,y:2.4,color:0x639ca1,phase:2.1}
  ];
  const streams=[
   {from:50,to:455,x:z=>-231+40*Math.sin(z*.012)+20*Math.sin(z*.024),y:z=>3.65-z*.0055,width:3.15},
   {from:-430,to:-205,x:z=>-360+65*Math.sin((z+425)*.009)+7*Math.cos(z*.035),y:z=>3.4-(z+430)*.012,width:3.8},
-  {from:150,to:353,x:z=>393+58*Math.cos(z*.008)+14*Math.sin(z*.035),y:z=>4.8-z*.006,width:2.8}
+  {from:150,to:353,x:z=>393+58*Math.cos(z*.008)+14*Math.sin(z*.035),y:z=>4.8-z*.006,width:2.8},
+  {from:-412,to:-218,x:z=>-786+36*Math.sin((z+400)*.012),y:z=>3.7-(z+412)*.006,width:3.3}
  ];
  const highLake={x:270,z:618,rx:86,rz:47,y:1.55,color:0x659798,phase:4.7};
  const waypoints=[
   [-39,36],[-13,35],[19,31],[46,21],[75,26],[105,51],[121,87],[116,136],[69,196],
-  [13,256],[-102,316],[-248,343],[-373,375],[-498,450],[-571,543],[-581,644],
+  [13,256],[-102,316],[-248,343],[-373,375],
+  [-474,385],[-555,358],[-620,301],[-668,213],[-696,124],[-717,49],[-774,-18],
+  [-860,-76],[-953,-97],[-1046,-68],[-1062,23],[-1022,103],[-956,169],[-925,241],
+  [-896,318],[-865,391],[-799,448],[-711,468],[-630,472],[-575,500],[-559,534],[-566,567],[-581,644],
   [-550,725],[-464,800],[-325,852],[-184,887],[-40,895],[108,853],[241,813],
   [395,782],[544,780],[677,738],[740,658],[766,553],[769,463],[746,381],[708,287],
   [660,229],[600,185],[493,145],[374,100],[346,84],[316,67],[281,47],[247,28],[212,9],[185,-6],[179,-14],[184,-29],[188,-36],[194,-57],[192,-73],[181,-94],
@@ -35,6 +40,7 @@
   {name:'Tannenried',point:[-373,375],side:1,width:4.2,style:'shelter'},
   {name:'Waldhöhe',point:[-476,792],side:1,width:4.8,style:'chalet'},
   {name:'Seewind',point:[746,570],side:-1,width:4.2,style:'shelter'},
+  {name:'Spiegelalp',point:[-860,-76],side:-1,width:3.5,style:'shelter'},
   {name:'Hochalm',point:[-56,-270],side:-1,width:5.7,style:'chalet'}
  ];
  const lakes=[
@@ -51,6 +57,7 @@
  // station fit rules are shared by every railway using the planner.
  const crossings=[{minX:39,maxX:176,minZ:-137,maxZ:-100,deck:2.45}];
  const tunnels=[
+  {name:'Spiegelgrat',minX:-857,maxX:-707,minZ:-77,maxZ:91,ceilingProfile:8.1,level:true},
   {name:'Western ridge',minX:-162,maxX:-136,minZ:-110,maxZ:-67,ceilingProfile:5.25},
   {name:'Seebrugg mountain',minX:182,maxX:317,minZ:-9,maxZ:72,ceilingProfile:.45,level:true}
  ];

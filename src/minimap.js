@@ -11,7 +11,7 @@
   return (index+ratio)/route.length;
  }
  function create(canvas,extent,height,waterAt,route,stops,jump){
-  const w=256,h=224,ctx=canvas.getContext('2d');
+  const w=320,h=278,ctx=canvas.getContext('2d');
   canvas.width=w;canvas.height=h;
   const paper=document.createElement('canvas');paper.width=w;paper.height=h;
   const ink=paper.getContext('2d'),image=ink.createImageData(w,h);
@@ -29,21 +29,31 @@
   }
   function base(){
    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const a=xAt(x+.5),b=zAt(y+.5),alt=height(a,b),shadow=height(a-10,b-13)-alt;
-    const wet=waterAt(a,b,alt),shade=Math.max(-17,Math.min(19,shadow*6)),rise=Math.min(1,Math.max(0,alt/79));
-    const col=wet?[104,153,158]:[157+69*rise+shade,169+47*rise+shade,116+80*rise+shade];
+    const a=xAt(x+.5),b=zAt(y+.5),alt=height(a,b),shadow=height(a-24,b-30)-alt;
+    const wet=waterAt(a,b,alt),shade=19*Math.tanh(shadow/27),rise=Math.min(1,Math.max(0,alt/151));
+    const contour=!wet&&alt>9&&alt%23<1.6?5:0;
+    const grain=((x*43+y*67)%19-9)*.13;
+    const col=wet?[110,159,165]:[152+86*rise+shade-contour+grain,173+64*rise+shade-contour+grain,131+69*rise+shade-contour+grain];
     const i=4*(y*w+x);image.data.set([...col,255],i);
    }
    ink.putImageData(image,0,0);
    ink.beginPath();route.forEach((p,i)=>ink[i?'lineTo':'moveTo'](...project(p)));ink.closePath();
-   ink.lineJoin='round';ink.strokeStyle='#fff5dc';ink.lineWidth=5.1;ink.stroke();
-   ink.strokeStyle='#384c3f';ink.lineWidth=2.3;ink.stroke();
+   ink.lineJoin='round';ink.strokeStyle='#fff5dc';ink.lineWidth=5.4;ink.stroke();
+   ink.strokeStyle='#4b553c';ink.lineWidth=2.4;ink.stroke();
    for(const s of stops){
     const [x,y]=project(route[Math.round(s.at/s.total*route.length)%route.length]);
-    ink.beginPath();ink.arc(x,y,4.0,0,Math.PI*2);ink.fillStyle='#fbefd7';ink.fill();ink.strokeStyle='#384c3f';ink.lineWidth=1.5;ink.stroke();
+    ink.beginPath();ink.arc(x,y,4.7,0,Math.PI*2);ink.fillStyle='#fbefd7';ink.fill();ink.strokeStyle='#384c3f';ink.lineWidth=1.5;ink.stroke();
    }
-   ink.fillStyle='#344836';ink.font='bold 12px Georgia';ink.textAlign='center';ink.fillText('N',w-16,16);
-   ink.beginPath();ink.moveTo(w-16,19);ink.lineTo(w-12,30);ink.lineTo(w-16,28);ink.lineTo(w-20,30);ink.closePath();ink.fill();
+   ink.fillStyle='#344836';ink.font='bold 14px Georgia';ink.textAlign='center';ink.fillText('N',w-30,30);
+   ink.beginPath();ink.moveTo(w-30,34);ink.lineTo(w-26,46);ink.lineTo(w-30,43);ink.lineTo(w-34,46);ink.closePath();ink.fill();
+   // Feather each side independently. No visible map border or frame.
+   ink.globalCompositeOperation='destination-in';
+   for(const wide of [true,false]){
+    const edge=wide?w:h,g=ink.createLinearGradient(0,0,wide?edge:0,wide?0:edge);
+    for(const [at,color] of [[0,'transparent'],[.11,'black'],[.89,'black'],[1,'transparent']])g.addColorStop(at,color);
+    ink.fillStyle=g;ink.fillRect(0,0,w,h);
+   }
+   ink.globalCompositeOperation='source-over';
    ready=true;paint(lastPoint);
   }
   let ready=false,lastPoint=null;

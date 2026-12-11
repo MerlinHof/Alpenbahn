@@ -268,7 +268,7 @@ tunnel.build(scene,geometry,mat,box,loc);
 const village=AlpenbahnVillage.create({THREE,scene,height,terrain,lakes,dtrack,platformSite,stops,length,loc,mat,box,geometry,batch,snow,registerHouse:aperture.registerHouse,registerGlare:glare.add});
 const nearHouse=(x,z)=>village.houses.some(({g})=>(g.position.x-x)**2+(g.position.z-z)**2<27);
 const trees=[], larches=[], birches=[], trunks=[], treeColors=[0x304a30,0x3e5936,0x405636,0x485c3a,0x314934,0x4c6039];
-const groves=[[-28,48,16,10,65],[-63,15,12,24,68],[-15,-47,30,11,113],[61,12,10,26,73],[59,-33,17,14,57],[-76,-41,18,26,88],[86,-47,18,16,58],[-9,9,13,9,29],[25,3,9,12,30],[-102,-64,28,21,75],[101,-31,20,19,69],[-55,83,27,21,75],[39,80,31,20,81],[-112,69,24,28,87],[91,64,15,26,54],[141,63,38,19,100],[211,2,24,44,86],[194,-108,20,35,110],[90,-164,37,18,115],[14,-196,27,42,110],[-120,-282,29,28,95],[-155,-181,30,40,107],[-190,-81,34,32,90],[-118,-34,22,32,76],[-31,-250,24,22,70],[-17,-312,39,22,66],[253,-123,32,31,86]];
+const groves=[[-28,48,16,10,65],[-63,15,12,24,68],[-15,-47,30,11,113],[61,12,10,26,73],[59,-33,17,14,57],[-76,-41,18,26,88],[86,-47,18,16,58],[-9,9,13,9,29],[25,3,9,12,30],[-102,-64,28,21,75],[101,-31,20,19,69],[-55,83,27,21,75],[39,80,31,20,81],[-934,-134,49,32,280],[-873,197,58,27,370],[-746,311,55,49,430],[-1075,115,47,37,278],[-1010,363,46,74,330],[-883,465,52,34,292],[-112,69,24,28,87],[91,64,15,26,54],[141,63,38,19,100],[211,2,24,44,86],[194,-108,20,35,110],[90,-164,37,18,115],[14,-196,27,42,110],[-120,-282,29,28,95],[-155,-181,30,40,107],[-190,-81,34,32,90],[-118,-34,22,32,76],[-31,-250,24,22,70],[-17,-312,39,22,66],[253,-123,32,31,86]];
 const placed=[];
 for(const [cx,cz,rx,rz,n] of groves){for(let i=0;i<n;i++){const a=range(0,Math.PI*2),r=Math.sqrt(rand()),x=cx+Math.cos(a)*rx*r,z=cz+Math.sin(a)*rz*r,y=height(x,z);if(y>35||nearHouse(x,z)||lakes.some(l=>y<l.y+.2&&!l.sea&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||dtrack(x,z)<3.3||placed.some(p=>(p[0]-x)**2+(p[1]-z)**2<2.8))continue;
  placed.push([x,z]);const h=range(1.8,5.9),w=h*range(.28,.44),phase=range(0,6.28),color=treeColors[Math.floor(rand()*treeColors.length)];
@@ -562,7 +562,7 @@ function setView(next,house=null){
  if(room)cameraButton.title='Zurück zum Zug';
 }
 let azimuth=0,elevation=0,zoom=1,panX=0,panY=0,timeOffset=0;
-const guide=V(),desired=V(),look=V(),camPos=V(),trainDir=V(),offset=V();
+const guide=V(),surfaceFocus=V(),desired=V(),look=V(),camPos=V(),trainDir=V(),offset=V();
 let initialized=false;
 const minimap=AlpenbahnMinimap.create(q('minimap'),extent,height,terrain.waterAt,route,
  stops.map(s=>({...s,total:length})),u=>{
@@ -642,16 +642,23 @@ function update(dt,ride){
  const a=azimuth-.12+trainDir.x*.14,b=.24+elevation;
  const r=(compact?82:75)*zoom;
  offset.set(Math.sin(a)*Math.cos(b)*r,Math.max(4,Math.sin(b)*r),Math.cos(a)*Math.cos(b)*r);
- desired.copy(guide).add(offset);
+ // Outside a tunnel, follow the train's position on the mountainside,
+ // not its underground altitude. Otherwise the ridge-clearance loop can
+ // lift the camera hundreds of units or point it straight into solid rock.
+ surfaceFocus.copy(guide);
+ if(tunnel.inside(vehicles[0].position)){
+  surfaceFocus.y=Math.max(guide.y,height(guide.x,guide.z)+2.5);
+ }
+ desired.copy(surfaceFocus).add(offset);
  desired.y=Math.max(desired.y,height(desired.x,desired.z)+6);
  // Portrait framing should not strand the following camera behind a ridge.
  if(compact)for(let i=2;i<=10;i++){
-  const t=i/11, x=mix(guide.x,desired.x,t),z=mix(guide.z,desired.z,t);
+  const t=i/11, x=mix(surfaceFocus.x,desired.x,t),z=mix(surfaceFocus.z,desired.z,t);
   const ceiling=height(x,z)+1.4;
-  desired.y=Math.max(desired.y,guide.y+(ceiling-guide.y)/t);
+  desired.y=Math.max(desired.y,surfaceFocus.y+(ceiling-surfaceFocus.y)/t);
  }
- if(!initialized){camPos.copy(desired);look.copy(guide);initialized=true;}
- camPos.lerp(desired,1-Math.exp(-dt*3.0));look.lerp(guide,1-Math.exp(-dt*4.4));
+ if(!initialized){camPos.copy(desired);look.copy(surfaceFocus);initialized=true;}
+ camPos.lerp(desired,1-Math.exp(-dt*3.0));look.lerp(surfaceFocus,1-Math.exp(-dt*4.4));
  camera.position.copy(camPos);camera.lookAt(look);
  // Shift the composition, not the orbit pivot: every mode remains train-relative.
  camera.fov=compact?51:45;camera.updateProjectionMatrix();
@@ -800,12 +807,32 @@ applyGraphics(initialPreset);
 AlpenbahnGraphics.bind(q('graphics-button'),q('graphics-panel'),initialPreset,applyGraphics);
 const shadowFocus=V();
 const updateScenery=perf.cadence(mobile?1/30:0);
+const haloRay=new THREE.Ray(),haloDirection=V(),haloHit=V(),haloBox=new THREE.Box3();
+function haloBlocked(eye,point,emitter,probe){
+ const dist=eye.distanceTo(point);
+ haloDirection.copy(point).sub(eye).normalize();haloRay.set(eye,haloDirection);
+ const count=Math.ceil(Math.min(42,dist/.85));
+ for(let k=1;k<count;k++){
+  probe.copy(eye).lerp(point,k/count);
+  if(probe.y<height(probe.x,probe.z)+.035&&!tunnel.inside(probe))return true;
+ }
+ for(const {g,w,d,h} of village.houses){
+  if(g.position.distanceToSquared(point)>(dist+6)**2)continue;
+  const r=Math.min(w,d)*g.scale.x*.42;
+  haloBox.min.copy(g.position).addScalar(-r);haloBox.min.y=g.position.y+.10;
+  haloBox.max.copy(g.position).addScalar(r);haloBox.max.y=g.position.y+h*g.scale.y-.10;
+  if(!haloBox.containsPoint(eye)&&haloRay.intersectBox(haloBox,haloHit)&&eye.distanceToSquared(haloHit)<(dist-.15)**2)return true;
+ }
+ if(emitter&&!room&&!view&&haloDirection.dot(trainDir)>0.3&&point.distanceToSquared(vehicles[0].position)<10)return true;
+ return false;
+}
 function render(elapsed){
  const solarTime=elapsed+timeOffset;
  const cabin=interior.views[view];
  const focus=room?camera.position:cabin?shadowFocus.copy(vehicles[cabin.car].position).setY(vehicles[cabin.car].position.y+1):guide;
  const inTunnel=tunnel.inside(vehicles[0].position);
- const air=weather.update(elapsed,inTunnel?'tunnel':Boolean(cabin||room),AlpenbahnSolar.clockAt(solarTime));
+ const viewerInTunnel=tunnel.inside(camera.position);
+ const air=weather.update(elapsed,viewerInTunnel?'tunnel':Boolean(cabin||room),AlpenbahnSolar.clockAt(solarTime));
  const sunAngle=lighting.update(solarTime,focus,Boolean(cabin||room),air);
  snow.update(elapsed,air,sunAngle,inTunnel);
  const ambient=ambientBrightness(sunAngle,air);
@@ -826,8 +853,8 @@ function render(elapsed){
  }
  head.emissiveIntensity=beam*2.35;
  headWasOn=headOn;
- glare.update(power,trainPower,beam,air,mobile,cabin?vehicles[cabin.car]:null);
- wet.update(elapsed,air.rain,ambient,cabin,inTunnel);
+ glare.update(power,trainPower,beam,air,mobile,cabin?vehicles[cabin.car]:null,haloBlocked);
+ wet.update(elapsed,air.rain,ambient,cabin,cabin?tunnel.inside(vehicles[cabin.car].position):inTunnel,speed*AlpenbahnMotion.KMH_PER_UNIT);
  minimap.update(elapsed,vehicles[0].position);
 
  aperture.update(vehicles,power,camera.position,guide,trainPower);

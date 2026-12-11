@@ -126,6 +126,29 @@
     }
    }
   }
+  // Weathered wood and foothill gardens from the high valleys to the
+  // lake country. Make coherent little groves rather than uniform scatter.
+  const refuges=[[-994,91,27],[-902,384,32],[-757,439,25],[-512,319,17],[-147,360,29],
+   [258,705,25],[828,550,33],[583,230,31],[363,-183,22],[-193,-326,23],[-1080,-200,28]];
+  for(const [cx,cz,span] of refuges){
+   for(let j=0;j<(mobile?37:70);j++){
+    const angle=a(),r=Math.sqrt(rand())*span,x=cx+Math.cos(angle)*r,z=cz+Math.sin(angle)*r;
+    props(x,z,.51);
+    if(j%9)continue;
+    const y=dry(x,z,.55);if(y===null)continue;
+    let length=1.5+rand()*2.2;
+    const dx=Math.sin(angle)*length*.42,dz=Math.cos(angle)*length*.42;
+    const a0=dry(x-dx,z-dz),b0=dry(x+dx,z+dz);
+    if(a0===null||b0===null||Math.abs(a0-b0)>.19)continue;
+    const level=Math.min(y,a0,b0)+.13;
+    debris.push([x,level,z,.29,.26,length,angle,choice(timber)]);
+    for(const t of [-1,1])debris.push([x+t*dx*1.14,level,z+t*dz*1.14,.24,.21,.036,angle,0xaa8763]);
+    for(let k=0;k<4;k++){
+     const px=x+(rand()-.5)*2.6,pz=z+(rand()-.5)*2.6,q=dry(px,pz);
+     if(q!==null)roots.push([px,q+.035,pz,.064,.072,.46+rand()*.36,a(),choice(timber)]);
+    }
+   }
+  }
   // Lusher slopes visible from a carriage: unequal ribbons of alpine
   // flowers, clustered by species rather than a confetti scatter.
   const beltColors=[

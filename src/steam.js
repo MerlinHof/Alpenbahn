@@ -30,13 +30,12 @@
   const white=new THREE.InstancedBufferAttribute(new Float32Array(puffs.length),1).setUsage(THREE.DynamicDrawUsage);
   const geometry=new THREE.IcosahedronGeometry(1,0);
   geometry.setAttribute('puffAlpha',alpha);geometry.setAttribute('puffWhite',white);
-  const material=new THREE.MeshLambertMaterial({color:0xf4eee2,emissive:0xa09282,emissiveIntensity:.31,
+  const material=new THREE.MeshLambertMaterial({color:0xffffff,
    transparent:true,depthWrite:false,flatShading:true});
   material.onBeforeCompile=shader=>{
    shader.vertexShader='attribute float puffAlpha,puffWhite; varying float steamAlpha,steamWhite;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsteamAlpha=puffAlpha; steamWhite=puffWhite;');
    shader.fragmentShader='varying float steamAlpha,steamWhite;\n'+shader.fragmentShader
-    .replace('#include <alphatest_fragment>','diffuseColor.a*=steamAlpha;\n#include <alphatest_fragment>')
-    .replace('#include <colorspace_fragment>','gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.),steamWhite);\n#include <colorspace_fragment>');
+    .replace('#include <alphatest_fragment>','diffuseColor.a*=steamAlpha; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),steamWhite);\n#include <alphatest_fragment>');
   };
   const plume=new THREE.InstancedMesh(geometry,material,puffs.length);
   plume.count=0;plume.frustumCulled=false;plume.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

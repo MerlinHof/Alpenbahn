@@ -8,7 +8,7 @@ const {survey}=require('../src/alignment.js');
 const trace=survey(THREE,waypoints,terrain,map);
 trace.arcLengthDivisions=12000;trace.updateArcLengths();
 test('the surveyed circuit stays below ten degrees, including the seam',()=>{
- assert.ok(trace.getLength()>4200);
+ assert.ok(trace.getLength()>5900);
  assert.ok(trace.getPointAt(0).distanceTo(trace.getPointAt(1))<.001);
  let climb=0;
  for(let i=0;i<2400;i++){
@@ -77,7 +77,8 @@ test('Seebrugg is in the valley and trains take a level bore through the mountai
  const tunnel=require('../src/tunnel.js');
  const length=trace.getLength();
  const bores=tunnel.spans(trace,length,map.tunnels,terrain);
- assert.equal(bores.length,2);
+ assert.equal(bores.length,3);
+ assert.ok(bores.some(b=>b.name==='Spiegelgrat'&&b.end-b.start>100));
  const {start,end}=bores.find(run=>run.name==='Seebrugg mountain');
  assert.ok(end-start>130);
  let peakCover=0;

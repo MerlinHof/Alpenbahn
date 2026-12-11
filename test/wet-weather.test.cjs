@@ -9,3 +9,8 @@ test('rain builds persistent puddles, which dry faster in sunlight',()=>{
  assert.ok(sun<shade&&sun>.6);
  assert.equal(advance(sun,60,0,1),0);
 });
+test('window drainage is vertical at rest, and tilt increases smoothly at speed',()=>{
+ const {wind}=require('../src/wet-weather');
+ assert.equal(wind(0),0);
+ assert.ok(wind(67)>.40&&wind(67)<wind(250)&&wind(250)<1);
+});

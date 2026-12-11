@@ -49,8 +49,8 @@
   // survey-point sidesteps cannot become sharp bends between sample points.
   const horizontal=picked.map((p,i)=>{
    let x=0,z=0,w=0;
-   for(let j=-10;j<=10;j++){
-    const q=picked[(i+j+n)%n],weight=Math.exp(-.5*(j/4.2)**2);
+   for(let j=-13;j<=13;j++){
+    const q=picked[(i+j+n)%n],weight=Math.exp(-.5*(j/5.2)**2);
     x+=q.x*weight;z+=q.z*weight;w+=weight;
    }
    return v(x/w,0,z/w);
@@ -83,7 +83,7 @@
   const pinned=horizontal.map((p,i)=>picked[i].bridge||ridge(p));
   // Keep the reservoir crossing safely above water and the bore below the ridge.
   for(let i=0;i<n;i++)if(pinned[i])profile[i]=picked[i].bridge?picked[i].bridge.deck:ridge(horizontal[i]).level?ridge(horizontal[i]).ceilingProfile:Math.min(profile[i],ridge(horizontal[i]).ceilingProfile-.25);
-  for(let cycle=0;cycle<180;cycle++){
+  for(let cycle=0;cycle<540;cycle++){
    for(let i=0;i<n;i++){
     const j=(i+1)%n;
     let bound=MAX_GRADE*.73;

@@ -17,17 +17,23 @@
       fragmentShader:`
 varying vec3 p;uniform vec3 low;uniform vec3 high;uniform vec3 tint;uniform vec3 sun;uniform float night;uniform float glow;uniform float disk;uniform float cloud;uniform float flow;
 vec2 hash2(vec2 v){return fract(sin(vec2(dot(v,vec2(147.1,312.7)),dot(v,vec2(269.5,183.3))))*43758.5453);}
-float mist(vec2 v){
- vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);
- return mix(mix(hash2(i).x,hash2(i+vec2(1.,0.)).x,f.x),
-            mix(hash2(i+vec2(0.,1.)).x,hash2(i+1.).x,f.x),f.y);
+float mist(vec3 v){
+ vec3 i=floor(v),f=fract(v); f=f*f*f*(f*(f*6.-15.)+10.);
+ vec4 a=vec4(hash2(i.xy+i.z*vec2(23.,17.)).x,hash2(i.xy+vec2(1.,0.)+i.z*vec2(23.,17.)).x,
+ hash2(i.xy+vec2(0.,1.)+i.z*vec2(23.,17.)).x,hash2(i.xy+1.+i.z*vec2(23.,17.)).x);
+ vec2 j=i.xy+(i.z+1.)*vec2(23.,17.);
+ vec4 b=vec4(hash2(j).x,hash2(j+vec2(1.,0.)).x,hash2(j+vec2(0.,1.)).x,hash2(j+1.).x);
+ return mix(mix(mix(a.x,a.y,f.x),mix(a.z,a.w,f.x),f.y),
+            mix(mix(b.x,b.y,f.x),mix(b.z,b.w,f.x),f.y),f.z);
 }
 void main(){
  vec3 n=normalize(p);float g=smoothstep(-.075,.64,n.y);
  vec3 c=mix(low,high,g);
  if(cloud>.001){
-  vec2 uv=n.xz*(2.5/max(.22,n.y+.29))+vec2(flow,-flow*.38);
-  float mask=mist(uv)*.65+mist(uv*2.7+3.1)*.35;
+  vec3 uv=vec3(n.x*3.4,n.y*5.3,n.z*3.4)+vec3(flow,1.6,-flow*.38);
+  vec3 bend=vec3(mist(uv*.78+16.),mist(uv*.69-18.),mist(uv*.75+2.))-.5;
+  uv+=bend*1.8;
+  float mask=mist(uv)*.64+mist(uv*2.13+3.1)*.25+mist(uv*4.01-1.6)*.11;
   vec3 base=mix(low,high,.39);
   vec3 cover=mix(base*.78,base*1.14,smoothstep(.22,.82,mask));
   c=mix(c,cover,cloud*smoothstep(-.10,.19,n.y)*.87);

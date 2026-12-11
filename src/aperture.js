@@ -32,7 +32,7 @@
    }
    roomMin.value.addScalar(-9);roomMax.value.addScalar(9);
   }
-  const stationSize=6, fixtures=9;
+  const stationSize=root.AlpenbahnRoute?.stations.length??6, fixtures=9;
   const stationCenters={value:Array.from({length:stationSize},()=>new THREE.Vector4())};
   const stationLamps={value:Array.from({length:stationSize*fixtures},()=>new THREE.Vector4())};
   const stationStyles={value:Array.from({length:stationSize*fixtures},()=>new THREE.Vector4())};

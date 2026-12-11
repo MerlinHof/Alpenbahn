@@ -3,7 +3,7 @@
  function create({THREE,scene,height,waterAt,clear,box,mat,geometry,batch,snow}){
   let seed=50119;
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-  const patches=[[-30,29,44,16],[50,32,28,21],[-30,53,60,21],[-113,2,23,29],[175,-43,32,43],[158,-93,27,25],[28,-178,23,27],[-52,-263,49,32],[-125,-205,24,36],[-361,374,60,30],[-532,529,52,30],[-503,754,53,43],[-236,865,56,30],[189,838,47,36],[381,768,48,29],[660,743,48,37],[772,453,43,32],[689,258,58,27],[410,120,67,26]];
+  const patches=[[-30,29,44,16],[50,32,28,21],[-30,53,60,21],[-113,2,23,29],[175,-43,32,43],[158,-93,27,25],[28,-178,23,27],[-52,-263,49,32],[-125,-205,24,36],[-361,374,60,30],[-532,529,52,30],[-503,754,53,43],[-236,865,56,30],[189,838,47,36],[381,768,48,29],[660,743,48,37],[772,453,43,32],[689,258,58,27],[410,120,67,26],[-853,-107,43,30],[-729,196,67,35],[-918,380,46,30],[-1017,118,65,56],[-721,454,57,38],[-194,441,55,42],[825,283,48,29]];
   const blades=[],blooms=[],stems=[];
   for(const [cx,cz,rx,rz] of patches)for(let i=0;i<220;i++){
    const a=rand()*Math.PI*2,r=Math.sqrt(rand()),x=cx+Math.cos(a)*rx*r,z=cz+Math.sin(a)*rz*r;
@@ -40,7 +40,7 @@
   batch(new THREE.DodecahedronGeometry(1,0),mat(0xffffff),stones);
   const feather=mat(0x5a554c), soft=mat(0xe4d8bc), wings=new THREE.MeshLambertMaterial({color:0x66625c,side:THREE.DoubleSide});
   const wing=geometry([0,0,.15,0,0,-.26,.51,.025,-.13,0,0,.15,.51,.025,-.13,1.05,.09,-.34]);
-  const roosts=[[4,-6],[113,-101],[-61,-257],[273,618],[877,711],[790,470],[-492,798],[-760,323],[-1034,-178],[465,-285],[1098,524],[-370,-475]];
+  const roosts=[[4,-6],[113,-101],[-61,-257],[273,618],[877,711],[790,470],[-492,798],[-760,323],[-1034,-178],[465,-285],[1098,524],[-370,-475],[-911,40],[-930,-97],[-779,433]];
   const birds=[];
   for(let f=0;f<roosts.length;f++)for(let i=0;i<4;i++){
    const g=new THREE.Group(),w=[];
@@ -50,7 +50,7 @@
   }
   const deer=[];
   const hide=mat(0xa67249), underside=mat(0xdac29a), hooves=mat(0x5e4937);
-  for(const [cx,cz] of [[-35,46],[60,36],[170,-65],[-60,-253],[-345,342],[-533,565],[-466,784],[155,825],[644,721],[720,470],[-718,291],[-990,-220],[-294,-446],[485,-233],[994,890],[1241,225],[-501,-582]]){
+  for(const [cx,cz] of [[-35,46],[60,36],[170,-65],[-60,-253],[-345,342],[-533,565],[-466,784],[155,825],[644,721],[720,470],[-718,291],[-990,-220],[-294,-446],[485,-233],[994,890],[1241,225],[-501,-582],[-1000,90],[-865,170],[-746,438],[630,287],[-305,748]]){
    for(let i=0;i<2;i++){
     const x=cx+i*3,z=cz+i*2,y=height(x,z);
     if(waterAt(x,z,y)||!clear(x,z))continue;
@@ -75,7 +75,7 @@
   }
   const cattle=[],pastures=[],barnRoof=snow.collect(mat(0x745348),{slope:.46});
   const coats=[mat(0xc8ad85),mat(0x9b6947),mat(0x745348)],patch=mat(0xe4d4b8);
-  for(const [x0,z0] of [[-36,57],[-356,362],[-230,853],[724,449],[203,827],[548,174]]){
+  for(const [x0,z0] of [[-36,57],[-356,362],[-230,853],[724,449],[203,827],[548,174],[-856,-113],[-897,391]]){
    const gate=[x0-1.6,z0+1.95],clearPasture=(x,z)=>clear(x,z)&&!waterAt(x,z);
    const corners=[[-1.6,-1.2],[5.3,-1.2],[5.3,5.5],[-1.6,5.5]].map(([x,z])=>[x0+x,z0+z]);
    const enclosure=AlpenbahnEnclosure.build({corners,height,clear:clearPasture,gate:{edge:3,center:(5.5-1.95)/6.7,width:1.04},spacing:1.42});
@@ -115,7 +115,7 @@
   const specks=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.075),glint,30);
   const dust=new THREE.Object3D();
   specks.frustumCulled=false;scene.add(specks);
-  const flySites=[[-28,49],[35,43],[172,-43],[43,-175],[-48,-259]];
+  const flySites=[[-28,49],[35,43],[172,-43],[43,-175],[-48,-259],[-863,-98],[-1009,86],[-784,381]];
   const flies=Array.from({length:30},(_,i)=>{
    const [cx,cz]=flySites[i%flySites.length],a=i*2.399963,reach=2+(i*7%12);
    return [cx+Math.sin(a)*reach,cz+Math.cos(a)*reach];

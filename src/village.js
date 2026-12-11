@@ -17,7 +17,7 @@
    ['Tannenried',-373,375,-.56],['Waldhöhe',-476,792,.44],
    ['Seewind',769,463,.1],['Birkenau',102,235,.78],
    ['Hinterwald',-566,581,-.2],['Möwenbucht',745,655,1.1],
-   ['Wiesenrain',242,815,.16],['Steinbach',603,204,.78]
+   ['Wiesenrain',242,815,.16],['Falkensteg',-898,377,.83],['Spiegelsee',-974,83,.92],['Sennboden',-723,395,-.31],['Steinbach',603,204,.78]
   ];
   for(const [name,x,z,r] of settlements.filter(s=>!stops.some(st=>st.name===s[0])))for(let i=0;i<8;i++){
    const a=(i*.123+i*.618)%1*6.28318,d=10+i*3.67;

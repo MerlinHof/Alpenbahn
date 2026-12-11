@@ -20,7 +20,7 @@ test('all major fixtures have a visible halo at an ordinary viewing angle',()=>{
   assert.equal(off.opacity,0,kind);
  }
 });
-test('the same optical gain applies across all fixture types',()=>{
+test('global halo gain is thirty percent lower',()=>{
  const {HALO_GAIN}=require('../src/glare');
- assert.ok(HALO_GAIN>=2&&HALO_GAIN<=3);
+ assert.equal(HALO_GAIN,2.5*.70);
 });
