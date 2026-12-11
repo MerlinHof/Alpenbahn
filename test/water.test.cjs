@@ -28,6 +28,17 @@ test('Silberalpsee has a shaped water boundary and a connected, gently graded ou
   const x=s.x(z),r=lakeDistance(l,x,z);
   if(r>l.shoreLimit)assert.equal(waterAt(x,z,height(x,z)),s);
   assert.ok(Math.abs(s.y(z+.2)-s.y(z))<.013);
-  if(Math.abs(r-l.shoreLimit)<.02)assert.ok(Math.abs(s.y(z)-l.y)<.20);
+  if(Math.abs(r-l.shoreLimit)<.035)assert.equal(s.y(z),l.y);
  }
+});
+test('a stream gets a live reflection plane and shares the lake plane at its outlet',()=>{
+ const {reflectionAt}=require('../src/water');
+ const {lakes,streams}=require('../src/route');
+ const lake=lakes.find(l=>l.name==='Silberalpsee'), basin={lake}, brook={stream:streams.find(r=>r.lakeOutlet)};
+ const river={stream:streams[0]}, surfaces=[basin,brook,river];
+ const near=(s,z,h=20)=>reflectionAt(surfaces,{x:s.x(z),z},h);
+ assert.deepEqual(near(brook.stream,-401),{s:basin,y:lake.y});
+ assert.deepEqual(near(brook.stream,-355),{s:brook,y:brook.stream.y(-355)});
+ assert.deepEqual(near(river.stream,250),{s:river,y:river.stream.y(250)});
+ assert.equal(near(river.stream,250,river.stream.y(250)),null);
 });

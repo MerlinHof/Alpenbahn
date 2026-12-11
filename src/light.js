@@ -171,7 +171,7 @@ void main(){
       const dark=h< -3;if(dark!==wasNight){wasNight=dark;document.body.dataset.night=String(dark);}
       return h;
     }
-    return {update,configure,reflect(water,time){water.update(time,waterSky.copy(uniforms.high.value).lerp(scene.fog.color,uniforms.veil.value),sunDir,sun.intensity*.35);}};
+    return {update,configure,sunDirection:sunDir,get steamLight(){return sun.intensity/2.48;},reflect(water,time){water.update(time,waterSky.copy(uniforms.high.value).lerp(scene.fog.color,uniforms.veil.value),sunDir,sun.intensity*.35);}};
   }
   root.AlpenbahnLight={create};
 })(globalThis);

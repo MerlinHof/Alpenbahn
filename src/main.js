@@ -32,7 +32,7 @@ const scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0xacc2bc,.00215);
 const camera=new THREE.PerspectiveCamera(42,1,.28,1750);
 const lighting=AlpenbahnLight.create(THREE,scene,camera,quality,renderer.capabilities.maxTextureSize);
-const snow=AlpenbahnSnowCover.create();
+const snow=AlpenbahnSnowCover.create(),steamShadows=AlpenbahnSteam.shadows(THREE);
 const weather=AlpenbahnWeather.create(THREE,scene,camera,quality,q('weather-button'));
 const {waypoints,stations,lakes,lakeDistance,world:extent,streams}=AlpenbahnRoute;
 const {MAX_EARTHWORK}=AlpenbahnAlignment;
@@ -149,7 +149,7 @@ async function ground(){
    for(let n=0;n<3;n++)batch.col.push(color.r,color.g,color.b);
   });
  }
- const material=()=>aperture.enable(AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}),.12));
+ const material=()=>steamShadows.enable(aperture.enable(AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}),.12)));
  const terrainSnow={slope:.25,grain:1};
  const paper=snow.collect(material(),terrainSnow),bore=snow.collect(tunnel.clip(material()),terrainSnow);
  const depth=tunnel.clip(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}));
@@ -171,12 +171,12 @@ for(const lake of lakes){
  const g=lake.shoreLimit?geometry(AlpenbahnWater.lakeFan(lake,AlpenbahnRoute.boundary)):
   new THREE.PlaneGeometry(lake.rx*2.7,lake.rz*2.7,24,24).rotateX(-Math.PI/2);
  const m=new THREE.Mesh(g,waterFx.material(lake.color));
- m.position.set(lake.x,lake.y,lake.z);m.receiveShadow=true;scene.add(m);waterFx.register(m,lake);
+ m.position.set(lake.x,lake.y,lake.z);m.receiveShadow=true;scene.add(m);waterFx.register(m,{lake});
 }
 for(const stream of streams){
  const ribbon=AlpenbahnWater.ribbon(stream,height);mapRivers.push(ribbon);
  const m=new THREE.Mesh(geometry(ribbon),waterFx.material(lakes.find(l=>l.name===stream.lakeOutlet&&stream.lakeOutlet)?.color??0x648f94));
- m.receiveShadow=true;scene.add(m);waterFx.register(m);
+ m.receiveShadow=true;scene.add(m);waterFx.register(m,{stream});
 }
 
 const mat=(color)=>aperture.enable(AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({color,flatShading:true})));
@@ -620,7 +620,7 @@ for(const [i,vehicle] of vehicles.entries()){
  weldVehicle(vehicle);
 }
 const wet=AlpenbahnWet.create(THREE,scene,height,(x,z,y)=>dtrack(x,z)>2.35&&!terrain.waterAt(x,z,y)&&!tunnel.inside({x,z})&&!platformSite(x,z)&&!nearHouse(x,z),route,stock,vehicles,windowSill,lintel);
-const drawSteam=AlpenbahnSteam.create(THREE,scene,tunnel);
+const drawSteam=AlpenbahnSteam.create(THREE,scene,tunnel,steamShadows);
 let view=0,room=null;const seatLook=AlpenbahnLook.create();
 const names=['Außenansicht','Führerstand','Fenster links','Fenster rechts'];
 const cameraButton=q('camera-button');
@@ -945,7 +945,7 @@ function render(elapsed){
   animateWildlife(elapsed,sunAngle< -4,room?camera.position:guide,air);
  }
  village.update(elapsed,power,room?camera.position:guide);
- drawSteam(elapsed,vehicles[0],speed,camera,crank);
+ drawSteam(elapsed,vehicles[0],speed,camera,crank,lighting.sunDirection,lighting.steamLight);
  waterFx.capture(renderer,scene,camera,focus,elapsed,mobile,quality);
  renderer.render(scene,camera);
 }

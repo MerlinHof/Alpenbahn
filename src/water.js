@@ -31,8 +31,38 @@
   for(let i=0;i<steps;i++)vertices.push(0,0,0,...point(i+1),...point(i));
   return vertices;
  }
+ // Long streams use a local reflection plane. Keep the inlet, outlet
+ // and lake on the same reflection whenever the camera is near their join.
+ function reflectionAt(surfaces,focus,eyeY){
+  let best=null,score=Infinity;
+  for(const s of surfaces){
+   if(!s.lake)continue;
+   const {x,y,z,rx,rz}=s.lake,d=Math.hypot((focus.x-x)/(rx+62),(focus.z-z)/(rz+62));
+   if(eyeY>y+.3&&d<1.6&&d<score){score=d;best={s,y};}
+  }
+  for(const s of surfaces){
+   if(!s.stream)continue;
+   const r=s.stream;
+   // Approximate the nearest point to the winding stream, not just its Z.
+   const from=Math.max(r.from,focus.z-86),to=Math.min(r.to,focus.z+86);
+   if(to<from)continue;
+   let z=Math.max(from,Math.min(to,focus.z)),d=Math.hypot(focus.x-r.x(z),focus.z-z);
+   const n=Math.max(1,Math.ceil((to-from)/5));
+   for(let i=0;i<=n;i++){
+    const t=from+(to-from)*i/n,dist=Math.hypot(focus.x-r.x(t),focus.z-t);
+    if(dist<d){d=dist;z=t;}
+   }
+   const y=r.y(z),p=d/(r.width+36)+.18;
+   if(eyeY<=y+.3||p>=Math.min(score,1.58))continue;
+   const connected=surfaces.find(v=>v.lake?.name===r.lakeOutlet&&r.lakeOutlet);
+   if(connected&&Math.abs(connected.lake.y-y)<.12){
+    best={s:connected,y:connected.lake.y};score=p;
+   }else{best={s,y};score=p;}
+  }
+  return best;
+ }
  function create(THREE){
-  const sky={value:new THREE.Color()}, sunDir={value:new THREE.Vector3()}, sunEnergy={value:0},elapsed={value:0},reflection={value:null},projection={value:new THREE.Matrix4()};
+  const sky={value:new THREE.Color()}, sunDir={value:new THREE.Vector3()}, sunEnergy={value:0},elapsed={value:0},reflection={value:null},projection={value:new THREE.Matrix4()},planeY={value:0};
   const surfaces=[],mirror=new THREE.PerspectiveCamera(),clip=new THREE.Plane(new THREE.Vector3(0,1,0),0);
   const target=new THREE.WebGLRenderTarget(384,256,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
   reflection.value=target.texture;
@@ -42,14 +72,14 @@
   let live=null,last=-Infinity;
   function material(color){
    const m=new THREE.MeshLambertMaterial({color});
-   const reflectHere={value:0};m.userData.reflectHere=reflectHere;
+   const reflectHere={value:0},river={value:0};Object.assign(m.userData,{reflectHere,river});
    m.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{waterSky:sky,waterTime:elapsed,waterReflection:reflection,
-     waterProject:projection,waterReflectHere:reflectHere,waterSun:sunDir,waterSunEnergy:sunEnergy});
+     waterProject:projection,waterReflectHere:reflectHere,waterSun:sunDir,waterSunEnergy:sunEnergy,waterPlaneY:planeY,waterRiver:river});
     shader.vertexShader='varying vec3 waterWorld; varying vec4 waterUV; uniform mat4 waterProject;\n'+shader.vertexShader.replace('#include <project_vertex>',
      'waterWorld=(modelMatrix*vec4(transformed,1.)).xyz; waterUV=waterProject*vec4(waterWorld,1.);\n#include <project_vertex>');
     shader.fragmentShader=`varying vec3 waterWorld; varying vec4 waterUV; uniform vec3 waterSky;
-     uniform vec3 waterSun; uniform float waterTime,waterReflectHere,waterSunEnergy; uniform sampler2D waterReflection;
+     uniform vec3 waterSun; uniform float waterTime,waterReflectHere,waterSunEnergy,waterPlaneY,waterRiver; uniform sampler2D waterReflection;
      float abWaveHash(vec2 q){
       vec3 p=fract(vec3(q.xyx)*.1031);p+=dot(p,p.yzx+31.7);return fract((p.x+p.y)*p.z);
      }
@@ -67,7 +97,8 @@
       float graze=pow(1.-clamp(v.y,0.,1.),3.);
       vec2 uv=waterUV.xy/max(.001,waterUV.w)+rip*.016;
       float border=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
-      float available=waterReflectHere*smoothstep(.005,.055,border)*step(.001,waterUV.w);
+      float match=1.-waterRiver*smoothstep(.32,1.80,abs(waterWorld.y-waterPlaneY));
+      float available=match*waterReflectHere*smoothstep(.005,.055,border)*step(.001,waterUV.w);
       vec3 nearby=texture2D(waterReflection,uv).rgb*.46+
        (texture2D(waterReflection,uv+vec2(.004,.003)).rgb+texture2D(waterReflection,uv-vec2(.004,.003)).rgb)*.27;
       vec3 surface=mix(outgoingLight,waterSky,.075+.10*graze);
@@ -82,22 +113,29 @@
    };
    return m;
   }
-  function register(mesh,lake=null){surfaces.push({mesh,lake});}
-  function capture(renderer,scene,camera,focus,time,mobile,quality){
-   let score=Infinity,best=null;
-   for(const s of surfaces){
-    if(!s.lake)continue;
-    const {x,y,z,rx,rz}=s.lake,dist=Math.hypot((focus.x-x)/(rx+62),(focus.z-z)/(rz+62));
-    if(camera.position.y>y+.3&&dist<1.6&&dist<score){score=dist;best=s;}
+  function register(mesh,{lake=null,stream=null}={}){
+   surfaces.push({mesh,lake,stream});
+   if(stream){
+    mesh.material.userData.river.value=1;
+    // At a connected mouth the surfaces are truly coplanar. Prefer the
+    // river there without moving either surface above the other.
+    mesh.material.polygonOffset=true;
+    mesh.material.polygonOffsetFactor=-1;
+    mesh.material.polygonOffsetUnits=-1;
    }
-   if(!best){if(live)live.mesh.material.userData.reflectHere.value=0;live=null;return;}
+  }
+  function capture(renderer,scene,camera,focus,time,mobile,quality){
+   const best=reflectionAt(surfaces,focus,camera.position.y);
+   if(!best){
+    if(live)for(const {mesh} of surfaces)mesh.material.userData.reflectHere.value=0;
+    live=null;return;
+   }
    const interval=quality?.reflectionInterval??0;
-   if(live===best&&time-last<interval)return;
+   if(live===best.s&&time>=last&&time-last<interval&&Math.abs(planeY.value-best.y)<.22)return;
    const w=Math.round((quality?.reflectionWidth??288)*(mobile?.84:1)),h=Math.round(w*2/3);
    if(target.width!==w||target.height!==h)target.setSize(w,h);
-   const y=best.lake.y;
-   if(live&&live!==best)live.mesh.material.userData.reflectHere.value=0;
-   live=best;last=time;
+   const y=best.y;
+   live=best.s;planeY.value=y;last=time;
    camera.getWorldDirection(view);up.set(0,1,0).applyQuaternion(camera.quaternion);
    mirror.position.copy(camera.position);mirror.position.y=2*y-mirror.position.y;
    aim.copy(mirror.position).add(view.setY(-view.y));mirror.up.copy(up.setY(-up.y));mirror.lookAt(aim);
@@ -124,7 +162,10 @@
     try{
      renderer.setRenderTarget(target);renderer.clear();renderer.render(scene,mirror);
     }finally{for(const [settings,pending,auto] of updaters){settings.needsUpdate=pending;settings.autoUpdate=auto;}}
-    live.mesh.material.userData.reflectHere.value=1;
+    for(const s of surfaces){
+     const linked=live.lake?.name&&s.stream?.lakeOutlet===live.lake.name;
+     s.mesh.material.userData.reflectHere.value=Number(s===live||linked);
+    }
    }finally{
     surfaces.forEach((s,i)=>s.mesh.visible=visible[i]);
     if(skyDome)skyDome.position.copy(camera.position);
@@ -134,6 +175,6 @@
   }
   return {material,register,capture,update(time,color,sun,energy){elapsed.value=time;sky.value.copy(color);sunDir.value.copy(sun);sunEnergy.value=energy;}};
  }
- const api={ribbon,lakeFan,create};
+ const api={ribbon,lakeFan,reflectionAt,create};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnWater=api;
 })(globalThis);

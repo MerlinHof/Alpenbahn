@@ -14,7 +14,7 @@
  const streams=[
   {from:50,to:455,x:z=>-231+40*Math.sin(z*.012)+20*Math.sin(z*.024),y:z=>3.65-z*.0055,width:3.15},
   {from:-465,to:-205,x:z=>-360+65*Math.sin((z+425)*.009)+7*Math.cos(z*.035),
-   y:z=>{const t=Math.max(0,Math.min(1,(z+408)/36));return 3.85+.006-(.71+(z+408)*.0085)*t*t*(3-2*t);},
+   y:z=>{const d=Math.max(0,z+397),t=Math.min(1,d/35);return 3.85-(.71+d*.0085)*t*t*(3-2*t);},
    width:3.8,lakeOutlet:'Silberalpsee'},
   {from:150,to:353,x:z=>393+58*Math.cos(z*.008)+14*Math.sin(z*.035),y:z=>4.8-z*.006,width:2.8},
   {from:-412,to:-218,x:z=>-786+36*Math.sin((z+400)*.012),y:z=>3.7-(z+412)*.006,width:3.3}
