@@ -19,9 +19,9 @@
     blooms.push([x+dx,y+h,z+dz,.092,.032,.092,a,color]);
    }
   }
-  batch(geometry([-.21,0,0, .12,0,0, .21,1,.12, 0,0,-.18, 0,0,.15, -.17,.68,.11, -.02,0,.13,.23,0,.11,.44,.69,.23]),new THREE.MeshLambertMaterial({side:THREE.DoubleSide}),blades,false);
-  batch(new THREE.CylinderGeometry(.70,1,1,5),mat(0xffffff),blooms,false);
-  batch(new THREE.BoxGeometry(),mat(0xffffff),stems,false);
+  batch(geometry([-.21,0,0, .12,0,0, .21,1,.12, 0,0,-.18, 0,0,.15, -.17,.68,.11, -.02,0,.13,.23,0,.11,.44,.69,.23]),new THREE.MeshLambertMaterial({side:THREE.DoubleSide}),blades,true);
+  batch(new THREE.CylinderGeometry(.70,1,1,5),mat(0xffffff),blooms,true);
+  batch(new THREE.BoxGeometry(),mat(0xffffff),stems,true);
   // A few hand-placed trail markers and low, dry-stacked walls give the
   // otherwise wild valley a sense of scale.
   const posts=[], caps=[], stones=[];

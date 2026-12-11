@@ -22,8 +22,6 @@ renderer.setClearColor(0xa6bbb3);renderer.shadowMap.enabled=true;renderer.shadow
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
 world.append(renderer.domElement);
 const shadowBudget=renderer.capabilities.maxTextures>=16?3:0;
-const dualShadows=renderer.capabilities.maxTextures>=16;
-if(dualShadows)AlpenbahnShadowDetail.install(THREE);
 const renderErrors=new Set();
 renderer.debug.onShaderError=(gl,program,vertex,fragment)=>{
  renderErrors.add([gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment)].filter(Boolean).join(' '));
@@ -33,8 +31,8 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{q('assist').hid
 const scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0xacc2bc,.00215);
 const camera=new THREE.PerspectiveCamera(42,1,.28,1750);
-const lighting=AlpenbahnLight.create(THREE,scene,camera,quality,renderer.capabilities.maxTextureSize,dualShadows);
-const snow=AlpenbahnSnowCover.create(),steamShadows=AlpenbahnSteam.shadows(THREE);
+const lighting=AlpenbahnLight.create(THREE,scene,camera,quality,renderer.capabilities.maxTextureSize);
+const snow=AlpenbahnSnowCover.create();
 const weather=AlpenbahnWeather.create(THREE,scene,camera,quality,q('weather-button'));
 const {waypoints,stations,lakes,lakeDistance,world:extent,streams}=AlpenbahnRoute;
 const {MAX_EARTHWORK}=AlpenbahnAlignment;
@@ -151,7 +149,7 @@ async function ground(){
    for(let n=0;n<3;n++)batch.col.push(color.r,color.g,color.b);
   });
  }
- const material=()=>steamShadows.enable(aperture.enable(AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}),.12)));
+ const material=()=>aperture.enable(AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}),.12));
  const terrainSnow={slope:.25,grain:1};
  const paper=snow.collect(material(),terrainSnow),bore=snow.collect(tunnel.clip(material()),terrainSnow);
  const depth=tunnel.clip(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}));
@@ -218,8 +216,8 @@ function chunked(geo,material,items,shadow=true,cell=64){
  return [...bins.values()].map(items=>batch(geo,material,items,shadow));
 }
 function strip(offset,width,y,color){
- const material=steamShadows.enable(new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide}));
- const exposed=offset?material:snow.collect(steamShadows.enable(new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide})),{amount:.48,slope:.60});
+ const material=new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide});
+ const exposed=offset?material:snow.collect(new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide}),{amount:.48,slope:.60});
  let covered=[],open=[];
  for(let i=0;i<samples;i++){
   const u=i/samples,v=(i+1)/samples;
@@ -622,7 +620,7 @@ for(const [i,vehicle] of vehicles.entries()){
  weldVehicle(vehicle);
 }
 const wet=AlpenbahnWet.create(THREE,scene,height,(x,z,y)=>dtrack(x,z)>2.35&&!terrain.waterAt(x,z,y)&&!tunnel.inside({x,z})&&!platformSite(x,z)&&!nearHouse(x,z),route,stock,vehicles,windowSill,lintel);
-const drawSteam=AlpenbahnSteam.create(THREE,scene,tunnel,steamShadows);
+const drawSteam=AlpenbahnSteam.create(THREE,scene,tunnel);
 let view=0,room=null;const seatLook=AlpenbahnLook.create();
 const names=['Außenansicht','Führerstand','Fenster links','Fenster rechts'];
 const cameraButton=q('camera-button');
@@ -946,8 +944,8 @@ function render(elapsed){
   animateWildlife(elapsed,sunAngle< -4,room?camera.position:guide,air);
  }
  village.update(elapsed,power,room?camera.position:guide);
- drawSteam(elapsed,vehicles[0],speed,camera,crank,lighting.sunDirection,lighting.steamLight);
- waterFx.capture(renderer,scene,camera,focus,elapsed,mobile,quality);
+ drawSteam(elapsed,vehicles[0],speed,camera,crank);
+ waterFx.capture(renderer,scene,camera,focus,elapsed,mobile,quality,Boolean(cabin||room));
  renderer.render(scene,camera);
 }
 const start=performance.now();let last=start;

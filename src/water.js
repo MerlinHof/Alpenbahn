@@ -124,8 +124,8 @@
     mesh.material.polygonOffsetUnits=-1;
    }
   }
-  function capture(renderer,scene,camera,focus,time,mobile,quality){
-   const best=reflectionAt(surfaces,focus,camera.position.y);
+  function capture(renderer,scene,camera,focus,time,mobile,quality,indoors=false){
+   const best=!indoors&&reflectionAt(surfaces,focus,camera.position.y);
    if(!best){
     if(live)for(const {mesh} of surfaces)mesh.material.userData.reflectHere.value=0;
     live=null;return;

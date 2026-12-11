@@ -63,10 +63,9 @@ test('both wheel types meet the rail crown and coach phase follows distance',()=
  assert.ok(Math.min(...RAIL_PROFILE.map(p=>p[1]))<0);
  assert.ok(Math.abs(advance(0,COACH_RADIUS*Math.PI/2,COACH_RADIUS)-Math.PI/2)<1e-10);
 });
-test('steam shadows ramp up smoothly as puffs grow, fading with the cloud',()=>{
- const {shadowDensity}=require('../src/steam');
- assert.equal(shadowDensity(0,6,.047),0);
- assert.ok(shadowDensity(.9,6,.4)>.4);
- assert.ok(shadowDensity(4,6,.4)<shadowDensity(.9,6,.4));
- assert.equal(shadowDensity(6,6,.4),0);
+test('steam uses the normal shadow pass without a custom depth shader',()=>{
+ const THREE=require('../vendor/three.min.js'),scene=new THREE.Scene();
+ require('../src/steam').create(THREE,scene,{inside:()=>false});
+ assert.equal(scene.children[0].castShadow,true);
+ assert.equal(scene.children[0].customDepthMaterial,undefined);
 });

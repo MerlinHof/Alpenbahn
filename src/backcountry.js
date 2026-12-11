@@ -404,15 +404,15 @@
   place(box,tint,bark,true,180,260);
   place(stone,rock,boulder,true,180,390);
   place(new THREE.DodecahedronGeometry(1,0),rock,erratics,true,190,500);
-  place(stone,tree,dwarfPine,false,150,310);
+  place(stone,tree,dwarfPine,true,150,310);
   place(new THREE.DodecahedronGeometry(1,0),rock,cairns,true,140,240);
-  place(stone,tree,shrub,false,155,190);
+  place(stone,tree,shrub,true,155,190);
   place(box,wood,debris,false,155,120);
   place(stone,rock,stonebanks,false,155,250);
   place(stone,rock,shingle,false,145,143);
-  place(new THREE.ConeGeometry(.52,1,5),tint,flower,false,155,155);
-  place(new THREE.IcosahedronGeometry(.60,0),tint,bells,false,125,155);
-  place(new THREE.DodecahedronGeometry(.64,0),tint,rosettes,false,125,155);
+  place(new THREE.ConeGeometry(.52,1,5),tint,flower,true,155,155);
+  place(new THREE.IcosahedronGeometry(.60,0),tint,bells,true,125,155);
+  place(new THREE.DodecahedronGeometry(.64,0),tint,rosettes,true,125,155);
   place(new THREE.DodecahedronGeometry(.95,0),rock,limestone,false,165,280);
   place(box,tint,roots,false,125,125);
   place(stone,rock,masonry,true,180,360);
@@ -421,8 +421,8 @@
   place(stone,tint,coals,false,180,170);
   const fronds=mat(0xffffff);fronds.side=THREE.DoubleSide;
   const blades=geometry([-.28,0,0,.24,0,0,.02,1,.05, 0,0,-.26,0,0,.24,.14,.82,0]);
-  place(blades,fronds,grass,false,155,168);
-  place(blades,fronds,sedges,false,145,143);
+  place(blades,fronds,grass,true,155,168);
+  place(blades,fronds,sedges,true,145,143);
   const update=camera=>{
    for(const {mesh,center,reach} of visibility)mesh.visible=camera.distanceToSquared(center)<reach;
   };

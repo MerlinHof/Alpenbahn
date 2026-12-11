@@ -1,18 +1,15 @@
 (function(root){
   'use strict';
-  function create(THREE,scene,camera,quality,limit,dual=true){
+  function create(THREE,scene,camera,quality,limit){
     const vector=()=>new THREE.Vector3(), sunDir=vector(),moonDir=vector();
     const ambient=new THREE.HemisphereLight(0xfff4db,0x73917d,1.06);
     const sun=new THREE.DirectionalLight(0xffe9c8,2.4);
-    const distant=new THREE.DirectionalLight(0xffffff,0);
-    distant.shadow.autoUpdate=false;
     const moon=new THREE.DirectionalLight(0xc3d0e7,0);
     sun.target.position.set(0,0,-20);
     sun.castShadow=true;sun.shadow.mapSize.setScalar(quality.sunSize);sun.shadow.autoUpdate=false;
     Object.assign(sun.shadow.camera,{left:-119,right:119,top:119,bottom:-119,near:3,far:410});
     sun.shadow.bias=-.00043;sun.shadow.normalBias=.10;
     scene.add(ambient,sun,sun.target);
-    if(dual)scene.add(distant,distant.target);
     scene.add(moon);
     const uniforms={low:{value:new THREE.Color()},high:{value:new THREE.Color()},tint:{value:new THREE.Color()},sun:{value:sunDir},moon:{value:moonDir},moonDisk:{value:0},night:{value:0},glow:{value:0},disk:{value:0},cloud:{value:0},flow:{value:0},veil:{value:0},veilColor:{value:new THREE.Color()}};
     const sky=new THREE.Mesh(new THREE.SphereGeometry(850,32,20),new THREE.ShaderMaterial({
@@ -89,7 +86,6 @@ void main(){
     let lastMinute=-1,wasNight=false,previousTime=-Infinity,previousRender=-Infinity,sunWasUp=false,cabinView=false,dirty=true;
     let refresh=AlpenbahnPerformance.cadence(quality.sunInterval);
     const right=vector(),upAxis=vector(),worldUp=vector().set(0,1,0);
-    const wideRefresh=AlpenbahnPerformance.cadence(.14);
     function projection(light,span,size,bias,normalBias){
       const standOff=Math.max(125,span*1.28);
       Object.assign(light.shadow.camera,{left:-span,right:span,top:span,bottom:-span,
@@ -147,20 +143,16 @@ void main(){
       sun.intensity*=1-cloud*.90;
       const up=h>-.3,changed=inside!==cabinView||dirty;
       if(changed){
-        const p=AlpenbahnShadowDetail.plan(quality,inside);
-        const wide=dual&&p.far>0;
-        distant.castShadow=wide;
-        projection(sun,wide||inside?p.near:quality.sunRange,wide||inside?p.nearSize:quality.sunSize,
-          inside?-.00010:wide?-.00024:-.00043,inside?.010:wide?.034:.10);
-        if(wide)projection(distant,p.far,p.farSize,-.00043,.10);
+        const size=Math.min(4096,quality.sunSize);
+        const span=inside?30:quality.sunRange*.49;
+        projection(sun,span,size,inside?-.00010:-.00022,inside?.018:.045);
         cabinView=inside;dirty=false;
       }
       const force=changed||!sunWasUp||Math.abs((elapsed-previousTime)-(renderTime-previousRender))>.4;
       if(up){
        right.crossVectors(worldUp,sunDir).normalize();
        upAxis.crossVectors(sunDir,right).normalize();
-       if(refresh(renderTime,force))place(sun,focus);
-       if(distant.castShadow&&wideRefresh(renderTime,force))place(distant,focus);
+       if(refresh(renderTime,force||quality.sunSize>=4096))place(sun,focus);
       }
       previousTime=elapsed;previousRender=renderTime;sunWasUp=up;
       ambient.intensity=THREE.MathUtils.lerp(.47,1.07,day);
@@ -184,7 +176,7 @@ void main(){
       const dark=h< -3;if(dark!==wasNight){wasNight=dark;document.body.dataset.night=String(dark);}
       return h;
     }
-    return {update,configure,invalidate(){dirty=true;},sunDirection:sunDir,get steamLight(){return sun.intensity/2.48;},reflect(water,time){water.update(time,waterSky.copy(uniforms.high.value).lerp(scene.fog.color,uniforms.veil.value),sunDir,sun.intensity*.35);}};
+    return {update,configure,invalidate(){dirty=true;},reflect(water,time){water.update(time,waterSky.copy(uniforms.high.value).lerp(scene.fog.color,uniforms.veil.value),sunDir,sun.intensity*.35);}};
   }
   root.AlpenbahnLight={create};
 })(globalThis);
