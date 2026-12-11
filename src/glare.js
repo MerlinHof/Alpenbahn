@@ -14,9 +14,53 @@
   const reach=head?74:tail?19:strip?23:small?35:kind==='platform'?58:40;
   const attenuation=1/(1+(distance/reach)**1.48);
   const opacity=clamp(level,0,1)*angle*attenuation*(head?.47:tail?.51:strip?.86:.97);
-  const size=(head?1.25:tail?.51:strip?.68:small?.63:kind==='platform'?1.56:1.04)*
+  const size=(head?1.25:tail?.51:strip?.26:small?.63:kind==='platform'?1.56:1.04)*
    Math.min(head?3.2:1.85,1+distance*.029)*(1+scatter*.85);
   return {opacity,size};
+ }
+ // Test the emitter ray against actual walls, not the sprite's billboard.
+ // Cache wall geometry in room/car-local space so visual batching and motion
+ // do not invalidate openings. Double-sided triangles also work from inside.
+ function createOcclusion(THREE){
+  const entries=[], ray=new THREE.Ray(),from=new THREE.Vector3(),to=new THREE.Vector3(),hit=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+  function add(owner,meshes,moving=false){
+   const parts=[],bounds=new THREE.Box3();
+   for(const mesh of meshes){
+    mesh.updateMatrix();
+    const geometry=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone();
+    geometry.applyMatrix4(mesh.matrix);geometry.computeBoundingBox();
+    const positions=geometry.attributes.position.array.slice();
+    const box=geometry.boundingBox.clone();bounds.union(box);geometry.dispose();
+    parts.push({positions,box});
+   }
+   if(!parts.length)return;
+   owner.updateWorldMatrix(true,false);
+   entries.push({owner,moving,bounds,parts,inverse:owner.matrixWorld.clone().invert()});
+  }
+  function refresh(){
+   for(const e of entries)if(e.moving){e.owner.updateWorldMatrix(true,false);e.inverse.copy(e.owner.matrixWorld).invert();}
+  }
+  function blocked(eye,point){
+   // Test both endpoints in local space, including uniformly scaled houses.
+   for(const {inverse,bounds,parts} of entries){
+    from.copy(eye).applyMatrix4(inverse);to.copy(point).applyMatrix4(inverse);
+    ray.origin.copy(from);ray.direction.subVectors(to,from);
+    const length=ray.direction.length();
+    if(length<.012)continue;
+    ray.direction.multiplyScalar(1/length);
+    if(!ray.intersectBox(bounds,hit)||(!bounds.containsPoint(from)&&hit.distanceToSquared(from)>length*length))continue;
+    const max=(length-.009)**2;
+    for(const {positions,box} of parts){
+     if(!ray.intersectBox(box,hit)||(!box.containsPoint(from)&&hit.distanceToSquared(from)>max))continue;
+     for(let i=0;i<positions.length;i+=9){
+      a.fromArray(positions,i);b.fromArray(positions,i+3);c.fromArray(positions,i+6);
+      if(ray.intersectTriangle(a,b,c,false,hit)&&hit.distanceToSquared(from)<max)return true;
+     }
+    }
+   }
+   return false;
+  }
+  return {add,refresh,blocked};
  }
  function create(THREE,scene,camera){
   const n=96,canvas=document.createElement('canvas');canvas.width=canvas.height=n;
@@ -30,7 +74,7 @@
    image.data[i+3]=255*Math.min(1,(core+halo+spokes)*(1-smooth(.53,.98,r)));
   }
   ctx.putImageData(image,0,0);
-  const map=new THREE.CanvasTexture(canvas),sources=[],active=[],pool=[],fringe=[];
+  const map=new THREE.CanvasTexture(canvas),sources=[],strips=[],active=[],pool=[],fringe=[],occlusion=createOcclusion(THREE);
   const probe=new THREE.Vector3();
   const point=new THREE.Vector3(),aim=new THREE.Vector3(),eye=new THREE.Vector3(),dir=new THREE.Vector3(),clip=new THREE.Vector3();
   const viewProjection=new THREE.Matrix4(),frustum=new THREE.Frustum(),bounds=new THREE.Sphere();
@@ -39,6 +83,26 @@
    // Only the rolling stock moves. Lazily cache static lights after the
    // scenery has been placed, instead of transforming every lamp each frame.
    const moving=['head','tail','strip'].includes(kind);
+   if(kind==='strip'){
+    // A continuous soft ribbon parallel to the diffuser: no overlapping
+    // billboards, hard segment seams, or visibility through the coach roof.
+    const material=new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,
+     blending:THREE.AdditiveBlending,depthWrite:false,depthTest:true,toneMapped:false,
+     uniforms:{strength:{value:0},tint:{value:new THREE.Color(color)}},
+     vertexShader:'varying vec2 paper;void main(){paper=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+     fragmentShader:`varying vec2 paper;uniform float strength;uniform vec3 tint;
+      void main(){
+       float d=abs(paper.x*2.-1.);
+       float envelope=smoothstep(0.,.17,paper.y)*smoothstep(0.,.17,1.-paper.y);
+       float feather=exp(-d*d*5.5)*(1.-smoothstep(.59,1.,d));
+       gl_FragColor=vec4(tint,feather*envelope*strength);
+       #include <colorspace_fragment>
+      }`
+    });
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(.53,length+.30),material);
+    mesh.position.copy(vector(position));mesh.rotation.x=-Math.PI*.5;mesh.renderOrder=5;mesh.visible=false;
+    parent.add(mesh);strips.push({parent,mesh});return;
+   }
    sources.push({parent,position:vector(position),target:target?vector(target):null,color,kind,length,moving});
   }
   function acquire(i,list=pool){
@@ -68,6 +132,10 @@
   }
   function update(power,trainPower,headPower,air,mobile,seated=null,blocked=()=>false){
    active.length=0;
+   for(const {parent,mesh} of strips){
+    mesh.visible=parent===seated&&trainPower>.001;
+    mesh.material.uniforms.strength.value=trainPower*.34;
+   }
    camera.updateMatrixWorld();
    frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
    for(const s of sources){
@@ -95,17 +163,21 @@
     const {opacity,size}=response(s.kind,dot,dist,level,air);
     const far=s.kind==='head'?172:s.kind==='platform'?122:77;
     const haze=smooth(.52,.98,air?.fog??0);
-    const weight=(1-smooth(far*.66,far,dist))*smooth(.24,1.2,dist)*Math.exp(-haze*(dist/52)**2);
+    const weight=(1-smooth(far*.66,far,dist))*smooth(.24,s.kind==='strip'?.53:1.2,dist)*Math.exp(-haze*(dist/52)**2);
     if(opacity*weight<.003)continue;
     bounds.center.copy(point);bounds.radius=Math.max(size,s.length)/2;
     if(!frustum.intersectsSphere(bounds))continue;
     active.push({s,opacity:opacity*weight,size,point:point.clone(),dist,score:opacity*weight*size/dist});
    }
    active.sort((a,b)=>b.score-a.score);
-   const max=Math.min(active.length,mobile?17:28);
-   for(let i=0;i<max;i++){
-    const {s,opacity,size,point,dist}=active[i],sprite=acquire(i);
-    sprite.visible=true;sprite.material.depthTest=s.kind!=='strip';sprite.material.opacity=opacity;sprite.material.color.setHex(s.color);
+   const budget=mobile?17:28;
+   let max=0,checked=0;
+   for(const candidate of active){
+    if(max>=budget||checked++>=budget*2)break;
+    const {s,opacity,size,point,dist}=candidate;
+    if(blocked(camera.position,point,s.parent,probe))continue;
+    const i=max++,sprite=acquire(i);
+    sprite.visible=true;sprite.material.depthTest=true;sprite.material.opacity=opacity*(s.kind==='strip'?.51:1);sprite.material.color.setHex(s.color);
     sprite.position.copy(point).lerp(camera.position,Math.min(.032/dist,.09));
     let width=size,rotation=0;
     if(s.length){
@@ -123,7 +195,7 @@
     const glow=acquire(i,fringe);
     // Keep source visibility separate from the soft optical spill. The
     // low-energy outer fringe can spill over nearby silhouettes.
-    const soft=s.kind!=='strip'&&!blocked(camera.position,point,s.parent,probe);
+    const soft=s.kind!=='strip';
     glow.visible=soft;
     if(soft){
      glow.renderOrder=6;glow.material.depthTest=false;
@@ -135,8 +207,8 @@
    }
    for(let i=max;i<pool.length;i++){pool[i].visible=false;if(fringe[i])fringe[i].visible=false;}
   }
-  return {add,update};
+  return {add,update,occlusion};
  }
- const api={create,response,HALO_GAIN};
+ const api={create,createOcclusion,response,HALO_GAIN};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnGlare=api;
 })(globalThis);

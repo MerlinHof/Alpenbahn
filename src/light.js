@@ -99,7 +99,8 @@ void main(){
         Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span});
         sun.shadow.camera.updateProjectionMatrix();
         sun.shadow.bias=inside?-.00010:-.00043;
-        sun.shadow.normalBias=inside?.010:.10;
+        sun.shadow.normalBias=inside?.009:.052;
+        sun.shadow.radius=quality.shadowRadius;
         AlpenbahnPerformance.sizeShadow(sun.shadow,inside?quality.cabinSunSize:quality.sunSize,limit);
         cabinView=inside;dirty=false;
       }

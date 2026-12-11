@@ -43,6 +43,8 @@
   const solidGeo=new THREE.IcosahedronGeometry(1,0);
   const canPlace=(x,z)=>dtrack(x,z)>6&&!platformSite(x,z)&&!terrain.waterAt(x,z,height(x,z));
   function fitRoom(g,{w,d,h,siding,roof,centers=[-d*.26,d*.26],planters=false,kind=0,style=null}){
+   // Keep the solid envelope available after the drawing meshes are batched.
+   const envelopeStart=g.children.length;
    // Build walls around the apertures instead of decorating a solid block.
    const wallX=w/2-.055, bottom=.875,top=1.365,half=.25;
    for(const direction of [-1,1]){
@@ -71,6 +73,8 @@
     box(g,foundation,0,.11,wallZ+.032,.765,.11,.214);
    }
    }
+   const envelope=g.children.slice(envelopeStart);
+   g.userData.haloEnvelope=envelope;
    if(style){
     // Fit siding around each opening, rather than drawing over the glass.
     const clad=(side,a,b,lo,hi,front=false)=>{
@@ -200,7 +204,7 @@
     const panel=style
      ?box(g,roof,e*roofDX*.50,h+roofDX*.5*Math.tan(pitch),0,roofDX/Math.cos(pitch)+.015,.12,d+.42)
      :box(g,roof,e*roofDX*.51,h+roofDX*.51*Math.tan(pitch),0,roofDX*1.18,.12,d+.42);
-    panel.rotation.z=-e*pitch;
+    panel.rotation.z=-e*pitch;envelope.push(panel);
     if(style){
      // Raised battens and visibly separate eaves catch low evening sun.
      const eave=roofDX;

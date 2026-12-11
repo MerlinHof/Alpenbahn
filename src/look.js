@@ -32,12 +32,18 @@
   const sign=pointerType==='touch'?-1:1;
   return [-dx*.006*sign,dy*.004*sign];
  }
+ // The overhead limit keeps a tiny horizontal component to stabilize camera roll.
+ const orbitPitch=(pitch)=>Math.max(-.22,Math.min(Math.PI*.5-.004,pitch));
+ function orbitOffset(az,pitch,r){
+  const b=orbitPitch(pitch),horizontal=Math.cos(b)*r;
+  return [Math.sin(az)*horizontal,Math.sin(b)*r,Math.cos(az)*horizontal];
+ }
  // Input eye and direction remain in carriage space; Three mutates vectors
  // passed to localToWorld, so transform only the camera and target outputs.
  function aimFromSeat(camera,car,eye,direction,target){
   car.localToWorld(camera.position.copy(eye));
   camera.lookAt(car.localToWorld(target.copy(eye).add(direction)));
  }
- const api={create,aimFromSeat,orbitDelta};
+ const api={create,aimFromSeat,orbitDelta,orbitPitch,orbitOffset};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnLook=api;
 })(globalThis);

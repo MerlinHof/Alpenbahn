@@ -16,11 +16,45 @@ test('fog spreads the halo without increasing raw glare intensity',()=>{
 test('all major fixtures have a visible halo at an ordinary viewing angle',()=>{
  for(const kind of ['strip','house','lantern','platform','downlight']){
   const live=response(kind,.18,12,1),off=response(kind,.18,12,0);
-  assert.ok(live.opacity>.17&&live.size>.60,kind);
+  assert.ok(live.opacity>.17&&live.size>(kind==='strip'?.25:.60),kind);
   assert.equal(off.opacity,0,kind);
  }
 });
 test('global halo gain is thirty percent lower',()=>{
  const {HALO_GAIN}=require('../src/glare');
  assert.equal(HALO_GAIN,2.5*.70);
+});
+test('a moving carriage blocks hidden exterior lamps, but keeps real window apertures',()=>{
+ const THREE=require('../vendor/three.min.js'),{createOcclusion}=require('../src/glare');
+ const {shell,stock}=require('../src/interior');
+ const {w,d,windows}=stock[3];
+ const wall=new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(shell(w,d,windows),3)));
+ const car=new THREE.Group(),occ=createOcclusion(THREE);
+ car.add(wall);occ.add(car,[wall],true);car.remove(wall);
+ car.position.set(6,1,7);car.rotation.y=.73;occ.refresh();
+ const ray=(y,z)=>{
+  const from=car.localToWorld(new THREE.Vector3(0,y,z)),to=car.localToWorld(new THREE.Vector3(4,y,z));
+  return occ.blocked(from,to);
+ };
+ assert.equal(ray(1.40,windows[1]),false);
+ assert.equal(ray(.64,windows[1]),true);
+ assert.equal(ray(1.40,0),true);
+ assert.equal(ray(1.96,windows[1]),true);
+});
+test('a scaled house wall blocks both sides, but leaves an open window',()=>{
+ const THREE=require('../vendor/three.min.js'),{createOcclusion}=require('../src/glare');
+ const room=new THREE.Group(),geo=new THREE.BoxGeometry(),occ=createOcclusion(THREE);
+ const wall=(y,h)=>{
+  const m=new THREE.Mesh(geo);m.position.set(1,y,0);m.scale.set(.12,h,5);room.add(m);return m;
+ };
+ const floor=wall(.5,1),lintel=wall(1.8,.6);
+ room.position.set(-4,3,7);room.rotation.y=.57;room.scale.setScalar(1.47);
+ occ.add(room,[floor,lintel]);room.clear();
+ const local=(x,y)=>room.localToWorld(new THREE.Vector3(x,y,0));
+ for(const y of [.7,1.7]) {
+  assert.equal(occ.blocked(local(0,y),local(3,y)),true);
+  assert.equal(occ.blocked(local(3,y),local(0,y)),true);
+ }
+ assert.equal(occ.blocked(local(0,1.25),local(3,1.25)),false);
+ assert.equal(occ.blocked(local(0,.7),local(.5,.7)),false);
 });

@@ -1,20 +1,22 @@
 (function(root){
  'use strict';
  const BUILD_SECONDS=158, MELT_SECONDS=405;
+ const DAY_SECONDS=(typeof module==='object'?require('./solar'):root.AlpenbahnSolar).DAY_SECONDS;
+ const HOLD_SECONDS=DAY_SECONDS/2;
  const clamp=x=>Math.max(0,Math.min(1,x));
- function advance(cover,dt,air,elevation){
+ function advance(cover,dt,air,elevation,hold=false){
   const snow=clamp(air.snow??0),rain=clamp(air.rain??0),cloud=clamp(air.cloud??0);
   const sun=clamp((elevation+2)/46)*(1-cloud*.83);
   // A full snowfall blankets the valley in minutes. Clear skies do not
   // reset the cover: sun and rain both speed up a much longer thaw.
   return clamp(cover+Math.max(0,dt)*(snow/BUILD_SECONDS-
-   (1-snow)*(.33+.67*sun+.72*rain)/MELT_SECONDS));
+   (hold?0:(1-snow)*(.33+.67*sun+.72*rain)/MELT_SECONDS)));
  }
  function create(){
   const snowCover={value:0};
   const roofs=new Map();
   const patched=new WeakSet();
-  let time=null;
+  let time=null,groundHold=0;
   function collect(material,{amount=1,slope=.3,grain=.8,layer='land',vehicle=0}={}){
    if(patched.has(material))return material;
    patched.add(material);
@@ -67,8 +69,15 @@
   }
   return {collect,update(elapsed,air,elevation,sheltered=false){
    if(time!==null){
-    const dt=Math.min(1,elapsed-time);
-    snowCover.value=advance(snowCover.value,dt,air,elevation);
+    const dt=Math.max(0,Math.min(1,elapsed-time));
+    if((air.snow??0)>.015){
+     groundHold=HOLD_SECONDS;
+     snowCover.value=advance(snowCover.value,dt,air,elevation,true);
+    }else{
+     const thaw=Math.max(0,dt-groundHold);
+     groundHold=Math.max(0,groundHold-dt);
+     if(thaw>0)snowCover.value=advance(snowCover.value,thaw,{...air,snow:0},elevation);
+    }
     // Snow sticks to the vehicle, independently of the ground it passes.
     for(const [vehicle,cover] of roofs){
      const underCover=typeof sheltered==='function'?sheltered(vehicle):sheltered;
@@ -81,6 +90,6 @@
    return snowCover.value;
   }};
  }
- const api={create,advance,BUILD_SECONDS,MELT_SECONDS};
+ const api={create,advance,BUILD_SECONDS,MELT_SECONDS,HOLD_SECONDS};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnSnowCover=api;
 })(globalThis);

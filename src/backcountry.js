@@ -33,6 +33,24 @@
   return rand()<groveChance(x,z,cx,cz,rx,rz)?[x,z]:null;
  }
 
+ // Search a complete footprint, not just its centre: even the outermost
+ // pieces must sit on dry, walkable ground clear of railway and buildings.
+ function findSite(cx,cz,{height,clear,waterAt},size=4,maxGrade=.23){
+  let best=null,score=Infinity;
+  for(let dz=-24;dz<=24;dz+=4)for(let dx=-24;dx<=24;dx+=4){
+   const x=cx+dx,z=cz+dz,y=height(x,z);
+   let level=true;
+   for(const [a,b] of [[0,0],[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]){
+    const u=x+a*size,v=z+b*size,h=height(u,v);
+    if(!clear(u,v)||waterAt(u,v,h)||Math.abs(h-y)>.14+maxGrade*Math.hypot(a*size,b*size)){level=false;break;}
+   }
+   if(!level)continue;
+   const cost=Math.hypot(dx,dz)+Math.abs(y-height(x+size,z+size))*2.3;
+   if(cost<score){score=cost;best={x,y,z};}
+  }
+  return best;
+ }
+
  function create({THREE,extent,height,waterAt,clear,chunked,mat,geometry,mobile,lakes,streams,route,snow}){
   let seed=491725;
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -234,6 +252,87 @@
     rosettes.push([x,y+h*.81,z,.17+rand()*.095,.135,.17+rand()*.095,angle,choice(palette)]);
    }
   }
+  // The paths go somewhere: high grazing folds, old roofless shelters,
+  // and lakeside picnic/fishing spots. Build each as a composed vignette.
+  const masonry=[],joinery=[],canvas=[],coals=[];
+  const placeDetail=(list,x,z,y,w,h,d,yaw,color)=>{
+   const level=dry(x,z,2.4);if(level===null)return;
+   list.push([x,level+y,z,w,h,d,yaw,color]);
+  };
+  const landmarks=[
+   [-603,-506,0],[-202,-927,0],[-1049,-364,0],[-451,592,0],[699,-617,0],[-860,692,0],[957,132,0],
+   [-590,-279,1],[-896,425,1],[-432,-727,1],[158,689,1],[688,832,1],[484,-428,1],[-236,-526,1],[590,490,1],
+   ...lakes.flatMap((l,i)=>[.56+i*.37,-2.16+i*.41].map(t=>[l.x+Math.cos(t)*l.rx*1.09,l.z+Math.sin(t)*l.rz*1.09,2]))
+  ];
+  const clearings=[];
+  for(const [idx,[cx,cz,kind]] of landmarks.entries()){
+   const site=findSite(cx,cz,{height,clear,waterAt},kind===0?5.4:3.8);
+   if(!site||clearings.some(p=>Math.hypot(site.x-p.x,site.z-p.z)<11))continue;
+   clearings.push(site);
+   const yaw=idx*2.39,c=Math.cos(yaw),s=Math.sin(yaw);
+   const item=(list,u,v,y,w,h,d,a,color)=>placeDetail(list,site.x+u*c+v*s,site.z-u*s+v*c,y,w,h,d,a+yaw,color);
+   const rockColors=[0x88816e,0x928879,0xa49982,0xada58a,0x797861];
+   function wall(ax,az,bx,bz,rows){
+    const length=Math.hypot(bx-ax,bz-az),n=Math.ceil(length/.49),a=Math.atan2(bx-ax,bz-az);
+    for(let r=0;r<rows;r++)for(let j=0;j<n;j++){
+     const t=(j+.25+(r%2)*.38)/n;
+     if(r>0&&rand()<.14*r)continue;
+     // Low stones are set into the soil; the upper course is uneven.
+     const y=.09+r*.19+rand()*.035;
+     item(masonry,mix(ax,bx,t),mix(az,bz,t),y,.37+rand()*.16,.21+rand()*.07,.30+rand()*.18,a+(rand()-.5)*.24,choice(rockColors));
+    }
+   }
+   if(kind===0){
+    // Roofless stone shelter, fallen lintel and a worn, open doorway.
+    wall(-2.0,-2.2,2.0,-2.2,4);wall(-2,-2.2,-2,2.1,4);wall(2,-2.2,2,.75,3);
+    wall(-2,2.1,-.60,2.1,2);wall(.52,2.1,2,2.1,2);
+    for(let j=0;j<13;j++){
+     const u=(rand()-.5)*4.8,v=(rand()-.5)*4.8;
+     item(masonry,u,v,.063,.17+rand()*.31,.18,.18+rand()*.27,a(),choice(rockColors));
+    }
+    item(joinery,-.71,1.96,.14,.23,.27,1.2,.73,0x79614b);
+    item(joinery,1.68,-1.87,.22,.21,.45,.22,.1,0x746047);
+   }else if(kind===1){
+    // Grazing fold with an obvious gate, low trough and stacks of cut hay.
+    wall(-3.3,-1.35,2.95,-1.35,2);wall(-3.3,-1.35,-3.3,1.35,2);
+    wall(-3.3,1.35,-.67,1.35,2);wall(.71,1.35,2.95,1.35,2);
+    for(const u of [-.67,.71])item(joinery,u,1.35,.37,.11,.80,.12,0,0x785841);
+    for(const v of [-.61,.12])item(joinery,-1.96,v,.38,1.10,.10,.10,.08,0x6c5239);
+    item(joinery,-1.96,-.24,.24,1.15,.22,.66,0,0x594632);
+    for(const u of [-2.49,-1.43])item(joinery,u,-.24,.15,.13,.32,.61,0,0x7d6250);
+    for(const [u,v] of [[1.82,-.51],[2.5,-.4],[2.32,.15]]){
+     item(canvas,u,v,.25,.58,.54,.73,.02,0xc0a363);
+     item(joinery,u,v,.23,.61,.055,.74,0,0xa1844f);
+    }
+   }else{
+    // A rough bench, picnic table, a small hearth and a fishing creel.
+    for(const v of [-.64,.64])for(const u of [-.57,.57])item(joinery,u,v,.20,.10,.43,.10,.15,0x634d38);
+    for(const v of [-.64,.64])item(joinery,0,v,.42,1.52,.083,.32,0,0xa4855b);
+    item(joinery,0,0,.60,1.25,.085,.61,0,0xa58760);
+    item(joinery,0,0,.29,.12,.58,.12,0,0x68533e);
+    for(let j=0;j<7;j++){
+     const t=j*Math.PI*2/7;
+     item(masonry,1.8+Math.cos(t)*.32,.45+Math.sin(t)*.32,.09,.19,.19,.21,t,choice(rockColors));
+    }
+    item(coals,1.8,.45,.029,.53,.068,.51,0,0x49473f);
+    item(joinery,-.46,.03,.69,.24,.14,.19,.4,0x8c6947);
+    item(canvas,-.38,-.16,.65,.16,.12,.16,0,0x7f5746);
+   }
+   // Ground-hugging doorstep and worn trail leave a readable approach.
+   for(let j=0;j<8;j++){
+    const u=.18*Math.sin(j*.55),v=2.15+j*.38;
+    for(const side of [-.17,.16])item(masonry,u+side,v,.021,.24,.073,.27,rand()*3,choice(rockColors));
+   }
+  }
+  // Keep the shelter floor and furniture clear of tall procedural props,
+  // but leave the low grasses and flowers to grow around the walls.
+  const accessible=(x,z)=>!clearings.some(p=>(p.x-x)**2+(p.z-z)**2<13);
+  function openClearing(items){
+   let i=0;
+   for(const item of items)if(accessible(item[0],item[2]))items[i++]=item;
+   items.length=i;
+  }
+  for(const items of [bough,bark,boulder,shrub,erratics,dwarfPine,limestone])openClearing(items);
   const tint=mat(0xffffff),tree=snow.collect(mat(0xffffff),{amount:1,slope:-.11,grain:.36}),
    rock=snow.collect(mat(0xffffff),{slope:.36}),wood=snow.collect(mat(0xffffff),{amount:.75,slope:.44}),box=new THREE.BoxGeometry(),stone=new THREE.IcosahedronGeometry(1,0);
   const visibility=[];
@@ -257,6 +356,10 @@
   place(new THREE.DodecahedronGeometry(.64,0),tint,rosettes,false,125,155);
   place(new THREE.DodecahedronGeometry(.95,0),rock,limestone,false,165,280);
   place(box,tint,roots,false,125,125);
+  place(stone,rock,masonry,true,180,360);
+  place(box,wood,joinery,true,180,245);
+  place(box,wood,canvas,true,180,210);
+  place(stone,tint,coals,false,180,170);
   const fronds=mat(0xffffff);fronds.side=THREE.DoubleSide;
   place(geometry([-.28,0,0,.24,0,0,.02,1,.05, 0,0,-.26,0,0,.24,.14,.82,0]),fronds,grass,false,155,168);
   const update=camera=>{
@@ -266,6 +369,6 @@
   return update;
 
  }
- const api={create,forestField,groveChance,grovePoint};
+ const api={create,forestField,groveChance,grovePoint,findSite};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnBackcountry=api;
 })(globalThis);

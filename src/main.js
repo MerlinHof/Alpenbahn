@@ -18,7 +18,7 @@ const initialPreset=AlpenbahnGraphics.choose(mobile);
 let quality=perf.profile(initialPreset);
 let renderer;
 try {renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});} catch {q('assist').hidden=false;window.alpenbahnReady?.();return;}
-renderer.setClearColor(0xa6bbb3);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.setClearColor(0xa6bbb3);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
 world.append(renderer.domElement);
 const shadowBudget=renderer.capabilities.maxTextures>=16?3:0;
@@ -422,7 +422,7 @@ function weldVehicle(car){
  car.updateMatrixWorld(true);
  const separate=[];
  car.children.forEach(mesh=>{
-  if(!mesh.isMesh||mesh.material.map){separate.push(mesh);return;}
+  if(!mesh.isMesh||mesh.material.map||mesh.material.isShaderMaterial){separate.push(mesh);return;}
   const key=mesh.material.uuid+":"+mesh.castShadow+":"+mesh.receiveShadow;
   if(!groups.has(key))groups.set(key,{material:mesh.material,cast:mesh.castShadow,receive:mesh.receiveShadow,pos:[],norm:[]});
   const group=groups.get(key),g=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone();
@@ -442,7 +442,7 @@ function weldVehicle(car){
 const {stock,sill:windowSill,lintel,ceiling,spacing,paneWidth,bevel,windowFrame}=AlpenbahnInterior;
 const windowY=(windowSill+lintel)/2;
 
-const vehicles=[], liningStripe=mat(0xcfaa76), roofEdge=mat(0x773b31), folds=mat(0x853b32), hub=mat(0x827363);
+const vehicles=[], vehicleEnvelopes=[], liningStripe=mat(0xcfaa76), roofEdge=mat(0x773b31), folds=mat(0x853b32), hub=mat(0x827363);
 const coal=mat(0x32443e), iron=mat(0x454947), brass=mat(0xc5a36d), brick=mat(0x9f4d39);
 let animateGear,previousDistance=null,crank=0;
 function steamEngine(car,w,d){
@@ -551,11 +551,17 @@ const plateGeometry=new THREE.PlaneGeometry(1.09,.213);
 for(const [i,{w,d,windows}] of stock.entries()){
  const loco=i===0,end=d/2;
  const car=new THREE.Group();scene.add(car);vehicles.push(car);
- if(loco){steamEngine(car,w,d);continue;}
+ if(loco){
+  steamEngine(car,w,d);
+  vehicleEnvelopes.push(car.children.filter(m=>m.isMesh&&m.geometry===boxGeo&&m.castShadow));
+  continue;
+ }
+ const startShell=car.children.length;
  body(car,chamfer(w,d,bevel),sill,.405,.09);
  const skin=new THREE.Mesh(geometry(AlpenbahnInterior.shell(w,d,windows)),carriageSkin);
  skin.castShadow=skin.receiveShadow=true;car.add(skin);
  body(car,chamfer(w+.04,d+.045,.27),roofEdge,ceiling,.075);
+ vehicleEnvelopes.push(car.children.slice(startShell));
  const frostedRoof=snow.collect(mat(roof.color),{amount:.94,grain:.79,layer:"train",vehicle:i});
  body(car,chamfer(w-.02,d-.05,.28),frostedRoof,ceiling+.076,.076);
  body(car,chamfer(w-.33,d-.18,.29),frostedRoof,ceiling+.153,.075);
@@ -604,10 +610,14 @@ for(const [i,{w,d,windows}] of stock.entries()){
 const interior=AlpenbahnInterior.create(THREE,box,mat,vehicles,scene,shadowBudget>0);
 for(let car=0;car<vehicles.length;car++){
  const band=AlpenbahnInterior.lightBand;
- const z=car===0?-1.49:0;
- glare.add(vehicles[car],[0,car===0?1.900:band.y-.054,z],null,0xffcb8b,'strip',car===0?1.34:stock[car].d-2*band.inset-.12);
+ const z=car===0?-1.49:0,length=car===0?1.34:stock[car].d-2*band.inset-.168;
+ glare.add(vehicles[car],[0,car===0?1.911:band.y-.049,z],null,0xffcb8b,'strip',length);
 }
-for(const vehicle of vehicles)weldVehicle(vehicle);
+const occlusion=glare.occlusion;
+for(const [i,vehicle] of vehicles.entries()){
+ occlusion.add(vehicle,vehicleEnvelopes[i],true);
+ weldVehicle(vehicle);
+}
 const wet=AlpenbahnWet.create(THREE,scene,height,(x,z,y)=>dtrack(x,z)>2.35&&!terrain.waterAt(x,z,y)&&!tunnel.inside({x,z})&&!platformSite(x,z)&&!nearHouse(x,z),route,stock,vehicles,windowSill,lintel);
 const drawSteam=AlpenbahnSteam.create(THREE,scene,tunnel);
 let view=0,room=null;const seatLook=AlpenbahnLook.create();
@@ -648,7 +658,7 @@ const gestures=AlpenbahnGestures.create(canvas,{move({dx,dy,pointerType,before,a
   if(pan){panX=clamp(panX-dx*.003,-.17,.17);panY=clamp(panY+dy*.003,-.12,.12);}
   else{
    const [da,de]=AlpenbahnLook.orbitDelta(dx,dy,pointerType);
-   azimuth+=da;elevation=clamp(elevation+de,-.20,.52);
+   azimuth+=da;elevation=AlpenbahnLook.orbitPitch(.24+elevation+de)-.24;
   }
  }
 }});
@@ -712,7 +722,7 @@ function update(dt,ride){
  trainDir.copy(track.getTangentAt(u));
  const a=azimuth-.12+trainDir.x*.14,b=.24+elevation;
  const r=(compact?82:75)*zoom;
- offset.set(Math.sin(a)*Math.cos(b)*r,Math.max(4,Math.sin(b)*r),Math.cos(a)*Math.cos(b)*r);
+ offset.set(...AlpenbahnLook.orbitOffset(a,b,r));
  // Outside a tunnel, follow the train's position on the mountainside,
  // not its underground altitude. Otherwise the ridge-clearance loop can
  // lift the camera hundreds of units or point it straight into solid rock.
@@ -722,11 +732,11 @@ function update(dt,ride){
   surfaceFocus.y=mix(guide.y,Math.max(guide.y,height(guide.x,guide.z)+2.5),underground);
  }
  desired.copy(surfaceFocus).add(offset);
- desired.y=Math.max(desired.y,height(desired.x,desired.z)+6);
+ desired.y=Math.max(desired.y,height(desired.x,desired.z)+1.15);
  // Keep the following camera above intervening ridges at every screen size.
  for(let i=2;i<=10;i++){
   const t=i/11, x=mix(surfaceFocus.x,desired.x,t),z=mix(surfaceFocus.z,desired.z,t);
-  const ceiling=height(x,z)+1.4;
+  const ceiling=height(x,z)+.82;
   desired.y=Math.max(desired.y,surfaceFocus.y+(ceiling-surfaceFocus.y)/t);
  }
  if(!initialized){camPos.copy(desired);look.copy(surfaceFocus);initialized=true;}
@@ -834,8 +844,8 @@ for(const st of stops){
  if(st.style==='shelter'){
   const shelter=place(-13.5,st.width-.89);
   for(const x of [-.65,.65])for(const z of [-1.6,1.6])box(shelter,lampPost,x,1.01,z,.092,2.02,.09);
-  box(shelter,wood,-st.side*.64,.95,0,.09,1.85,3.3);
-  const roof=box(shelter,shingle,0,2.07,0,1.76,.12,3.8);roof.rotation.z=-st.side*.12;
+  const sideWall=box(shelter,wood,-st.side*.64,.95,0,.09,1.85,3.3);
+  const roof=box(shelter,shingle,0,2.07,0,1.76,.12,3.8);roof.rotation.z=-st.side*.12;shelter.userData.haloEnvelope=[sideWall,roof];
   const x=-st.side*.23;
   ceilingLights(bank,shelter,x,2.07-st.side*x*.12-.085,1.45,-st.side*.12,-st.side);
  }else if(st.style==='chalet'){
@@ -849,7 +859,7 @@ for(const st of stops){
   const porch=1;
 
   const canopy=box(house,shingle,porch*1.79,1.99,0,1.15,.095,4.87);
-  canopy.rotation.z=-porch*.17;
+  canopy.rotation.z=-porch*.17;house.userData.haloEnvelope=[canopy];
   for(const z of [-2.27,2.27])box(house,wood,porch*2.22,.93,z,.084,1.86,.084);
   ceilingLights(bank,house,porch*1.88,1.90,1.92,-porch*.17,porch);
  }
@@ -860,6 +870,7 @@ const connectedPaths=AlpenbahnPaths.create({THREE,stops,loc,length,houses:villag
  height,clear:(x,z)=>dtrack(x,z)>2.35&&!terrain.waterAt(x,z,height(x,z))&&!tunnel.inside({x,z})&&
  !village.houses.some(h=>(h.g.position.x-x)**2+(h.g.position.z-z)**2<(h.w*.43)**2),
  geometry,mat,scene,snow});
+scene.traverse(node=>{if(node.userData.haloEnvelope)occlusion.add(node,node.userData.haloEnvelope);});
 batchArchitecture();
 head.emissive.setHex(0xffb36b);tail.emissive.setHex(0xff3020);lampBulb.emissive.setHex(0xffca7d);
 const {ambient:ambientBrightness,fade:fadeLamps}=AlpenbahnLamps;
@@ -872,7 +883,10 @@ function applyGraphics(name){
  quality=perf.profile(name);
  const limit=renderer.capabilities.maxTextureSize;
  lighting.configure(quality);weather.configure(quality);interior.configure(quality,limit);
- for(const {light} of headlights)if(light.castShadow)perf.sizeShadow(light.shadow,quality.headSize,limit);
+ for(const {light} of headlights)if(light.castShadow){
+  light.shadow.radius=quality.shadowRadius;
+  perf.sizeShadow(light.shadow,quality.headSize,limit);
+ }
  refreshHead=perf.cadence(quality.headInterval);headWasOn=false;
  document.body.dataset.graphics=name;resize();
 }
@@ -880,23 +894,13 @@ applyGraphics(initialPreset);
 AlpenbahnGraphics.bind(q('graphics-button'),q('graphics-panel'),initialPreset,applyGraphics);
 const shadowFocus=V();
 const updateScenery=perf.cadence(mobile?1/30:0);
-const haloRay=new THREE.Ray(),haloDirection=V(),haloHit=V(),haloBox=new THREE.Box3();
 function haloBlocked(eye,point,emitter,probe){
- const dist=eye.distanceTo(point);
- haloDirection.copy(point).sub(eye).normalize();haloRay.set(eye,haloDirection);
- const count=Math.ceil(Math.min(42,dist/.85));
+ if(occlusion.blocked(eye,point))return true;
+ const count=Math.ceil(Math.min(42,eye.distanceTo(point)/.85));
  for(let k=1;k<count;k++){
   probe.copy(eye).lerp(point,k/count);
   if(probe.y<height(probe.x,probe.z)+.035&&!tunnel.inside(probe))return true;
  }
- for(const {g,w,d,h} of village.houses){
-  if(g.position.distanceToSquared(point)>(dist+6)**2)continue;
-  const r=Math.min(w,d)*g.scale.x*.42;
-  haloBox.min.copy(g.position).addScalar(-r);haloBox.min.y=g.position.y+.10;
-  haloBox.max.copy(g.position).addScalar(r);haloBox.max.y=g.position.y+h*g.scale.y-.10;
-  if(!haloBox.containsPoint(eye)&&haloRay.intersectBox(haloBox,haloHit)&&eye.distanceToSquared(haloHit)<(dist-.15)**2)return true;
- }
- if(emitter&&!room&&!view&&haloDirection.dot(trainDir)>0.3&&point.distanceToSquared(vehicles[0].position)<10)return true;
  return false;
 }
 function render(elapsed){
@@ -927,6 +931,7 @@ function render(elapsed){
  }
  head.emissiveIntensity=beam*2.35;
  headWasOn=headOn;
+ occlusion.refresh();
  glare.update(power,trainPower,beam,air,mobile,cabin?vehicles[cabin.car]:null,haloBlocked);
  wet.update(elapsed,air.rain,ambient,cabin,cabin?tunnel.inside(vehicles[cabin.car].position):inTunnel,speed*AlpenbahnMotion.KMH_PER_UNIT);
  minimap.update(elapsed,vehicles[0].position,sunAngle,air,snowDepth);

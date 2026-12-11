@@ -51,3 +51,9 @@ test('higher quality tiers extend exterior shadows and keep reflections in sync'
   assert.ok(tiers[i].reflectionWidth>tiers[i-1].reflectionWidth);
  }
 });
+test('higher quality keeps shadow edges tighter without shrinking exterior range',()=>{
+ for(const [a,b] of [['low','medium'],['medium','high'],['high','ultra']]){
+  assert.ok(profile(a).shadowRadius>profile(b).shadowRadius);
+  assert.ok(profile(a).sunRange<profile(b).sunRange);
+ }
+});

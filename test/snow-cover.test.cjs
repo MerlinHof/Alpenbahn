@@ -72,3 +72,16 @@ test('roof seed and actual snowpack vary by carriage and by shelter',()=>{
  assert.equal(shaders[2].snowCover.value,0);
  assert.ok(shaders[1].snowCover.value>shaders[0].snowCover.value);
 });
+test('ground snow holds for twelve game hours after snowfall and fresh snow resets the hold',()=>{
+ const {HOLD_SECONDS}=require('../src/snow-cover');
+ const {DAY_SECONDS}=require('../src/solar');
+ assert.equal(HOLD_SECONDS,DAY_SECONDS/2);
+ const pack=create(),snowfall={snow:1},sunshine={rain:.3};
+ let t=0;
+ for(;t<=45;t++)pack.update(t,snowfall,5);
+ const before=pack.update(t++,{},40);
+ for(let i=1;i<200;i++)assert.equal(pack.update(t++,sunshine,40),before);
+ const refreshed=pack.update(t++,snowfall,5);
+ for(let i=0;i<HOLD_SECONDS;i++)assert.equal(pack.update(t++,sunshine,40),refreshed);
+ assert.ok(pack.update(t,sunshine,40)<refreshed);
+});
