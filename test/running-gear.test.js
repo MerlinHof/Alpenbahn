@@ -75,4 +75,8 @@ test('steam writes opacity into the normal shadow map',()=>{
  require('../src/steam').installShadowOpacity({ShaderChunk:copy,ShaderLib:lib});
  assert.match(copy.shadowmap_pars_fragment,/sampleDepth.r\*/);
  assert.match(lib.depth.fragmentShader,/gl_FragColor.r=1/);
+ const installed={vertexShader:'#include <begin_vertex>',fragmentShader:lib.depth.fragmentShader};
+ scene.children[0].customDepthMaterial.onBeforeCompile(installed);
+ assert.doesNotMatch(installed.fragmentShader,/gl_FragColor.r=1\./);
+ assert.match(installed.fragmentShader,/gl_FragColor.r=steamOpacity/);
 });

@@ -509,10 +509,11 @@
   let night=-1;
   return {fitRoom,houses,update(time,power,focus){
    if(power>0&&focus){
-    outside.sort((a,b)=>a.from.distanceToSquared(focus)-b.from.distanceToSquared(focus));
+    for(const light of outside)light.distance=light.from.distanceToSquared(focus);
+    outside.sort((a,b)=>a.distance-b.distance);
     for(let i=0;i<lightPool.length;i++){
      const lamp=lightPool[i],source=outside[i];
-     if(source&&source.from.distanceToSquared(focus)<115**2){lamp.position.copy(source.from);lamp.target.position.copy(source.aim);lamp.intensity=source.power*power;}
+     if(source&&source.distance<115**2){lamp.position.copy(source.from);lamp.target.position.copy(source.aim);lamp.intensity=source.power*power;}
      else lamp.intensity=0;
     }
    }else for(const lamp of lightPool)lamp.intensity=0;

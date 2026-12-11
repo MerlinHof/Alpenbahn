@@ -15,6 +15,25 @@
    return !isTunnel(a)&&!isTunnel(b)&&!waterAt(x,z,bed)&&y-bed<earthwork+.13;
   });
  }
+ // Irregular, partly buried chips, spaced in staggered rows. The
+ // shader underneath still fills the much smaller gaps with fine gravel.
+ function chips(segment){
+  const out=[];
+  for(let lane=0;lane<12;lane++)for(let row=0;row<3;row++){
+   const k=segment*71+lane*5+row;
+   const x=-1.24+lane*(2.48/11)+(noise(k)-.5)*.12;
+   const t=(row+.12+noise(k+289)*.73)/3;
+   const size=.064+.088*noise(k+47);
+   out.push({x,t,size,height:.055+noise(k+18)*.025,yaw:noise(k+91)*6.283,color:Math.floor(noise(k+775)*6)});
+  }
+  return out;
+ }
+ function point(row,next,x,t,offsets){
+  let lane=1;while(lane<offsets.length-1&&x>offsets[lane])lane++;
+  const f=Math.max(0,Math.min(1,(x-offsets[lane-1])/(offsets[lane]-offsets[lane-1])));
+  const a=row[lane-1],b=row[lane],c=next[lane-1],d=next[lane];
+  return a.map((v,k)=>(v+(b[k]-v)*f)*(1-t)+(c[k]+(d[k]-c[k])*f)*t);
+ }
  function material(THREE){
   const m=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   m.onBeforeCompile=shader=>{
@@ -48,6 +67,6 @@
   };
   return m;
  }
- const api={profile,grade,noise,material};
+ const api={profile,grade,noise,chips,point,material};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnBallast=api;
 })(globalThis);

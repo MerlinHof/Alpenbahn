@@ -58,9 +58,10 @@
   depth.onBeforeCompile=shader=>{
    shader.vertexShader='attribute float puffAlpha; varying float steamOpacity;\n'+shader.vertexShader.replace(
     '#include <begin_vertex>','#include <begin_vertex>\nsteamOpacity=puffAlpha;');
-   shader.fragmentShader='varying float steamOpacity;\n'+shader.fragmentShader.replace(
-    'gl_FragColor = packDepthToRGBA( fragCoordZ );',
-    'if(steamOpacity<.01)discard; gl_FragColor = packDepthToRGBA( fragCoordZ ); gl_FragColor.r=steamOpacity;');
+   shader.fragmentShader='varying float steamOpacity;\n'+shader.fragmentShader
+    .replace('gl_FragColor.r=1.;','')
+    .replace('gl_FragColor = packDepthToRGBA( fragCoordZ );',
+     'if(steamOpacity<.01)discard; gl_FragColor = packDepthToRGBA( fragCoordZ ); gl_FragColor.r=steamOpacity*.73;');
   };
   plume.customDepthMaterial=depth;plume.castShadow=true;scene.add(plume);
   const dummy=new THREE.Object3D(),chimney=new THREE.Vector3(),eye=new THREE.Vector3(),tint=new THREE.Color(),order=[];
@@ -85,9 +86,9 @@
    order.length=0;
    for(const p of puffs){
     if(!Number.isFinite(p.at)||time-p.at>=p.life)continue;
-    order.push(p);
+    p.depth=eye.dot(p.pos);order.push(p);
    }
-   order.sort((a,b)=>eye.dot(b.pos)-eye.dot(a.pos));
+   order.sort((a,b)=>b.depth-a.depth);
    let drawn=0;
    for(const p of order){
     const age=time-p.at;

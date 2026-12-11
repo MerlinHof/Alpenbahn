@@ -202,7 +202,7 @@ function batchArchitecture(){
  }
 }
 const dummy=new THREE.Object3D();
-function batch(geo,material,items,shadow=true){const m=new THREE.InstancedMesh(geo,material,items.length);for(let i=0;i<items.length;i++){const [x,y,z,sx,sy,sz,a,color]=items[i];dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,a||0,0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);if(color!==undefined)m.setColorAt(i,clr(color));}m.castShadow=shadow;m.receiveShadow=true;scene.add(m);return m;}
+function batch(geo,material,items,shadow=true){const m=new THREE.InstancedMesh(geo,material,items.length);for(let i=0;i<items.length;i++){const [x,y,z,sx,sy,sz,a,color]=items[i];dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,a||0,0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);if(color!==undefined)m.setColorAt(i,clr(color));}m.castShadow=shadow;m.receiveShadow=true;scene.add(m);m.updateMatrixWorld();m.matrixAutoUpdate=false;m.matrixWorldAutoUpdate=false;return m;}
 const wrap=u=>((u%1)+1)%1;
 function loc(u,offset=0){
  const p=track.getPointAt(wrap(u)),t=track.getTangentAt(wrap(u)),m=Math.hypot(t.x,t.z)||1;
@@ -224,6 +224,17 @@ const ballastFinish=snow.collect(ballast.material(THREE),{amount:.42,slope:.48})
 const bedDeck=new THREE.MeshLambertMaterial({color:0x736855,side:THREE.DoubleSide});
 const bedTints=[0x8e8477,0x9a8f7e,0x857a6d,0x9c9285,0x908679].map(clr);
 const random=ballast.noise;
+const chipGeo=new THREE.IcosahedronGeometry(.63,0);
+const chipMat=snow.collect(new THREE.MeshLambertMaterial({color:0xffffff}),{amount:.42,slope:.48});
+const chipPalette=[0x88847b,0x9b958c,0x77736b,0xa7a093,0x92908b,0x716a62];
+// Distant stones are sub-pixel; the bed's original texture remains in all presets.
+const stoneBatches=[];
+let chips=[];
+function addChipBatch(){
+ if(!chips.length)return;
+ const mesh=batch(chipGeo,chipMat,chips,false);
+ mesh.computeBoundingSphere();stoneBatches.push(mesh);chips=[];
+}
 function bedRow(i){
  const u=i/samples,center=route[i%samples],s=i%samples*length/samples;
  return ballast.profile(s,x=>{const p=loc(u,x);return height(p.x,p.z)-center.y;})
@@ -233,6 +244,10 @@ let ballastPos=[],ballastCol=[],deckPos=[],row=bedRow(0);
 for(let i=0;i<samples;i++){
  const next=bedRow(i+1);
  if(bedOnLand[i]){
+  for(const chip of ballast.chips(i)){
+   const [x,y,z]=ballast.point(row,next,chip.x,chip.t,[-1.58,-1.035,-.65,.62,1.035,1.58]);
+   chips.push([x,y+.006,z,chip.size,chip.height,chip.size*.86,chip.yaw,chipPalette[chip.color]]);
+  }
   for(let k=0;k<row.length-1;k++){
    const tone=bedTints[Math.floor(random(i*5+k)*bedTints.length)],shade=k===0||k===4?.85:1;
    for(const p of [row[k],next[k],row[k+1],row[k+1],next[k],next[k+1]]){
@@ -243,6 +258,7 @@ for(let i=0;i<samples;i++){
   const a=loc(i/samples,-1.05),b=loc(i/samples,1.05),c=loc((i+1)/samples,-1.05),d=loc((i+1)/samples,1.05);
   for(const p of [a,c,b,b,c,d])deckPos.push(p.x,p.y-.126,p.z);
  }
+ if(i%32===31||i===samples-1)addChipBatch();
  if(i%128===127||i===samples-1){
   for(const [pos,col,finish] of [[ballastPos,ballastCol,ballastFinish],[deckPos,null,bedDeck]])if(pos.length){
    const mesh=new THREE.Mesh(geometry(pos,col),finish);mesh.receiveShadow=true;scene.add(mesh);
@@ -256,25 +272,32 @@ chunked(boxGeo,mat(0xffffff),ties,false);
 const railProfile=AlpenbahnGear.RAIL_PROFILE;
 const railFinish=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
 const railColors=[0xa8aaa3,0x676f6a,0x79817a,0x626963].map(clr);
+const railSections=side=>Array.from({length:samples},(_,i)=>
+ railProfile.map(([x,y])=>{const p=loc(i/samples,side+x);return [p.x,p.y+y,p.z];}));
+let railVertices=[],railTint=[];
 for(const side of [-.59,.59]){
+ const sections=railSections(side);
  let edges=[],colors=[];
  for(let i=0;i<samples;i++){
-  const u=i/samples,v=(i+1)/samples;
+  const a=sections[i],b=sections[(i+1)%samples];
   for(let k=0;k<railProfile.length;k++){
-   const j=(k+1)%railProfile.length;
-   const [x,y,tint]=railProfile[k],[xx,yy]=railProfile[j];
-   const p=loc(u,side+x),q=loc(u,side+xx),r=loc(v,side+x),t=loc(v,side+xx);
-   const color=railColors[tint];
-   for(const [a,dy] of [[p,y],[r,y],[q,yy],[q,yy],[r,y],[t,yy]]){
-    edges.push(a.x,a.y+dy,a.z);colors.push(color.r,color.g,color.b);
+   const j=(k+1)%railProfile.length,color=railColors[railProfile[k][2]];
+   for(const v of [a[k],b[k],a[j],a[j],b[k],b[j]]){
+    edges.push(...v);colors.push(color.r,color.g,color.b);
    }
   }
   if(i%128===127||i===samples-1){
-   const mesh=new THREE.Mesh(geometry(edges,colors),railFinish);mesh.receiveShadow=true;scene.add(mesh);
+   if(side<0){railVertices.push(edges);railTint.push(colors);}
+   else{
+    const n=Math.floor(i/128);
+    const mesh=new THREE.Mesh(geometry(railVertices[n].concat(edges),railTint[n].concat(colors)),railFinish);
+    mesh.receiveShadow=true;scene.add(mesh);mesh.updateMatrixWorld();mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;
+   }
    edges=[];colors=[];
   }
  }
 }
+railVertices=railTint=null;
 // Keep the stone lake viaduct, and span smaller dry hollows with open timber
 // supports rather than changing the relief to prop up the ballast.
 const deck=mat(0x7d786b),stone=mat(0x9a8f7e),cap=mat(0xab9c83),timber=mat(0x715741);
@@ -962,6 +985,11 @@ function render(elapsed){
   animateWildlife(elapsed,sunAngle< -4,room?camera.position:guide,air);
  }
  village.update(elapsed,power,room?camera.position:guide);
+ const stoneReach=61*camera.zoom*Math.sqrt(renderer.domElement.height/720);
+ for(const mesh of stoneBatches){
+  const reach=stoneReach+mesh.boundingSphere.radius;
+  mesh.visible=mesh.boundingSphere.center.distanceToSquared(camera.position)<reach*reach;
+ }
  drawSteam(elapsed,vehicles[0],speed,camera,crank);
  waterFx.capture(renderer,scene,camera,focus,elapsed,mobile,quality,Boolean(cabin||room));
  renderer.render(scene,camera);
