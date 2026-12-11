@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Alpenbahn</title>
-<link rel="stylesheet" href="./styles/main.css?v=22">
+<link rel="stylesheet" href="./styles/main.css?v=23">
 <style id="first-paint">
 *{box-sizing:border-box}
 body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
@@ -50,8 +50,9 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
   <strong>Grafikqualität</strong>
   <label><input type="radio" name="graphics" value="low" data-label="Niedrig"><span>Niedrig<small>Weniger Last</small></span></label>
   <label><input type="radio" name="graphics" value="medium" data-label="Mittel"><span>Mittel<small>Ausgewogen</small></span></label>
-  <label><input type="radio" name="graphics" value="high" data-label="Hoch"><span>Hoch<small>Scharfe Schatten · jedes Bild</small></span></label>
+  <label><input type="radio" name="graphics" value="high" data-label="Hoch"><span>Hoch<small>Scharfe Schatten</small></span></label>
   <label><input type="radio" name="graphics" value="ultra" data-label="Ultra"><span>Ultra<small>Maximale Schärfe · hohe GPU-Last</small></span></label>
+  <div class="frame-rate"><span>Bildrate</span><span><output id="graphics-fps" aria-label="Bilder pro Sekunde" aria-live="off">–</output> FPS</span></div>
  </fieldset>
 </div>
 </div>
@@ -75,14 +76,14 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
  const jobs = [
   "./vendor/three.min.js",
   "./src/solar.js?v=3",
-  "./src/performance.js?v=6",
-  "./src/graphics.js?v=1",
+  "./src/performance.js?v=7",
+  "./src/graphics.js?v=2",
   "./src/snow-cover.js?v=5",
   "./src/weather.js?v=4",
-  "./src/light.js?v=14",
+  "./src/light.js?v=15",
   "./src/motion.js?v=15",
   "./src/route.js?v=20",
-  "./src/interior.js?v=18",
+  "./src/interior.js?v=19",
   "./src/paper.js?v=2",
   "./src/lamps.js?v=2",
   "./src/terrain.js?v=5",
@@ -96,18 +97,18 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
   "./src/village.js?v=25",
   "./src/speedometer.js?v=3",
   "./src/running-gear.js?v=3",
-  "./src/steam.js?v=10",
+  "./src/steam.js?v=11",
   "./src/visit.js?v=1",
   "./src/backcountry.js?v=11",
   "./src/landform.js?v=1",
   "./src/paths.js?v=4",
   "./src/enclosure.js?v=1",
   "./src/surface.js?v=1",
-  "./src/glare.js?v=6",
-  "./src/minimap.js?v=8",
+  "./src/glare.js?v=7",
+  "./src/minimap.js?v=9",
   "./src/wet-weather.js?v=3",
   "./src/water.js?v=7",
-  "./src/main.js?v=41"
+  "./src/main.js?v=42"
 ];
  const status=document.getElementById('load-status'), progress=document.getElementById('load-progress');
  const meter=document.getElementById('load-meter'), percent=document.getElementById('load-percent');

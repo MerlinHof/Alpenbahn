@@ -32,6 +32,7 @@
   const y=from.top+from.height/2-(to.top+to.height/2);
   return `translate(${x}px,${y}px) scale(${scale})`;
  }
+ const reliefHeight=h=>h*.001025+.037;
  function create(canvas,extent,height,waterAt,route,stops,jump,THREE,details={}){
   const scene=new THREE.Scene();
   const camera=new THREE.OrthographicCamera(-1.60,1.60,1.425,-1.425,.1,10);
@@ -43,7 +44,7 @@
   const centerX=(extent.left+extent.right)/2,centerZ=(extent.front+extent.back)/2;
   const rx=(extent.right-extent.left)*.55,rz=(extent.back-extent.front)*.55,ratio=.865;
   const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
-  const base=h=>h*.00205+.037;
+  const base=reliefHeight;
   const pos=[],colors=[],mask=[],indices=[];
   const snow={value:0}, pigment=new THREE.Color();
   const smooth=THREE.MathUtils.smoothstep;
@@ -158,25 +159,45 @@
   const train=marker(.023,0xd66a48,0xb64c2e);
   const panel=canvas.parentElement,dismiss=document.getElementById('map-dismiss');
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-  let opening=null;
+  let animation=null,veil=null,closing=false;
   const overview=Object.freeze({az:-Math.PI*.205,pitch:1.05});
   let expanded=false,az=overview.az,pitch=overview.pitch;
   function show(open){
-   if(open===expanded)return;
-   const before=open?canvas.getBoundingClientRect():null;
-   opening?.cancel();opening=null;
-   expanded=open;az=overview.az;pitch=overview.pitch;dismiss.hidden=!open;selected=-1;
-   train.material.color.setHex(0xd66a48);panel.classList.toggle('expanded',open);
+   if(open===expanded||closing)return;
+   const visible=canvas.getBoundingClientRect();
+   animation?.cancel();animation=null;
+   veil?.cancel();veil=null;
+   const before=canvas.getBoundingClientRect();
+   const animate=!reduced.matches&&typeof canvas.animate==='function';
+   function setCompact(){
+    closing=false;panel.classList.remove('closing','expanded');dismiss.hidden=true;
+    az=overview.az;pitch=overview.pitch;selected=-1;train.material.color.setHex(0xd66a48);
+    resize();draw();canvas.focus({preventScroll:true});
+   }
+   expanded=open;
    canvas.setAttribute('aria-expanded',String(open));
    canvas.setAttribute('aria-label',open?'Streckenkarte. Ziehen zum Drehen, tippen oder Pfeiltasten zum Springen.':'Streckenkarte öffnen');
    canvas.title=open?'Ziehen zum Drehen · tippen zum Springen · außerhalb klicken zum Schließen':'Streckenkarte öffnen';
-   resize();
-   if(open&&!reduced.matches&&canvas.animate){
-    opening=canvas.animate([{transform:entryTransform(before,canvas.getBoundingClientRect())},{transform:'none'}],
-     {duration:410,easing:'cubic-bezier(.19,.82,.22,1)'});
-   }
-   draw();
-   if(!open)canvas.focus({preventScroll:true});
+   if(open){
+    az=overview.az;pitch=overview.pitch;dismiss.hidden=false;selected=-1;
+    panel.classList.add('expanded');resize();draw();
+    if(animate){
+     animation=canvas.animate([{transform:entryTransform(before,canvas.getBoundingClientRect())},{transform:'none'}],
+      {duration:410,easing:'cubic-bezier(.19,.82,.22,1)'});
+     veil=dismiss.animate([{opacity:0},{opacity:1}],{duration:330,easing:'ease-out'});
+    }
+   }else if(animate){
+    closing=true;panel.classList.add('closing');
+    // Keep the high-resolution expanded image in place until it reaches
+    // the corner. Measure the actual thumbnail slot, including safe area.
+    panel.classList.remove('expanded');
+    const corner=canvas.getBoundingClientRect();
+    panel.classList.add('expanded');
+    animation=canvas.animate([{transform:entryTransform(visible,before)},{transform:entryTransform(corner,before)}],
+     {duration:330,easing:'cubic-bezier(.42,0,.24,1)',fill:'forwards'});
+    veil=dismiss.animate([{opacity:1},{opacity:0}],{duration:330,easing:'ease-out'});
+    animation.onfinish=()=>{animation.cancel();animation=null;veil?.cancel();veil=null;setCompact();};
+   }else setCompact();
   }
   let aspect=230/205;
   function fitCamera(){
@@ -208,7 +229,7 @@
    renderer.render(scene,camera);dirty=false;
   }
   canvas.addEventListener('pointerdown',e=>{
-   if(e.button!==0||press)return;
+   if(closing||e.button!==0||press)return;
    press={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove',e=>{
@@ -232,7 +253,7 @@
   });
   for(const name of ['pointercancel','lostpointercapture'])canvas.addEventListener(name,()=>{press=null;});
   canvas.addEventListener('keydown',e=>{
-   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',' '].includes(e.key))return;
+   if(closing||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',' '].includes(e.key))return;
    e.preventDefault();e.stopPropagation();
    if(!expanded){if(e.key==='Enter'||e.key===' ')show(true);return;}
    if(e.key.startsWith('Arrow')){
@@ -247,6 +268,7 @@
   });
   return {update(time,p,elevation=30,air={},snowDepth=0){
    last=p;snow.value=snowDepth;
+   if(closing)return;
    if(!expanded&&document.activeElement!==canvas&&!document.getElementById('graphics-panel').hidden)return;
    if(!dirty&&time-previousTick<(expanded?.04:.15))return;
    const day=THREE.MathUtils.smoothstep(elevation,-10,28),cloud=air.cloud??0;
@@ -256,6 +278,6 @@
    previousTick=time;draw();
   }};
  }
- const api={create,nearest,boundary,inside,fitRelief,entryTransform};
+ const api={create,nearest,boundary,inside,fitRelief,entryTransform,reliefHeight};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnMinimap=api;
 })(globalThis);

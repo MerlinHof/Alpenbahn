@@ -29,7 +29,7 @@
  // pixel pattern into the sun's depth map.
  const SHADOW_PUFFS=14;
  function shadowDensity(age,life,spread){
-  return .135*smooth((spread-.055)/.28)*appearance(age,life).opacity;
+  return .50*smooth((spread-.047)/.24)*appearance(age,life).opacity;
  }
  function shadows(THREE){
   const clouds=Array.from({length:SHADOW_PUFFS},()=>new THREE.Vector4());
@@ -61,7 +61,7 @@
        float spread=1.-smoothstep(.10,.99,dot(offset,offset)/(puff.w*puff.w));
        density+=spread*steamDensity[i]*smoothstep(.03,.44,ray);
       }
-      outgoingLight-=reflectedLight.directDiffuse*(1.-exp(-density))*.62;
+      outgoingLight-=reflectedLight.directDiffuse*(1.-exp(-density))*.94*clamp(steamAmount*2.,0.,1.);
      }
      #include <envmap_fragment>`);
    };
@@ -78,7 +78,7 @@
   function add(center,radius,density){
    const i=uniforms.steamCount.value,d=uniforms.steamDirection.value;
    if(i>=SHADOW_PUFFS||uniforms.steamAmount.value<.001||density<.014)return;
-   const r=radius*1.15;
+   const r=radius*1.36;
    uniforms.steamDensity.value[i]=density;
    clouds[i].set(center.x,center.y,center.z,r);
    uniforms.steamCount.value=i+1;
@@ -119,7 +119,7 @@
     const motion=Math.min(1,speed/9);
     chimney.set(0,2.685,1.79);engine.localToWorld(chimney);
     if(!tunnel.inside(chimney)){
-     const p=puffs[write],id=serial++;Object.assign(p,traits(id,motion),{at:time,serial:id});p.pos.copy(chimney);
+     const p=puffs[write];Object.assign(p,traits(serial++,motion),{at:time});p.pos.copy(chimney);
      write=(write+1)%puffs.length;
     }
     next=time+(speed<.64?.43:MIN_INTERVAL);
@@ -130,7 +130,12 @@
     if(!Number.isFinite(p.at)||time-p.at>=p.life)continue;
     order.push(p);
    }
-   const shadowStride=Math.max(1,Math.ceil(order.length/(SHADOW_PUFFS-1)));
+   const liveShadows=order.filter(p=>time-p.at>.22&&time-p.at<p.life*.85);
+   liveShadows.sort((a,b)=>a.at-b.at);
+   const shadowCount=Math.min(SHADOW_PUFFS,liveShadows.length);
+   const sampled=new Set();
+   if(shadow)for(let k=0;k<shadowCount;k++)
+    sampled.add(liveShadows[Math.floor((k+.5)*liveShadows.length/shadowCount)]);
    order.sort((a,b)=>eye.dot(b.pos)-eye.dot(a.pos));
    let drawn=0;
    for(const p of order){
@@ -138,7 +143,7 @@
     const spread=expansion(age,p.size);
     dummy.position.set(p.pos.x+age*.47+Math.sin(p.phase+age*1.3)*age*.12,
      p.pos.y+age*p.lift+.61*Math.sqrt(age),p.pos.z-age*.25+Math.cos(p.phase)*age*.24);
-    if(shadow&&p.serial%shadowStride===0)
+    if(sampled.has(p))
      shadow.add(dummy.position,spread,shadowDensity(age,p.life,spread));
     dummy.rotation.set(p.phase+age*.43,p.phase*.69,p.phase*.36-age*.33);
     const stretch=Math.min(1,age/.35);

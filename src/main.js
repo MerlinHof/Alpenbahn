@@ -18,7 +18,7 @@ const initialPreset=AlpenbahnGraphics.choose(mobile);
 let quality=perf.profile(initialPreset);
 let renderer;
 try {renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});} catch {q('assist').hidden=false;window.alpenbahnReady?.();return;}
-renderer.setClearColor(0xa6bbb3);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.setClearColor(0xa6bbb3);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
 world.append(renderer.domElement);
 const shadowBudget=renderer.capabilities.maxTextures>=16?3:0;
@@ -642,7 +642,7 @@ await loadStep(83,'Reliefkarte wird aus der Landschaft gezeichnet …');
 const minimap=AlpenbahnMinimap.create(q('minimap'),extent,height,terrain.waterAt,route,
  stops.map(s=>({...s,total:length})),u=>{
   if(room)setView(0);
-  initialized=false;previousDistance=null;drawSteam.reset();
+  initialized=false;previousDistance=null;drawSteam.reset();lighting.invalidate();
   update(0,throttle.seek(u*length));
  },THREE,{terrainPalette,forests:[trees,larches,birches,bigFir,highPine,updateBackcountry.trees].filter(Boolean),houses:village.houses,lakes,rivers:mapRivers});
 q('clock-button').addEventListener('click',()=>{timeOffset+=AlpenbahnSolar.DAY_SECONDS/24;});
@@ -885,14 +885,13 @@ function applyGraphics(name){
  const limit=renderer.capabilities.maxTextureSize;
  lighting.configure(quality);weather.configure(quality);interior.configure(quality,limit);
  for(const {light} of headlights)if(light.castShadow){
-  light.shadow.radius=quality.shadowRadius;
   perf.sizeShadow(light.shadow,quality.headSize,limit);
  }
  refreshHead=perf.cadence(quality.headInterval);headWasOn=false;
  document.body.dataset.graphics=name;resize();
 }
 applyGraphics(initialPreset);
-AlpenbahnGraphics.bind(q('graphics-button'),q('graphics-panel'),initialPreset,applyGraphics);
+const measureFps=AlpenbahnGraphics.bind(q('graphics-button'),q('graphics-panel'),initialPreset,applyGraphics);
 const shadowFocus=V();
 const updateScenery=perf.cadence(mobile?1/30:0);
 function haloBlocked(eye,point,emitter,probe){
@@ -911,7 +910,7 @@ function render(elapsed){
  const inTunnel=tunnel.inside(vehicles[0].position);
  const viewerInTunnel=tunnel.inside(camera.position,true);
  const air=weather.update(elapsed,viewerInTunnel?'tunnel':Boolean(cabin||room),AlpenbahnSolar.clockAt(solarTime));
- const sunAngle=lighting.update(solarTime,focus,Boolean(cabin||room),air);
+ const sunAngle=lighting.update(solarTime,focus,Boolean(cabin||room),air,elapsed);
  lighting.reflect(waterFx,elapsed);
  const snowDepth=snow.update(elapsed,air,sunAngle,i=>tunnel.inside(vehicles[i].position));
  const ambient=ambientBrightness(sunAngle,air);
@@ -952,7 +951,7 @@ function render(elapsed){
 const start=performance.now();let last=start;
 function frame(now){
  const dt=Math.min(.15,Math.max(0,(now-last)/1000));last=now;
- update(dt,throttle.step(dt,speedometer.held()));render((now-start)/1000);requestAnimationFrame(frame);
+ update(dt,throttle.step(dt,speedometer.held()));render((now-start)/1000);measureFps(performance.now());requestAnimationFrame(frame);
 }
 await loadStep(96,'Licht, Schatten und das erste Bild werden vorbereitet …');
 update(0,throttle.state());render(0);

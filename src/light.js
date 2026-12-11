@@ -8,7 +8,7 @@
     sun.target.position.set(0,0,-20);
     sun.castShadow=true;sun.shadow.mapSize.setScalar(quality.sunSize);sun.shadow.autoUpdate=false;
     Object.assign(sun.shadow.camera,{left:-119,right:119,top:119,bottom:-119,near:3,far:410});
-    sun.shadow.bias=-.00043;sun.shadow.normalBias=.10;sun.shadow.radius=.65;
+    sun.shadow.bias=-.00043;sun.shadow.normalBias=.10;
     scene.add(ambient,sun,sun.target,moon);
     const uniforms={low:{value:new THREE.Color()},high:{value:new THREE.Color()},tint:{value:new THREE.Color()},sun:{value:sunDir},moon:{value:moonDir},moonDisk:{value:0},night:{value:0},glow:{value:0},disk:{value:0},cloud:{value:0},flow:{value:0},veil:{value:0},veilColor:{value:new THREE.Color()}};
     const sky=new THREE.Mesh(new THREE.SphereGeometry(850,32,20),new THREE.ShaderMaterial({
@@ -82,14 +82,14 @@ void main(){
     const sunWhite=color(0xffebce), sunRed=color(0xff7041), glowDay=color(0xffe0a4), glowDusk=color(0xff8049);
     const fogDay=color(0xacc2bc),grayDay=color(0xa6b5b7),grayNight=color(0x344351),mistAir=color(0x849498),mistNight=color(0x232e3c),weatherSky=color(0xffffff),fogTint=color(0xffffff),waterSky=color(0xffffff);
     const smooth=(a,b,x)=>{const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
-    let lastMinute=-1,wasNight=false,previousTime=-Infinity,sunWasUp=false,cabinView=false,dirty=true;
+    let lastMinute=-1,wasNight=false,previousTime=-Infinity,previousRender=-Infinity,sunWasUp=false,cabinView=false,dirty=true;
     let refresh=AlpenbahnPerformance.cadence(quality.sunInterval);
     const right=vector(),upAxis=vector(),worldUp=vector().set(0,1,0);
     function configure(preset){
       quality=preset;refresh=AlpenbahnPerformance.cadence(quality.sunInterval);dirty=true;
     }
     const clock=document.getElementById('clock');
-    function update(elapsed,focus,inside=false,air){
+    function update(elapsed,focus,inside=false,air,renderTime=elapsed){
       const hour=root.AlpenbahnSolar.clockAt(elapsed),p=root.AlpenbahnSolar.solarAt(hour);
       // The valley has a northwest-facing axis: rotate geographic ENU to world coordinates.
       const yaw=2.15,s=Math.sin(yaw),c=Math.cos(yaw);
@@ -129,14 +129,13 @@ void main(){
         Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span});
         sun.shadow.camera.updateProjectionMatrix();
         sun.shadow.bias=inside?-.00010:-.00043;
-        sun.shadow.normalBias=inside?.009:.052;
-        sun.shadow.radius=quality.shadowRadius;
+        sun.shadow.normalBias=inside?.010:.10;
         AlpenbahnPerformance.sizeShadow(sun.shadow,inside?quality.cabinSunSize:quality.sunSize,limit);
         cabinView=inside;dirty=false;
       }
       // Move in whole shadow texels in light space, not half-meter jumps
-      // along world axes. Refresh on each rendered cabin frame.
-      if(up&&(inside||refresh(elapsed,changed||!sunWasUp||Math.abs(elapsed-previousTime)>.5))){
+      // along world axes. Cadence follows render time, not the skip-hour clock.
+      if(up&&refresh(renderTime,changed||!sunWasUp||Math.abs((elapsed-previousTime)-(renderTime-previousRender))>.4)){
         if(focus){
           const texel=2*sun.shadow.camera.right/sun.shadow.mapSize.x;
           right.crossVectors(worldUp,sunDir).normalize();
@@ -149,7 +148,7 @@ void main(){
         sun.position.copy(sunDir).multiplyScalar(sun.shadow.camera.userData.standOff??175).add(sun.target.position);
         sun.shadow.needsUpdate=true;
       }
-      previousTime=elapsed;sunWasUp=up;
+      previousTime=elapsed;previousRender=renderTime;sunWasUp=up;
       ambient.intensity=THREE.MathUtils.lerp(.47,1.07,day);
       ambient.color.copy(nightAmb).lerp(dayAmb,day).lerp(duskAmb,dusk*.28);
       ambient.groundColor.copy(groundNight).lerp(groundDay,day);
@@ -171,7 +170,7 @@ void main(){
       const dark=h< -3;if(dark!==wasNight){wasNight=dark;document.body.dataset.night=String(dark);}
       return h;
     }
-    return {update,configure,sunDirection:sunDir,get steamLight(){return sun.intensity/2.48;},reflect(water,time){water.update(time,waterSky.copy(uniforms.high.value).lerp(scene.fog.color,uniforms.veil.value),sunDir,sun.intensity*.35);}};
+    return {update,configure,invalidate(){dirty=true;},sunDirection:sunDir,get steamLight(){return sun.intensity/2.48;},reflect(water,time){water.update(time,waterSky.copy(uniforms.high.value).lerp(scene.fog.color,uniforms.veil.value),sunDir,sun.intensity*.35);}};
   }
   root.AlpenbahnLight={create};
 })(globalThis);

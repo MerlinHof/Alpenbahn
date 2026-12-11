@@ -236,7 +236,6 @@
   }
   let refresh=()=>true, lastCar=null, wasOn=false;
   function configure(quality,limit){
-   lamp.shadow.radius=quality.shadowRadius;
    root.AlpenbahnPerformance.sizeShadow(lamp.shadow,quality.cabinSize,limit);
    refresh=root.AlpenbahnPerformance.cadence(quality.cabinInterval);lastCar=null;
   }

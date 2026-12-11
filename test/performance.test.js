@@ -27,7 +27,8 @@ test('graphics presets step up resolution and update dynamically with a GPU cap'
  const low=profile('low'),medium=profile('medium'),high=profile('high');
  assert.ok(low.sunSize<medium.sunSize&&medium.sunSize<high.sunSize);
  assert.ok(low.cabinSize<medium.cabinSize&&medium.cabinSize<high.cabinSize);
- assert.equal(high.sunInterval,0);assert.equal(high.headInterval,0);
+ assert.ok(high.sunInterval>0&&high.sunInterval<medium.sunInterval);
+ assert.ok(high.headInterval>0&&high.headInterval<medium.headInterval);
  assert.equal(profile('nonsense'),medium);
  let disposals=0;
  const shadow={map:{dispose(){disposals++;}},mapSize:{x:1024,y:1024,set(x,y){this.x=x;this.y=y;}}};
@@ -39,7 +40,8 @@ test('Ultra stays opt-in and raises all moving shadow resolutions',()=>{
  const ultra=profile('ultra'),high=profile('high');
  assert.equal(defaultPreset(true),'medium');assert.equal(defaultPreset(false),'high');
  assert.ok(ultra.sunSize>high.sunSize&&ultra.headSize>high.headSize&&ultra.cabinSize>high.cabinSize);
- assert.equal(ultra.sunInterval,0);assert.equal(ultra.headInterval,0);
+ assert.ok(ultra.sunInterval>0&&ultra.sunInterval<high.sunInterval);
+ assert.ok(ultra.headInterval>0&&ultra.headInterval<high.headInterval);
 });
 test('higher quality tiers extend exterior shadows and keep reflections in sync',()=>{
  const {profile}=require('../src/performance');
@@ -51,9 +53,12 @@ test('higher quality tiers extend exterior shadows and keep reflections in sync'
   assert.ok(tiers[i].reflectionWidth>tiers[i-1].reflectionWidth);
  }
 });
-test('higher quality keeps shadow edges tighter without shrinking exterior range',()=>{
- for(const [a,b] of [['low','medium'],['medium','high'],['high','ultra']]){
-  assert.ok(profile(a).shadowRadius>profile(b).shadowRadius);
-  assert.ok(profile(a).sunRange<profile(b).sunRange);
- }
+test('FPS is averaged from actual frame spacing and ignores a suspended tab',()=>{
+ const meter=require('../src/performance').frameMeter(500);
+ for(let i=0;i<30;i++)assert.equal(meter.next(i*1000/60),null);
+ assert.equal(meter.next(500),60);
+ assert.equal(meter.next(4000),null);
+ meter.reset();assert.equal(meter.next(5000),null);
+ for(let i=1;i<15;i++)assert.equal(meter.next(5000+i*1000/30),null);
+ assert.equal(meter.next(5500),30);
 });

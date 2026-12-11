@@ -66,7 +66,7 @@ test('both wheel types meet the rail crown and coach phase follows distance',()=
 test('steam shadows ramp up smoothly as puffs grow, fading with the cloud',()=>{
  const {shadowDensity}=require('../src/steam');
  assert.equal(shadowDensity(0,6,.047),0);
- assert.ok(shadowDensity(.9,6,.4)>.12);
+ assert.ok(shadowDensity(.9,6,.4)>.4);
  assert.ok(shadowDensity(4,6,.4)<shadowDensity(.9,6,.4));
  assert.equal(shadowDensity(6,6,.4),0);
 });
