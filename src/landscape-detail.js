@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- function create({THREE,height,waterAt,clear,route,lakes,batch,geometry,mobile}){
+ function create({THREE,height,waterAt,clear,route,lakes,batch,geometry,mobile,snow}){
   let seed=68491;
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const patches=new Map(),pick=xs=>xs[Math.floor(rand()*xs.length)];
@@ -90,7 +90,9 @@
    }
   }
   const material=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
-  for(const {type,items} of patches.values())batch(types[type],material,items,false);
+  const whiteRock=snow.collect(material.clone(),{slope:.38}), evergreen=snow.collect(material.clone(),{slope:.12,amount:.84});
+  for(const {type,items} of patches.values())
+   batch(types[type],type==='rock'||type==='wood'?whiteRock:type==='foliage'?evergreen:material,items,false);
  }
  root.AlpenbahnLandscapeDetail={create};
 })(globalThis);

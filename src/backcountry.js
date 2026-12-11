@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- function create({THREE,extent,height,waterAt,clear,chunked,mat,geometry,mobile,lakes,streams,route}){
+ function create({THREE,extent,height,waterAt,clear,chunked,mat,geometry,mobile,lakes,streams,route,snow}){
   let seed=491725;
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const a=()=>rand()*Math.PI*2,choice=v=>v[(rand()*v.length)|0];
@@ -145,7 +145,8 @@
     rosettes.push([x,y+h*.81,z,.17+rand()*.095,.135,.17+rand()*.095,angle,choice(palette)]);
    }
   }
-  const tint=mat(0xffffff),box=new THREE.BoxGeometry(),stone=new THREE.IcosahedronGeometry(1,0);
+  const tint=mat(0xffffff),tree=snow.collect(mat(0xffffff),{amount:.86,slope:.12,grain:.43}),
+   rock=snow.collect(mat(0xffffff),{slope:.36}),wood=snow.collect(mat(0xffffff),{amount:.75,slope:.44}),box=new THREE.BoxGeometry(),stone=new THREE.IcosahedronGeometry(1,0);
   const visibility=[];
   const place=(geo,mat,items,shadows,cell,reach)=>{
    for(const mesh of chunked(geo,mat,items,shadows,cell)){
@@ -153,16 +154,16 @@
     visibility.push({mesh,center:mesh.boundingSphere.center,reach:(reach+mesh.boundingSphere.radius)**2});
    }
   };
-  place(new THREE.ConeGeometry(.54,1,6),tint,bough,true,180,725);
+  place(new THREE.ConeGeometry(.54,1,6),tree,bough,true,180,725);
   place(box,tint,bark,true,180,260);
-  place(stone,tint,boulder,true,180,390);
-  place(stone,tint,shrub,false,155,190);
-  place(box,tint,debris,false,155,120);
-  place(stone,tint,stonebanks,false,155,250);
+  place(stone,rock,boulder,true,180,390);
+  place(stone,tree,shrub,false,155,190);
+  place(box,wood,debris,false,155,120);
+  place(stone,rock,stonebanks,false,155,250);
   place(new THREE.ConeGeometry(.52,1,5),tint,flower,false,155,155);
   place(new THREE.IcosahedronGeometry(.60,0),tint,bells,false,125,155);
   place(new THREE.DodecahedronGeometry(.64,0),tint,rosettes,false,125,155);
-  place(new THREE.DodecahedronGeometry(.95,0),tint,limestone,false,165,280);
+  place(new THREE.DodecahedronGeometry(.95,0),rock,limestone,false,165,280);
   place(box,tint,roots,false,125,125);
   const fronds=mat(0xffffff);fronds.side=THREE.DoubleSide;
   place(geometry([-.28,0,0,.24,0,0,.02,1,.05, 0,0,-.26,0,0,.24,.14,.82,0]),fronds,grass,false,155,168);

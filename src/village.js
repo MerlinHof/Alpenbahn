@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- function create({THREE,scene,height,terrain,lakes,dtrack,platformSite,stops,length,loc,mat,box,geometry,batch,registerHouse,registerGlare}){
+ function create({THREE,scene,height,terrain,lakes,dtrack,platformSite,stops,length,loc,mat,box,geometry,batch,snow,registerHouse,registerGlare}){
   const cream=mat(0xcdb795),cedar=mat(0x886047),dark=mat(0x634638),trim=mat(0xe4c895);
   const tiles=[mat(0x985442),mat(0x6d6453),mat(0x8e6e4c)], foundation=mat(0x948975), lampShade=mat(0xe4c893), shutter=mat(0x637656);
   const homes=[
@@ -117,6 +117,7 @@
     face.material.side=THREE.DoubleSide;face.castShadow=true;g.add(face);
    }
   }
+  const snowyTiles=tiles.map(material=>snow.collect(mat(material.color.clone()),{slope:.49}));
   const paths=[],stacks=[];
   for(const [i,[x,z,r,s,town]] of homes.entries()){
    if(!canPlace(x,z))continue;
@@ -125,7 +126,7 @@
    const g=new THREE.Group();
    g.userData.staticArchitecture=true;
    g.position.set(x,y+.17,z);g.rotation.y=r;g.scale.setScalar(s);scene.add(g);
-   const kind=i%3,plaster=kind!==2,roof=tiles[i%tiles.length],w=kind===1?3.25:kind===2?2.76:2.95,d=kind===1?4.12:kind===2?3.12:3.65,h=kind===1?2.25:kind===2?2.01:2.16;
+   const kind=i%3,plaster=kind!==2,roof=snowyTiles[i%tiles.length],w=kind===1?3.25:kind===2?2.76:2.95,d=kind===1?4.12:kind===2?3.12:3.65,h=kind===1?2.25:kind===2?2.01:2.16;
    box(g,foundation,0,-.32,0,w+.12,.83,d+.12);
    const siding=plaster?cream:cedar;
    fitRoom(g,{w,d,h,siding,roof,planters:plaster,kind});
@@ -229,8 +230,8 @@
     box(pier,trim,1.12,-.03,2.50,.39,.042,.65,false);
    }
   }
-  batch(new THREE.BoxGeometry(),mat(0xffffff),stacks);
-  batch(solidGeo,mat(0xffffff),paths,false);
+  batch(new THREE.BoxGeometry(),snow.collect(mat(0xffffff),{slope:.42}),stacks);
+  batch(solidGeo,snow.collect(mat(0xffffff),{amount:.64,slope:.45}),paths,false);
   const ducks=[],body=mat(0x9c8d70),wing=mat(0x777566),white=mat(0xdfd5b9),green=mat(0x537360),beak=mat(0xd3a354),ring=mat(0xf0e0b0),eye=mat(0x28362a);
   const duckGeo=new THREE.IcosahedronGeometry(1,1);
   function ellipsoid(g,material,x,y,z,w,h,d){

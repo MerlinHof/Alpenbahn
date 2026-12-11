@@ -26,6 +26,7 @@ const scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0xacc2bc,.00215);
 const camera=new THREE.PerspectiveCamera(42,1,.28,1750);
 const lighting=AlpenbahnLight.create(THREE,scene,camera,quality,renderer.capabilities.maxTextureSize);
+const snow=AlpenbahnSnowCover.create();
 const weather=AlpenbahnWeather.create(THREE,scene,camera,quality,q('weather-button'));
 const {waypoints,stations,lakes,lakeDistance,world:extent,streams}=AlpenbahnRoute;
 const {MAX_EARTHWORK}=AlpenbahnAlignment;
@@ -138,7 +139,8 @@ function ground(){
   });
  }
  const material=()=>aperture.enable(AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}),.12));
- const paper=material(),bore=tunnel.clip(material());
+ const terrainSnow={slope:.25,grain:1};
+ const paper=snow.collect(material(),terrainSnow),bore=snow.collect(tunnel.clip(material()),terrainSnow);
  const depth=tunnel.clip(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}));
  for(const {pos,col} of batches){
   const shape=geometry(pos,col);shape.computeBoundingBox();
@@ -206,12 +208,19 @@ function chunked(geo,material,items,shadow=true,cell=64){
 }
 function strip(offset,width,y,color){
  const material=new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide});
- let pos=[];
+ const exposed=offset?material:snow.collect(material.clone(),{amount:.48,slope:.60});
+ let covered=[],open=[];
  for(let i=0;i<samples;i++){
   const u=i/samples,v=(i+1)/samples;
   const [a,b,c,d]=[loc(u,offset-width/2),loc(u,offset+width/2),loc(v,offset-width/2),loc(v,offset+width/2)];
+  const pos=offset||tunnel.inside(route[i])?covered:open;
   for(const p of [a,b,c,b,d,c])pos.push(p.x,p.y+y,p.z);
-  if(i%100===99||i===samples-1){const m=new THREE.Mesh(geometry(pos),material);m.receiveShadow=true;scene.add(m);pos=[];}
+  if(i%100===99||i===samples-1){
+   for(const [vertices,finish] of [[covered,material],[open,exposed]])if(vertices.length){
+    const m=new THREE.Mesh(geometry(vertices),finish);m.receiveShadow=true;scene.add(m);
+   }
+   covered=[];open=[];
+  }
  }
 }
 strip(0,2.12,-.14,0x6d6251);strip(0,1.82,-.119,0x807460);
@@ -256,7 +265,7 @@ for(let i=0;i<route.length;i+=2){
 chunked(boxGeo,mat(0xffffff),supports);
 for(const pieces of [woodDeck,woodRails,woodPiers])chunked(boxGeo,timber,pieces);
 tunnel.build(scene,geometry,mat,box,loc);
-const village=AlpenbahnVillage.create({THREE,scene,height,terrain,lakes,dtrack,platformSite,stops,length,loc,mat,box,geometry,batch,registerHouse:aperture.registerHouse,registerGlare:glare.add});
+const village=AlpenbahnVillage.create({THREE,scene,height,terrain,lakes,dtrack,platformSite,stops,length,loc,mat,box,geometry,batch,snow,registerHouse:aperture.registerHouse,registerGlare:glare.add});
 const nearHouse=(x,z)=>village.houses.some(({g})=>(g.position.x-x)**2+(g.position.z-z)**2<27);
 const trees=[], larches=[], birches=[], trunks=[], treeColors=[0x304a30,0x3e5936,0x405636,0x485c3a,0x314934,0x4c6039];
 const groves=[[-28,48,16,10,65],[-63,15,12,24,68],[-15,-47,30,11,113],[61,12,10,26,73],[59,-33,17,14,57],[-76,-41,18,26,88],[86,-47,18,16,58],[-9,9,13,9,29],[25,3,9,12,30],[-102,-64,28,21,75],[101,-31,20,19,69],[-55,83,27,21,75],[39,80,31,20,81],[-112,69,24,28,87],[91,64,15,26,54],[141,63,38,19,100],[211,2,24,44,86],[194,-108,20,35,110],[90,-164,37,18,115],[14,-196,27,42,110],[-120,-282,29,28,95],[-155,-181,30,40,107],[-190,-81,34,32,90],[-118,-34,22,32,76],[-31,-250,24,22,70],[-17,-312,39,22,66],[253,-123,32,31,86]];
@@ -305,9 +314,9 @@ for(const [cx,cz,rx,rz,count] of moreForest){
   }
  }
 }
-const forestMat=mat(0xffffff);
-chunked(new THREE.ConeGeometry(.52,1,6),forestMat,bigFir);
-chunked(new THREE.ConeGeometry(.59,1,7),forestMat,highPine);
+const forestMat=mat(0xffffff), snowyFir=snow.collect(mat(0xffffff),{amount:.87,slope:.15,grain:.40});
+chunked(new THREE.ConeGeometry(.52,1,6),snowyFir,bigFir);
+chunked(new THREE.ConeGeometry(.59,1,7),snowyFir,highPine);
 chunked(boxGeo,forestMat,newBark);
 chunked(boxGeo,forestMat,deadwood,false);
 chunked(boxGeo,forestMat,twigs,false);
@@ -317,18 +326,18 @@ const tiered=new THREE.LatheGeometry([
  new THREE.Vector2(.15,.10),new THREE.Vector2(.23,.25),new THREE.Vector2(.0,.50)
 ],7);
 const winds=[[new THREE.ConeGeometry(.52,1,5),trees],[tiered,larches],[new THREE.IcosahedronGeometry(.55,0),birches]].map(([geo,items])=>{
- const crown=batch(geo,mat(0xffffff),items);crown.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+ const crown=batch(geo,snow.collect(mat(0xffffff),{amount:.91,slope:.12,grain:.45}),items);crown.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
  crown.computeBoundingSphere();crown.boundingSphere.radius+=1;return AlpenbahnPaper.wind(THREE,crown,items);
 });
 const breeze=time=>winds.forEach(wind=>wind(time));
 batch(boxGeo,mat(0xffffff),trunks);
-const rocks=[];for(let i=0;i<360;i++){const x=range(-238,238),z=range(-322,105),y=height(x,z);if(dtrack(x,z)<2.9||lakes.some(l=>y<l.y+.2&&!l.sea&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||y>30)continue;const s=range(.25,1.35);rocks.push([x,y-.025,z,s,s*.57,s*.81,range(0,6.28),rand()>.5?0x9c9b7a:0x8c8a6e]);}batch(new THREE.DodecahedronGeometry(1,0),mat(0xffffff),rocks);
-AlpenbahnLandscapeDetail.create({THREE,height,waterAt:terrain.waterAt,lakes,route,batch,geometry,mobile,
+const rocks=[];for(let i=0;i<360;i++){const x=range(-238,238),z=range(-322,105),y=height(x,z);if(dtrack(x,z)<2.9||lakes.some(l=>y<l.y+.2&&!l.sea&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||y>30)continue;const s=range(.25,1.35);rocks.push([x,y-.025,z,s,s*.57,s*.81,range(0,6.28),rand()>.5?0x9c9b7a:0x8c8a6e]);}batch(new THREE.DodecahedronGeometry(1,0),snow.collect(mat(0xffffff),{slope:.34}),rocks);
+AlpenbahnLandscapeDetail.create({THREE,height,waterAt:terrain.waterAt,lakes,route,batch,geometry,mobile,snow,
  clear:(x,z)=>dtrack(x,z)>5.2&&!platformSite(x,z)&&!tunnel.inside({x,z})});
-const updateBackcountry=AlpenbahnBackcountry.create({THREE,extent,height,waterAt:terrain.waterAt,chunked,mat,geometry,mobile,lakes,streams,route,
+const updateBackcountry=AlpenbahnBackcountry.create({THREE,extent,height,waterAt:terrain.waterAt,chunked,mat,geometry,mobile,lakes,streams,route,snow,
  clear:(x,z)=>dtrack(x,z)>6.5&&!nearHouse(x,z)&&!platformSite(x,z)&&!tunnel.inside({x,z})});
 const animateWildlife=AlpenbahnWildlife.create({THREE,scene,height,waterAt:terrain.waterAt,
- clear:(x,z)=>dtrack(x,z)>2.8&&!platformSite(x,z),box,mat,geometry,batch});
+ clear:(x,z)=>dtrack(x,z)>2.8&&!platformSite(x,z),box,mat,geometry,batch,snow});
 // A little railway history: lineside huts and red-tipped boundary posts.
 const post=[];for(let d=38;d<length;d+=52){
  const p=loc(d/length,-2.14),y=height(p.x,p.z);
@@ -400,6 +409,7 @@ function windowBand(car,material,w,d,windows,loco){
  const shell=new THREE.Mesh(geometry(vertices),material);shell.castShadow=true;shell.receiveShadow=true;car.add(shell);
 
 }
+snow.collect(roof,{amount:.76,grain:.60});
 const vehicles=[], liningStripe=mat(0xcfaa76), roofEdge=mat(0x773b31), folds=mat(0x853b32), hub=mat(0x827363);
 const coal=mat(0x32443e), iron=mat(0x454947), brass=mat(0xc5a36d), brick=mat(0x9f4d39);
 let animateGear,previousDistance=null,crank=0;
@@ -446,6 +456,7 @@ function steamEngine(car,w,d){
  turned(gold,0,2.135,.38,.149,.169,.059);
  turned(tank,0,1.945,-.25,.134,.21,.23);
  for(const x of [-.085,.085])turned(brass,x,2.097,-.30,.034,.047,.135,8);
+ const cabRoof=snow.collect(mat(0x273b34),{amount:.70,grain:.6});
  // Cab and coal bunker: folded roof, window frames, step treads and grab rails.
  for(const side of [-1,1])box(car,tank,side*(w/2-.046),1.01,-1.53,.092,.40,1.69);
  box(car,tank,0,1.47,-2.36,w-.07,1.25,.092);
@@ -471,7 +482,7 @@ function steamEngine(car,w,d){
   box(car,tank,x,1.95,-1.51,.13,.20,1.58);
   box(car,warm,side*.954,1.197,-1.51,.025,.044,1.47,false);
   box(car,tank,side*.768,1.62,-.759,.272,.56,.11);
-  const roofPanel=box(car,enamel,side*.472,2.154,-1.50,1.035,.10,1.86);
+  const roofPanel=box(car,cabRoof,side*.472,2.154,-1.50,1.035,.10,1.86);
   roofPanel.rotation.z=-side*.16;
   const roofLining=box(car,iron,side*.984,2.067,-1.50,.046,.09,1.88);
   roofLining.rotation.z=-side*.16;
@@ -693,9 +704,9 @@ function platformStrip(st,inner,outer,y,color,edges=false){
   if(edges&&(i===0||i===31)){const [c,d]=i===0?[r,p]:[s,t];put(c,y);put(d,y);put(c,-.44);put(d,y);put(d,-.44);put(c,-.44);}
  }
  const m=new THREE.Mesh(geometry(pos),new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide}));
- m.castShadow=true;m.receiveShadow=true;aperture.enable(m.material);scene.add(m);
+ m.castShadow=true;m.receiveShadow=true;aperture.enable(m.material);snow.collect(m.material,{amount:.68,slope:.45});scene.add(m);
 }
-const signFace=mat(0x567469),wood=mat(0x80634c),wall=mat(0xdac6a0),shingle=mat(0x774632);
+const signFace=mat(0x567469),wood=mat(0x80634c),wall=mat(0xdac6a0),shingle=snow.collect(mat(0x774632),{slope:.49});
 for(const st of stops){
  const bank=[];
  platformStrip(st,1.19,st.width,.29,platformFace.color,true);
@@ -760,7 +771,7 @@ for(const st of stops){
 const connectedPaths=AlpenbahnPaths.create({THREE,stops,loc,length,houses:village.houses,pastures:animateWildlife.pastures,
  height,clear:(x,z)=>dtrack(x,z)>2.35&&!terrain.waterAt(x,z,height(x,z))&&!tunnel.inside({x,z})&&
  !village.houses.some(h=>(h.g.position.x-x)**2+(h.g.position.z-z)**2<(h.w*.43)**2),
- geometry,mat,scene});
+ geometry,mat,scene,snow});
 batchArchitecture();
 head.emissive.setHex(0xffdfac);tail.emissive.setHex(0xff3020);lampBulb.emissive.setHex(0xffca7d);
 const {ambient:ambientBrightness,fade:fadeLamps}=AlpenbahnLamps;
@@ -788,6 +799,7 @@ function render(elapsed){
  const inTunnel=tunnel.inside(vehicles[0].position);
  const air=weather.update(elapsed,inTunnel?'tunnel':Boolean(cabin||room));
  const sunAngle=lighting.update(solarTime,focus,Boolean(cabin||room),air);
+ snow.update(elapsed,air,sunAngle);
  const ambient=ambientBrightness(sunAngle,air);
  const power=lightFade(ambient,elapsed);
  const trainPower=trainFade(inTunnel?0:ambient,elapsed);

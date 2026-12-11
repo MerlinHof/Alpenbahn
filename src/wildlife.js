@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- function create({THREE,scene,height,waterAt,clear,box,mat,geometry,batch}){
+ function create({THREE,scene,height,waterAt,clear,box,mat,geometry,batch,snow}){
   let seed=50119;
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const patches=[[-30,29,44,16],[50,32,28,21],[-30,53,60,21],[-113,2,23,29],[175,-43,32,43],[158,-93,27,25],[28,-178,23,27],[-52,-263,49,32],[-125,-205,24,36],[-361,374,60,30],[-532,529,52,30],[-503,754,53,43],[-236,865,56,30],[189,838,47,36],[381,768,48,29],[660,743,48,37],[772,453,43,32],[689,258,58,27],[410,120,67,26]];
@@ -73,7 +73,7 @@
     g.scale.setScalar(.81+i*.17);scene.add(g);deer.push({g,head,legs,x,z,phase:rand()*8});
    }
   }
-  const cattle=[],pastures=[];
+  const cattle=[],pastures=[],barnRoof=snow.collect(mat(0x745348),{slope:.46});
   const coats=[mat(0xc8ad85),mat(0x9b6947),mat(0x745348)],patch=mat(0xe4d4b8);
   for(const [x0,z0] of [[-36,57],[-356,362],[-230,853],[724,449],[203,827],[548,174]]){
    const gate=[x0-1.6,z0+1.95],clearPasture=(x,z)=>clear(x,z)&&!waterAt(x,z);
@@ -87,7 +87,7 @@
    barn.userData.staticArchitecture=true;barn.position.set(x0+3.82,by,z0+4.39);scene.add(barn);
    box(barn,hooves,0,.60,.39,1.71,1.21,.091);
    for(const side of [-1,1])box(barn,hooves,side*.80,.60,-.34,.09,1.20,.086);
-   box(barn,coats[2],0,1.24,0,1.91,.094,1.07).rotation.x=.12;
+   box(barn,barnRoof,0,1.24,0,1.91,.094,1.07).rotation.x=.12;
    box(barn,coats[0],-.39,.14,.12,.43,.28,.33);
    box(barn,hooves,.40,.119,-.76,.61,.23,.22);
    box(barn,underside,.40,.243,-.76,.51,.015,.142,false);

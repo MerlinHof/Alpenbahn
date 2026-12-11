@@ -34,9 +34,10 @@
   }
   return null;
  }
- function create({THREE,stops,loc,length,houses,pastures,height,clear,geometry,mat,scene}){
+ function create({THREE,stops,loc,length,houses,pastures,height,clear,geometry,mat,scene,snow}){
   const earth=mat(0x9a8b6e);earth.side=THREE.DoubleSide;
   const stone=mat(0xffffff);stone.vertexColors=true;
+  snow.collect(earth,{amount:.72,slope:.48});snow.collect(stone,{amount:.78,slope:.45});
   const colors=[0xb2a58a,0x9b9583,0xc0ad8e,0xb5b09d,0xc6b9a0].map(c=>new THREE.Color(c));
   const cells=new Map(),placed=new Map();
   const terrain={height,clear};
