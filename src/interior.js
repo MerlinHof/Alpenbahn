@@ -4,6 +4,29 @@
   {w:1.98,d:4.85,windows:[-1.42,-.49,.62,1.50]}:
   {w:1.92,d:4.64,windows:[-1.51,-.51,.51,1.51]});
  const floor=.51, sill=1.02, lintel=1.77, ceiling=2.06, seatZ=.29, spacing=4.98;
+ const paneWidth=.78, bevel=.24;
+ const windowFrame=Object.freeze({inset:.002,depth:.082,railHeight:.046,jambWidth:.043});
+ function shell(w,d,windows){
+  const x=w/2,end=d/2,corner=end-bevel, pos=[];
+  const ring=[[-x,-corner],[-x+bevel,-end],[x-bevel,-end],[x,-corner],[x,corner],[x-bevel,end],[-x+bevel,end],[-x,corner]];
+  function face(a,b,lo,hi){
+   for(const [p,y] of [[a,lo],[b,hi],[b,lo],[a,lo],[a,hi],[b,hi]])pos.push(p[0],y,p[1]);
+  }
+  for(const [i,a] of ring.entries()){
+   const b=ring[(i+1)%ring.length],side=i===3||i===7;
+   if(!side){face(a,b,.44,ceiling+.017);continue;}
+   face(a,b,.44,sill);face(a,b,lintel,ceiling+.017);
+   // Follow ring winding on both sides; do not insert corner seams.
+   const dir=i===3?1:-1, centers=dir===1?windows:windows.slice().reverse();
+   let from=a[1];
+   for(const z of centers){
+    face([a[0],from],[a[0],z-dir*paneWidth/2],sill,lintel);
+    from=z+dir*paneWidth/2;
+   }
+   face([a[0],from],b,sill,lintel);
+  }
+  return pos;
+ }
  const lightBand={y:ceiling-.074,width:.15,inset:.28};
  function create(THREE,box,mat,vehicles,scene,shadows){
   const stripPower={value:0};
@@ -40,6 +63,8 @@
    0xe9dbc0,0x956346,0x426b5d,0x6da391,0x384442,0x263839,0xffe6aa,0xc0975c,0xceb893,0x624438,0xb6b590
   ].map(color=>interiorMaterial(color));
   const ceilingLiner=interiorMaterial(0xf0dfbb,.80);
+  const veneer=[0x88593d,0x966347,0x9c6a4d,0x906144].map(c=>interiorMaterial(c));
+  const tableTop=interiorMaterial(0xb98756), porcelain=interiorMaterial(0xece1c3), curtain=interiorMaterial(0xa37052);
   const trim=(car,material,x,y,z,w,h,d,casts=false)=>{
    const part=box(car,material,x,y,z,w,h,d,false);
    part.receiveShadow=true;part.castShadow=casts;
@@ -74,8 +99,8 @@
   }
   const posterMat=new THREE.MeshLambertMaterial({map:posterTex,emissive:0x9b8054,emissiveIntensity:.02});
   function wallPrint(car,side,z){
-   trim(car,darkWood,side*.894,1.43,z,.035,.28,.218);
-   const p=new THREE.Mesh(new THREE.PlaneGeometry(.184,.239),posterMat);p.position.set(side*.872,1.43,z);p.rotation.y=-side*Math.PI/2;car.add(p);
+   trim(car,darkWood,side*.855,1.47,z,.030,.28,.216);
+   const p=new THREE.Mesh(new THREE.PlaneGeometry(.184,.239),posterMat);p.position.set(side*.838,1.47,z);p.rotation.y=-side*Math.PI/2;car.add(p);
   }
   function caseOnRack(car,side,z,material){
    const x=side*.685;
@@ -90,6 +115,9 @@
    trim(car,piping,x,1.202,z-.221,.50,.037,.119);
    for(const d of [-.15,0,.15])trim(car,piping,x+d,.985,z-.152,.009,.245,.01);
    trim(car,upholstery,x,1.127,z-.156,.30,.104,.018);
+   trim(car,walnut,x,1.094,z-.281,.28,.027,.014);
+   for(const side of [-1,1])trim(car,brass,x+side*.165,1.095,z-.289,.019,.045,.009);
+   trim(car,darkWood,x,.646,z-.233,.30,.095,.052);
    for(const side of [-1,1])trim(car,walnut,x+side*.245,.907,z,.032,.037,.31);
   }
   for(const [i,car] of vehicles.entries()){
@@ -124,15 +152,29 @@
    trim(car,walnut,0,floor,0,w-.16,.06,d-.51);
    trim(car,ceilingLiner,0,ceiling-.032,0,w-.16,.045,d-.51);
    for(const z of [-1.76,-.88,0,.88,1.76])trim(car,lining,0,ceiling-.068,z,w-.18,.025,.039);
+   for(const side of [-1,1])trim(car,walnut,side*.857,ceiling-.082,0,.06,.076,d-.55);
    for(const side of [-1,1]){
     const x=(w/2-.055)*side;
     trim(car,lining,x-.021*side,.772,0,.022,.394,d-.53);
+    for(let n=0;n<25;n++){
+     const z=(n-12)*.163;
+     trim(car,veneer[(n*3+i*2+Math.floor(n/3))%veneer.length],side*.865,.766,z,.024,.401,.161);
+    }
     trim(car,walnut,x*.973,1.003,0,.075,.043,d-.53);
     trim(car,cream,x-.022*side,1.909,0,.025,.221,d-.53);
     trim(car,walnut,x,1.784,0,.058,.036,d-.53);
     for(const z of windows.slice(1).map((z,i)=>(z+windows[i])/2)){
      trim(car,lining,x,(sill+lintel)/2,z,.046,lintel-sill,.139);
-     trim(car,darkWood,x*.964,(sill+lintel)/2,z,.017,lintel-sill,.023);
+     // Keep the central jamb behind the framed print, rather than across it.
+     if(Math.abs(z)>.2)trim(car,darkWood,x*.964,(sill+lintel)/2,z,.017,lintel-sill,.023);
+    }
+    for(const z of windows){
+     trim(car,brass,side*.901,lintel-.067,z,.022,.020,.73);
+     for(const sg of [-1,1]){
+      const zz=z+sg*.357, drape=trim(car,curtain,side*.909,1.538,zz,.049,.334,.061);
+      drape.rotation.x=sg*.105;
+      trim(car,brass,side*.884,1.426,zz,.014,.025,.069);
+     }
     }
    }
    for(const side of [-1,1]){
@@ -161,6 +203,23 @@
     for(const z of [-1.46,0,1.46])trim(car,brass,side*.70,1.879,z,.32,.034,.038);
     trim(car,walnut,side*.81,.981,.65,.24,.046,.38);
     trim(car,brass,side*.89,1.34,.09,.024,.15,.032);
+   }
+   for(const side of [-1,1]){
+    for(const z of [-1.01,1.067]){
+     trim(car,tableTop,side*.786,.936,z,.259,.052,.317,true);
+     trim(car,darkWood,side*.823,.846,z,.105,.13,.076);
+    }
+    const z=side>0?-1.021:1.04;
+    const vessel=new THREE.Mesh(new THREE.CylinderGeometry(.040,.034,.071,10),porcelain);
+    vessel.position.set(side*.797,.996,z);vessel.receiveShadow=true;car.add(vessel);
+    trim(car,porcelain,side*.755,1.001,z,.025,.042,.016);
+    for(const z of [-1.63,-1.15,-.67,-.19,.29,.77,1.25,1.73]){
+     trim(car,brass,side*.711,1.884,z,.279,.018,.014);
+    }
+   }
+   for(let j=0;j<20;j++){
+    const z=(j-9.5)*.168;
+    for(const x of [-.658,.658])trim(car,veneer[(j+i)%veneer.length],x,.544,z,.442,.007,.166);
    }
    const bandLength=d-2*lightBand.inset;
    trim(car,walnut,0,lightBand.y+.021,0,lightBand.width+.11,.046,bandLength+.05);
@@ -198,5 +257,6 @@
   ];
   return {views,night,illuminate,configure};
  }
- root.AlpenbahnInterior={create,stock,sill,lintel,ceiling,spacing,lightBand};
+ const api={create,stock,sill,lintel,ceiling,spacing,lightBand,paneWidth,bevel,windowFrame,shell};
+ if(typeof module==='object')module.exports=api;root.AlpenbahnInterior=api;
 })(globalThis);

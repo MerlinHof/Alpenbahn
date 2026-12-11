@@ -41,3 +41,13 @@ test('Ultra stays opt-in and raises all moving shadow resolutions',()=>{
  assert.ok(ultra.sunSize>high.sunSize&&ultra.headSize>high.headSize&&ultra.cabinSize>high.cabinSize);
  assert.equal(ultra.sunInterval,0);assert.equal(ultra.headInterval,0);
 });
+test('higher quality tiers extend exterior shadows and keep reflections in sync',()=>{
+ const {profile}=require('../src/performance');
+ const tiers=['low','medium','high','ultra'].map(profile);
+ assert.ok(tiers[0].reflectionInterval>0);
+ for(let i=1;i<tiers.length;i++){
+  assert.equal(tiers[i].reflectionInterval,0);
+  assert.ok(tiers[i].sunRange>tiers[i-1].sunRange);
+  assert.ok(tiers[i].reflectionWidth>tiers[i-1].reflectionWidth);
+ }
+});

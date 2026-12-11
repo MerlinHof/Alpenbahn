@@ -1,8 +1,18 @@
 (function(root){
  'use strict';
+ const buildings=[
+  {name:'Bauernhaus',skin:'clapboard',w:3.72,d:4.54,h:2.41,pitch:.42,roof:0},
+  {name:'Forsthaus',skin:'planks',w:3.29,d:4.05,h:2.28,pitch:.60,roof:1},
+  {name:'Almhütte',skin:'logs',w:2.72,d:3.14,h:1.98,pitch:.44,roof:2},
+  {name:'Chalet',skin:'timber',w:3.76,d:4.26,h:2.53,pitch:.37,roof:0},
+  {name:'Sennhütte',skin:'planks',w:2.58,d:2.90,h:1.94,pitch:.53,roof:1},
+  {name:'Seehaus',skin:'logs',w:3.15,d:3.98,h:2.25,pitch:.34,roof:2}
+ ];
  function create({THREE,scene,height,terrain,lakes,dtrack,platformSite,stops,length,loc,mat,box,geometry,batch,snow,registerHouse,registerGlare}){
   const cream=mat(0xcdb795),cedar=mat(0x886047),dark=mat(0x634638),trim=mat(0xe4c895);
   const tiles=[mat(0x985442),mat(0x6d6453),mat(0x8e6e4c)], foundation=mat(0x948975), lampShade=mat(0xe4c893), shutter=mat(0x637656);
+  const aging=[mat(0x986b4e),mat(0xa77b57),mat(0x856047),mat(0x795742)];
+  const endGrain=mat(0xb08a62), mortar=mat(0x756d5d);
   const homes=[
    [-13,43,.22,.85],[26,47,-.25,1.10],[49,45,.34,.81],[52,50,.29,.69],
    [155,-78,0,.92],[178,-37,-.31,1.08],[184,-29,.45,.82],[172,-30,.30,.67],
@@ -32,7 +42,7 @@
   }
   const solidGeo=new THREE.IcosahedronGeometry(1,0);
   const canPlace=(x,z)=>dtrack(x,z)>6&&!platformSite(x,z)&&!terrain.waterAt(x,z,height(x,z));
-  function fitRoom(g,{w,d,h,siding,roof,centers=[-d*.26,d*.26],planters=false,kind=0}){
+  function fitRoom(g,{w,d,h,siding,roof,centers=[-d*.26,d*.26],planters=false,kind=0,style=null}){
    // Build walls around the apertures instead of decorating a solid block.
    const wallX=w/2-.055, bottom=.875,top=1.365,half=.25;
    for(const direction of [-1,1]){
@@ -61,7 +71,69 @@
     box(g,foundation,0,.11,wallZ+.032,.765,.11,.214);
    }
    }
+   if(style){
+    // Fit siding around each opening, rather than drawing over the glass.
+    const clad=(side,a,b,lo,hi,front=false)=>{
+     const width=b-a;
+     if(width<.055||hi-lo<.08)return;
+     const at=(lane,y,cross,band,rows,thickness,color,cast=false)=>front?
+      box(g,color,lane,y,side*cross,band,rows,thickness,cast):
+      box(g,color,side*cross,y,lane,thickness,rows,band,cast);
+     const face=(front?d:w)*.5;
+     const boards=style.skin==='planks'||style.skin==='timber';
+     const span=boards?width:hi-lo;
+     const n=Math.max(1,Math.ceil(span/(boards ? .19 : style.skin==='logs' ? .136 : .125)));
+     const unit=span/n,round=style.skin==='logs';
+     for(let k=0;k<n;k++){
+      const lane=boards?a+(k+.5)*unit:(a+b)/2;
+      const y=boards?(lo+hi)/2:lo+(k+.5)*unit;
+      const color=aging[(k*7+Math.round(a*13)+91)%aging.length];
+      at(lane,y,face+.012,boards?unit-.014:width,boards?hi-lo:unit-(round ? .006 : .014),round?.075:.048,color);
+      if(round){
+       const rim=at(lane,y,face+.049,width,.043,.061,color);
+       if(front)rim.rotation.x=.25;else rim.rotation.z=.25;
+      }
+     }
+    };
+    for(const side of [-1,1]){
+     clad(side,-d/2,d/2,.045,bottom);clad(side,-d/2,d/2,top,h-.05);
+     let from=-d/2;
+     for(const z of centers){clad(side,from,z-half,bottom,top);from=z+half;}
+     clad(side,from,d/2,bottom,top);
+     clad(-1,-w/2+.065,w/2-.065,.045,h-.03,true);
+     clad(1,-w/2+.065,-.401,.045,h-.03,true);
+     clad(1,.401,w/2-.065,.045,h-.03,true);
+     clad(1,-.401,.401,1.574,h-.03,true);
+     for(const z of [-d/2+.075,d/2-.075]){
+      if(style.skin==='logs'){
+       for(let row=0;row<Math.floor(h/.155);row++){
+        const y=.12+row*.155,stop=Math.sign(z);
+        if(row%2){
+         box(g,aging[row%4],side*(w/2+.041),y,z+stop*.043,.16,.104,.121);
+         box(g,endGrain,side*(w/2+.126),y,z+stop*.043,.015,.082,.081,false);
+        }else{
+         box(g,aging[row%4],side*(w/2-.051),y,z+stop*.117,.123,.104,.18);
+         box(g,endGrain,side*(w/2-.051),y,z+stop*.213,.08,.079,.014,false);
+        }
+       }
+      }else box(g,dark,side*(w/2+.022),h*.5,z,.111,h+.04,.121);
+     }
+    }
+    if(style.skin==='timber'){
+     for(const side of [-1,1]){
+      box(g,dark,side*(w/2+.064),h-.29,0,.063,.12,d+.12);
+      for(const z of [-d*.37,d*.37]){
+       const brace=box(g,dark,side*(w/2+.062),h-.28,z,.04,.55,.09);
+       brace.rotation.x=z>0?-.69:.69;
+      }
+     }
+    }
+   }
    box(g,dark,0,.14,0,w-.21,.10,d-.21);
+   if(style)for(let i=0;i<Math.floor(w/.205)-1;i++){
+    const dx=(i+.5)*(w-.25)/(Math.floor(w/.205)-1)-(w-.25)/2;
+    box(g,aging[i%4],dx,.194,0,(w-.25)/(Math.floor(w/.205)-1)-.012,.018,d-.26,false);
+   }
    box(g,cedar,0,h-.055,0,w-.18,.065,d-.18);
    box(g,cedar,0,.66,.23,.69,.08,1.12);
    for(const x of [-.235,.235])for(const z of [-.17,.63])box(g,dark,x,.41,z,.068,.42,.074);
@@ -98,9 +170,47 @@
    box(g,lampShade,0,lampY,0,.195,.133,.188,false);
    registerHouse(g,{w,d,lampY,centers,bottom,top,half});
    registerGlare?.(g,[0,lampY-.069,0],null,0xffc88e,'house');
-   const roofDX=w*.55,pitch=kind===2?.29:kind===1?.59:.45;
+   if(style){
+    if(kind===3){
+     // Balcony chalet: an upholstered bench, open shelves and plants.
+     box(g,shutter,-w*.31,.53,-d*.29,.57,.53,1.2);
+     box(g,trim,-w*.30,.82,-d*.29,.54,.07,1.17);
+     for(const p of [-.40,.23])box(g,tiles[0],-w*.31,.94,-d*.29+p,.19,.20,.20);
+    }
+    if(kind===4||kind===5){
+     // Small working huts have a peg rail and tools / oars above a chest.
+     box(g,dark,w*.29,.37,-d*.28,.40,.41,.69);
+     box(g,trim,w*.29,.584,-d*.28,.42,.055,.72);
+     box(g,trim,w*.38,1.48,-d*.26,.08,.08,.81);
+     for(const z of [-d*.26-.20,-d*.26+.16]){
+      const tool=box(g,cedar,w*.36,1.16,z,.05,.62,.053);tool.rotation.x=.16;
+      box(g,kind===5?trim:lampMetal,w*.36,.87,z-.048,.074,.13,.115);
+     }
+    }
+    if(kind===0||kind===3){
+     box(g,cedar,w*.31,.61,d*.29,.36,.83,.80);
+     for(const y of [.339,.602,.868]){
+      box(g,trim,w*.27,y,d*.29,.39,.04,.77);
+      for(const z of [-.23,-.063,.16])box(g,z>0?cream:shutter,w*.19,y+.067,d*.29+z,.082,.093,.092,false);
+     }
+    }
+   }
+   const roofDX=w*.55,pitch=style?.pitch??(kind===2?.29:kind===1?.59:.45);
    for(const e of [-1,1]){
-    const panel=box(g,roof,e*roofDX*.51,h+roofDX*.51*Math.tan(pitch),0,roofDX*1.18,.12,d+.42);panel.rotation.z=-e*pitch;
+    const panel=style
+     ?box(g,roof,e*roofDX*.50,h+roofDX*.5*Math.tan(pitch),0,roofDX/Math.cos(pitch)+.015,.12,d+.42)
+     :box(g,roof,e*roofDX*.51,h+roofDX*.51*Math.tan(pitch),0,roofDX*1.18,.12,d+.42);
+    panel.rotation.z=-e*pitch;
+    if(style){
+     // Raised battens and visibly separate eaves catch low evening sun.
+     const eave=roofDX;
+     box(g,dark,e*eave,h+.05,0,.084,.085,d+.48);
+     const rafters=Math.floor(d/.51);
+     for(let i=0;i<=rafters;i++){
+      const z=(i/rafters-.5)*(d+.24);
+      box(g,cedar,e*(eave-.07),h-.001,z,.20,.08,.065);
+     }
+    }
     for(const z of centers){
      for(const dy of [-.25,.25])box(g,dark,e*(w/2+.018),1.12+dy,z,.079,.049,.59);
      for(const dz of [-.257,.257])box(g,dark,e*(w/2+.018),1.12,z+dz,.079,.53,.048);
@@ -113,24 +223,36 @@
     }
    }
    for(const side of [-1,1]){
-    const face=new THREE.Mesh(geometry([-w/2,h,side*d/2,w/2,h,side*d/2,0,h+roofDX*1.04*Math.tan(pitch),side*d/2]),roof);
+    const face=new THREE.Mesh(geometry([-w/2,h,side*d/2,w/2,h,side*d/2,0,h+roofDX*(style?1:1.04)*Math.tan(pitch),side*d/2]),roof);
     face.material.side=THREE.DoubleSide;face.castShadow=true;g.add(face);
    }
   }
   const snowyTiles=tiles.map(material=>snow.collect(mat(material.color.clone()),{slope:.49}));
-  const paths=[],stacks=[];
+  const paths=[],stacks=[],heaps=[];
   for(const [i,[x,z,r,s,town]] of homes.entries()){
    if(!canPlace(x,z))continue;
-   const y=height(x,z);
-   if(Math.abs(y-height(x+1.5,z))>.84||Math.abs(y-height(x,z+1.5))>.84)continue;
+   const kind=i%buildings.length,style=buildings[kind],{w,d,h}=style;
+   const footprint=(ax,az)=>[x+Math.cos(r)*ax*s+Math.sin(r)*az*s,z-Math.sin(r)*ax*s+Math.cos(r)*az*s];
+   const corners=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2],[0,d/2]].map(([a,b])=>footprint(a,b));
+   const ground=corners.map(([a,b])=>height(a,b)),y=Math.max(height(x,z),...ground);
+   if(ground.some(top=>y-top>.88)||corners.some(([a,b])=>!canPlace(a,b)))continue;
+   if(houses.some(other=>Math.hypot(x-other.g.position.x,z-other.g.position.z)<(Math.max(w,d)*s+Math.max(other.w,other.d)*other.g.scale.x)*.54))continue;
    const g=new THREE.Group();
    g.userData.staticArchitecture=true;
-   g.position.set(x,y+.17,z);g.rotation.y=r;g.scale.setScalar(s);scene.add(g);
-   const kind=i%3,plaster=kind!==2,roof=snowyTiles[i%tiles.length],w=kind===1?3.25:kind===2?2.76:2.95,d=kind===1?4.12:kind===2?3.12:3.65,h=kind===1?2.25:kind===2?2.01:2.16;
-   box(g,foundation,0,-.32,0,w+.12,.83,d+.12);
-   const siding=plaster?cream:cedar;
-   fitRoom(g,{w,d,h,siding,roof,planters:plaster,kind});
-   houses.push({g,w,d,h,kind,town,name:town?['Bauernhaus','Forsthaus','Fischerhütte'][kind]+' · '+town:['Bauernhaus','Forsthaus','Almhütte'][kind]});
+   // Seat on the surveyed footprint, with a masonry plinth stepped into slopes.
+   g.position.set(x,y+.04,z);g.rotation.y=r;g.scale.setScalar(s);scene.add(g);
+   const roof=snowyTiles[style.roof];
+   const footing=Math.max(.56,(y-Math.min(...ground)+.08)/s);
+   box(g,foundation,0,(.095-footing)/2,0,w+.12,footing+.095,d+.12);
+   for(const side of [-1,1]){
+    for(let j=0;j<Math.ceil(d/.47);j++){
+     const n=Math.ceil(d/.47),z=(j+.5)*d/n-d/2;
+     box(g,j%3===0?mortar:foundation,side*(w/2+.067),.039,z,.07,.131,d/n-.032);
+    }
+   }
+   fitRoom(g,{w,d,h,siding:cedar,roof,planters:kind===0||kind===3,kind,style});
+   const house={g,w,d,h,kind,town,name:style.name+(town?' · '+town:''),yardPaths:[]};
+   houses.push(house);
    // Towns mix path posts, wall lanterns and dark porches.
    if(i%4!==2){
     const tall=Boolean(town)&&i%4===0,lx=tall?-w*.64:-w*.29,lz=d/2+(tall?1.26:.13),ly=tall?2.61:1.62;
@@ -143,7 +265,12 @@
     outside.push({from:g.localToWorld(new THREE.Vector3(lx,ly-.13,lz)),aim:g.localToWorld(new THREE.Vector3(lx,.08,lz+.92)),power:tall?19:8});
    }
 
-   box(g,foundation,0,.04,d/2+.20,.71,.22,.37);
+   for(let j=0;j<3;j++){
+    const run=d/2+.19+j*.24,[px,pz]=footprint(0,run);
+    const base=(height(px,pz)-g.position.y)/s;
+    const top=Math.max(base+.045,.18-j*.115);
+    box(g,j===0?foundation:mortar,0,(base+top)/2-.036,run,.80+j*.062,top-base+.083,.245);
+   }
    const chimneyX=w*.26,chimneyZ=-d*.19;
    box(g,dark,chimneyX,h+.42,chimneyZ,.28,.82,.29);
    box(g,foundation,chimneyX,h+.83,chimneyZ,.34,.13,.35);
@@ -168,11 +295,55 @@
    if(kind===0){
     // Fence the kitchen garden, not a random side of the house. The
     // opening faces the front path; never leave partial fences on slopes.
-    const fromLocal=(ax,az)=>[x+Math.cos(r)*ax*s+Math.sin(r)*az*s,z-Math.sin(r)*ax*s+Math.cos(r)*az*s];
+    const fromLocal=footprint;
     const c=yardSide*(w*.5+1.55);
     const corners=[[c-.53,-.25],[c+.53,-.25],[c+.53,2.50],[c-.53,2.50]].map(([a,b])=>fromLocal(a,b));
     const enclosure=AlpenbahnEnclosure.build({corners,height,clear:canPlace,gate:{edge:2,center:.5,width:.57},spacing:.80,postHeight:.49,railHeights:[.16,.33]});
     AlpenbahnEnclosure.render({THREE,box,parent:scene,postMaterial:dark,railMaterial:cedar,enclosure});
+    if(enclosure){
+     house.yardPaths.push([c,2.77]);
+     yard(stacks,c,2.47,.37,.53,.077,.06,0x927453,.89);
+     yard(stacks,c+.62,2.72,.34,.09,.68,.09,0x745741);
+     yard(stacks,c+.62,2.72,.61,.17,.13,.06,0xb9a17c);
+    }
+   }
+   if(kind===3){
+    // Chalet balcony: weather-darkened joists carry the neat upper rails.
+    box(g,dark,0,1.59,d*.5+.228,w*.84,.102,.47);
+    for(const a of [-w*.31,0,w*.31])box(g,cedar,a,1.50,d*.5+.19,.072,.118,.41);
+    for(let j=0;j<13;j++)box(g,aging[j%4],(j-6)*w*.063,1.76,d*.5+.438,.057,.27,.043,false);
+    box(g,dark,0,1.91,d*.5+.446,w*.86,.062,.07);
+   }
+   // Give each threshold a distinct use and a real destination, rather
+   // than scattering identical props around the entire village.
+   if(kind===0||kind===3){
+    const a=yardSide*(w*.39),b=d/2+.63;
+    yard(stacks,a,b,.30,.68,.092,.25,0x9b7854);
+    for(const sign of [-1,1])yard(stacks,a+sign*.25,b,.139,.068,.28,.18,0x69543e);
+    yard(stacks,a,b-.104,.44,.68,.076,.055,0x8c6b47);
+    for(const sign of [-1,1])yard(stacks,a+sign*.25,b-.104,.36,.055,.29,.05,0x77583e);
+   }else if(kind===1||kind===4){
+    const a=yardSide*(w*.54+.35),b=d/2+.34;
+    yard(stacks,a,b,.20,.64,.42,.33,0x796248);
+    yard(stacks,a,b,.39,.69,.07,.37,0x9b7955);
+    yard(stacks,a+.18,b-.08,.49,.18,.16,.17,0x747a68);
+   }else{
+    const a=yardSide*(w*.58+.30),b=d*.50+.34;
+    yard(stacks,a,b,.19,.70,.38,.51,0x816043);
+    for(const n of [-.20,.06,.22])yard(stacks,a+n,b,.399,.18,.042,.53,0xa1845f);
+    yard(heaps,a+.17,b+.04,.445,.255,.135,.271,0x686b55,.43);
+   }
+   for(let n=0;n<11;n++){
+    const u=n*2.399+i*.705, radius=2.8+(n%4)*.26;
+    const a=Math.sin(u)*radius,b=Math.cos(u)*radius;
+    if(Math.abs(a)<.77&&b>0||Math.abs(a)<w/2+.15&&Math.abs(b)<d/2+.22)continue;
+    const size=.07+(n%4)*.034;
+    yard(heaps,a,b,size*.29,size,size*.8,size*.97,n%3?0x877b65:0xb1a990,u);
+    if(n%2){
+     const x=a+.12*Math.cos(u),z=b+.12*Math.sin(u);
+     yard(heaps,x,z,.098,.067,.20,.061,n%3?0x778958:0x62784b,u);
+     yard(heaps,x,z,.21,.076,.063,.071,n%3?0xc1a570:0xa2727c,u+.43);
+    }
    }
    for(let row=0;row<3;row++)for(let log=0;log<5-row;log++){
     const lx=-w*.63+(log-.5*(4-row))*.16,lz=-d*.53-.46,y=.09+row*.14;
@@ -198,6 +369,48 @@
     yard(stacks,0,zz,1.19,2.52,.019,.019,0x998365);
     for(const [a,c] of [[-.71,0xe9dbc0],[.02,0xb16858],[.72,0x829397]])yard(stacks,a,zz,.985,.41,.42,.026,c);
    }
+  }
+  // Shared spaces sit at real path destinations between neighbouring homes.
+  // A spring trough and a seat tell a different story than repetitive props.
+  const townGroups=new Map();
+  for(const house of houses)if(house.town){
+   if(!townGroups.has(house.town))townGroups.set(house.town,[]);
+   townGroups.get(house.town).push(house);
+  }
+  for(const [town,group] of townGroups){
+   if(group.length<3)continue;
+   const centroid=group.reduce((p,{g})=>p.add(g.position),new THREE.Vector3()).divideScalar(group.length);
+   const spots=[];
+   for(let j=0;j<20;j++){
+    const a=2.39996*j,r=2+j*.25,x=centroid.x+Math.sin(a)*r,z=centroid.z+Math.cos(a)*r;
+    const steps=[[-1.2,-1],[1.2,-1],[-1.2,1],[1.2,1],[0,0]];
+    const platform=steps.map(([dx,dz])=>height(x+dx,z+dz));
+    const spread=Math.max(...platform)-Math.min(...platform);
+    const clear=steps.every(([dx,dz])=>canPlace(x+dx,z+dz)&&houses.every(h=>
+     Math.hypot(x+dx-h.g.position.x,z+dz-h.g.position.z)>Math.max(h.w,h.d)*h.g.scale.x*.56+.6));
+    if(clear&&spread<.26)spots.push({x,z,y:Math.max(...platform),score:spread*9+r*.11});
+   }
+   if(!spots.length)continue;
+   spots.sort((a,b)=>a.score-b.score);
+   const {x,y,z}=spots[0], plaza=new THREE.Group();
+   plaza.userData.staticArchitecture=true;plaza.position.set(x,y,z);
+   scene.add(plaza);
+   // Masonry basin, interior water, and an inlet perched on a timber post.
+   box(plaza,foundation,-.62,.16,-.28,1.14,.33,.32);
+   box(plaza,foundation,-.62,.27,-.052,1.21,.36,.15);
+   box(plaza,mortar,-.62,.27,-.522,1.24,.36,.15);
+   for(const a of [-1.199,-.041])box(plaza,foundation,a,.27,-.285,.14,.36,.44);
+   box(plaza,lampMetal,-.62,.318,-.285,1.024,.018,.32,false);
+   box(plaza,dark,-.62,.53,-.534,.10,1.06,.105);
+   box(plaza,lampMetal,-.62,.65,-.403,.044,.052,.25);
+   box(plaza,lampMetal,-.62,.61,-.278,.036,.091,.039);
+   for(const a of [.26,1.01])box(plaza,mortar,a,.152,.43,.115,.305,.25);
+   box(plaza,cedar,.63,.338,.43,.99,.075,.29);
+   for(const a of [.28,.98])box(plaza,dark,a,.45,.551,.045,.30,.05);
+   box(plaza,cedar,.63,.56,.58,.98,.109,.05);
+   const closest=group.reduce((a,b)=>a.g.position.distanceToSquared(plaza.position)<b.g.position.distanceToSquared(plaza.position)?a:b);
+   const trail=closest.g.worldToLocal(new THREE.Vector3(x,y,z+.98));
+   closest.yardPaths.push([trail.x,trail.z]);
   }
   // At each lowland lake find a gentle shoreline with wet land ahead and
   // a clear walk back from it, then lay the jetty across the actual waterline.
@@ -232,6 +445,7 @@
   }
   batch(new THREE.BoxGeometry(),snow.collect(mat(0xffffff),{slope:.42}),stacks);
   batch(solidGeo,snow.collect(mat(0xffffff),{amount:.64,slope:.45}),paths,false);
+  batch(solidGeo,snow.collect(mat(0xffffff),{amount:.47,slope:.45}),heaps,false);
   const ducks=[],body=mat(0x9c8d70),wing=mat(0x777566),white=mat(0xdfd5b9),green=mat(0x537360),beak=mat(0xd3a354),ring=mat(0xf0e0b0),eye=mat(0x28362a);
   const duckGeo=new THREE.IcosahedronGeometry(1,1);
   function ellipsoid(g,material,x,y,z,w,h,d){
@@ -293,5 +507,6 @@
    smoke.instanceMatrix.needsUpdate=true;
   }};
  }
- root.AlpenbahnVillage={create};
+ const api={create,buildings};
+ if(typeof module==='object')module.exports=api;else root.AlpenbahnVillage=api;
 })(globalThis);

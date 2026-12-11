@@ -54,11 +54,15 @@
   const names=new Map();
   for(const house of houses){
    const door=point(house,0,house.d/2+.92);
-   if(house.town&&sites.some(s=>s.name===house.town))sites.find(s=>s.name===house.town).endpoints.push(door);
+   const endpoints=[door,...(house.yardPaths??[]).map(([x,z])=>point(house,x,z))];
+   const station=sites.find(s=>s.name===house.town);
+   if(station)station.endpoints.push(...endpoints);
    else{
-    const closest=sites.find(s=>Math.hypot(s.outside.x-door.x,s.outside.z-door.z)<46);
-    if(closest)closest.endpoints.push(door);
-    else if(house.town){if(!names.has(house.town))names.set(house.town,[]);names.get(house.town).push(door);}
+    const closest=sites.filter(s=>Math.hypot(s.outside.x-door.x,s.outside.z-door.z)<46)
+     .sort((a,b)=>Math.hypot(a.outside.x-door.x,a.outside.z-door.z)-Math.hypot(b.outside.x-door.x,b.outside.z-door.z))[0];
+    if(closest)closest.endpoints.push(...endpoints);
+    else if(house.town){if(!names.has(house.town))names.set(house.town,[]);names.get(house.town).push(...endpoints);}
+    else if(endpoints.length>1)sites.push({outside:door,endpoints:endpoints.slice(1)});
    }
   }
   for(const pts of names.values())if(pts.length>1)sites.push({outside:pts[0],endpoints:pts.slice(1)});

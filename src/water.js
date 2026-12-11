@@ -27,6 +27,7 @@
   const surfaces=[],mirror=new THREE.PerspectiveCamera(),clip=new THREE.Plane(new THREE.Vector3(0,1,0),0);
   const target=new THREE.WebGLRenderTarget(384,256,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
   reflection.value=target.texture;
+  const reflectionLights=new Set();
   const aim=new THREE.Vector3(),up=new THREE.Vector3(),view=new THREE.Vector3();
   const bias=new THREE.Matrix4().set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1);
   let live=null,last=-Infinity;
@@ -67,7 +68,7 @@
    return m;
   }
   function register(mesh,lake=null){surfaces.push({mesh,lake});}
-  function capture(renderer,scene,camera,focus,time,mobile,quality,inside){
+  function capture(renderer,scene,camera,focus,time,mobile,quality){
    let score=Infinity,best=null;
    for(const s of surfaces){
     if(!s.lake)continue;
@@ -75,10 +76,9 @@
     if(camera.position.y>y+.3&&dist<1.6&&dist<score){score=dist;best=s;}
    }
    if(!best){if(live)live.mesh.material.userData.reflectHere.value=0;live=null;return;}
-   const pixels=quality?.pixels??850000;
-   const interval=inside?.50:pixels<600000?.34:mobile?.24:.12;
+   const interval=quality?.reflectionInterval??0;
    if(live===best&&time-last<interval)return;
-   const w=pixels<600000?224:mobile?288:384,h=Math.round(w*2/3);
+   const w=Math.round((quality?.reflectionWidth??288)*(mobile?.84:1)),h=Math.round(w*2/3);
    if(target.width!==w||target.height!==h)target.setSize(w,h);
    const y=best.lake.y;
    if(live&&live!==best)live.mesh.material.userData.reflectHere.value=0;
@@ -101,10 +101,11 @@
     const updaters=[];
     // The main frame owns the light's shadow maps. Reflection capture can
     // reuse those maps instead of re-rendering every shadow from below.
-    scene.traverse(o=>{if(o.isLight&&o.shadow){
-     updaters.push([o.shadow,o.shadow.needsUpdate,o.shadow.autoUpdate]);
-     o.shadow.needsUpdate=false;o.shadow.autoUpdate=false;
-    }});
+    if(!reflectionLights.size)scene.traverse(o=>{if(o.isLight&&o.shadow)reflectionLights.add(o.shadow);});
+    for(const settings of reflectionLights){
+     updaters.push([settings,settings.needsUpdate,settings.autoUpdate]);
+     settings.needsUpdate=false;settings.autoUpdate=false;
+    }
     try{
      renderer.setRenderTarget(target);renderer.clear();renderer.render(scene,mirror);
     }finally{for(const [settings,pending,auto] of updaters){settings.needsUpdate=pending;settings.autoUpdate=auto;}}

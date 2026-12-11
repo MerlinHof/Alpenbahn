@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Alpenbahn</title>
-<link rel="stylesheet" href="./styles/main.css?v=19">
+<link rel="stylesheet" href="./styles/main.css?v=20">
 </head>
 <body class="loading"><main id="world" aria-label="Interaktive 3D-Alpenlandschaft"></main>
 <div class="toolbar">
@@ -39,6 +39,7 @@
  </fieldset>
 </div>
 </div>
+<div id="map-dismiss" aria-hidden="true" hidden></div>
 <div id="map-panel">
  <canvas id="minimap" tabindex="0" role="button" aria-expanded="false" aria-label="Streckenkarte öffnen" title="Streckenkarte öffnen"></canvas>
  <button id="map-close" type="button" aria-label="Streckenkarte schließen" hidden>×</button>
@@ -50,7 +51,7 @@
   <img id="steam-mark" width="244" height="100" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNDQiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMjQ0IDEwMCI+CiAgPHRpdGxlPkFscGVuYmFobiBtaXQgRGFtcGZsb2s8L3RpdGxlPgogIDxjaXJjbGUgY3g9IjE4NCIgY3k9IjIxIiByPSIxMyIgZmlsbD0iI2QyYTk3MCIvPgogIDxwYXRoIGZpbGw9IiNhNGFjN2IiIGQ9Ik0wIDc4IDQ2IDM2bDIyIDI0TDExMSAxMWw2MiA2NiAyOS0zNCA0MiAzOXYxOEgweiIvPgogIDxwYXRoIGZpbGw9IiNlYmUxYmQiIGQ9Im05MyAzMSAxOC0yMCAyMSAyMi0xMy0zLTcgNi03LTh6Ii8+CiAgPHBhdGggZmlsbD0iIzdjODk2OSIgZD0ibTAgODUgNDUtMTggMjUgMTQgNDItMTkgMjUgMTggNDItOCA2NSAxMnYxNkgweiIvPgogIDxwYXRoIGZpbGw9IiM2OTc3NWQiIGQ9Im0xNCA4NSA3LTE2IDcgMTZoLTV2NGgtNHYtNHptMTk3IDIgNy0xOSA4IDE5aC02djRoLTR2LTR6Ii8+CiAgPHBhdGggZmlsbD0iI2ViZTRjYyIgZD0ibTE2NSA0Ny0zLTUgNS00IDUgNS0zIDR6bS05LTktNy00IDItNiA3LTIgNiA2LTMgNXptLTE0LTEwLTEwLTItMi01IDYtNSAxMCAxIDQgNS00IDV6Ii8+CiAgPHBhdGggZD0iTTM2IDkwaDE2NiIgc3Ryb2tlPSIjNTE0ZDNjIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik00OCA3OWgxMzYiIHN0cm9rZT0iIzM4M2IzMiIgc3Ryb2tlLXdpZHRoPSIzIi8+CiAgPGcgZmlsbD0iI2E3NGUzZCI+CiAgICA8cmVjdCB4PSI0NSIgeT0iNjUiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxNyIgcng9IjEuNSIvPgogICAgPHJlY3QgeD0iODEiIHk9IjY1IiB3aWR0aD0iMzIiIGhlaWdodD0iMTciIHJ4PSIxLjUiLz4KICA8L2c+CiAgPHBhdGggZD0iTTQ0IDY1aDM0bTIgMGgzNCIgc3Ryb2tlPSIjNzEzZTM2IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZmlsbD0iI2U3ZDZhOSIgZD0iTTQ5IDY4aDZ2NmgtNnptOSAwaDZ2NmgtNnptOSAwaDZ2NmgtNnptMTggMGg2djZoLTZ6bTkgMGg2djZoLTZ6bTkgMGg2djZoLTZ6Ii8+CiAgPHBhdGggZmlsbD0iIzMzNDAzOCIgZD0iTTEyMCA1OWgyM3YyMWgtMjN6bTIzIDdoMzBsNiA0djEwaC0zNnoiLz4KICA8cGF0aCBmaWxsPSIjMjUyZjJiIiBkPSJNMTE3IDYwdi0zbDUtM2gxOWw1IDN2M3ptNDggOCAxLTEzaC0ydi00aDExdjRoLTJsMSAxM3oiLz4KICA8cGF0aCBmaWxsPSIjNTM1OTQ3IiBkPSJNMTUwIDY2di00YTQgNCAwIDAgMSA4IDB2NHoiLz4KICA8cGF0aCBmaWxsPSIjZGNjMjg4IiBkPSJNMTI1IDYyaDExdjhoLTExem01MCA3aDV2NWgtNXoiLz4KICA8cGF0aCBkPSJNMTE5IDgwaDY2IiBzdHJva2U9IiNhZDUxM2QiIHN0cm9rZS13aWR0aD0iMy4xIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8ZyBmaWxsPSIjMzYzODMxIiBzdHJva2U9IiMzMDM3MmUiIHN0cm9rZS13aWR0aD0iMSI+CiAgICA8Y2lyY2xlIGN4PSI1MSIgY3k9Ijg0IiByPSIzLjYiLz48Y2lyY2xlIGN4PSI3MCIgY3k9Ijg0IiByPSIzLjYiLz4KICAgIDxjaXJjbGUgY3g9Ijg3IiBjeT0iODQiIHI9IjMuNiIvPjxjaXJjbGUgY3g9IjEwNiIgY3k9Ijg0IiByPSIzLjYiLz4KICAgIDxjaXJjbGUgY3g9IjEzMCIgY3k9IjgzIiByPSI1LjgiLz48Y2lyY2xlIGN4PSIxNDYiIGN5PSI4MyIgcj0iNS44Ii8+PGNpcmNsZSBjeD0iMTYyIiBjeT0iODMiIHI9IjUuOCIvPjxjaXJjbGUgY3g9IjE3NyIgY3k9Ijg1IiByPSIzLjYiLz4KICA8L2c+CiAgPHBhdGggZD0iTTEyOSA4M2gzMyIgc3Ryb2tlPSIjYzNhNzczIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo=" alt="">
   <h1>Alpenbahn</h1>
   <p id="load-status">Die Fahrt beginnt gleich …</p>
-  <progress id="load-progress" aria-label="Ladefortschritt"></progress>
+  <div class="loading-meter" id="load-meter"><progress id="load-progress" max="100" value="0" aria-label="Ladefortschritt"></progress><span id="load-percent" aria-hidden="true">0 %</span></div>
   <noscript>Zum Mitfahren muss JavaScript aktiviert sein.</noscript>
  </div>
 </section>
@@ -59,14 +60,14 @@
  const jobs = [
   "./vendor/three.min.js",
   "./src/solar.js?v=2",
-  "./src/performance.js?v=4",
+  "./src/performance.js?v=5",
   "./src/graphics.js?v=1",
   "./src/snow-cover.js?v=4",
   "./src/weather.js?v=4",
-  "./src/light.js?v=10",
+  "./src/light.js?v=11",
   "./src/motion.js?v=15",
   "./src/route.js?v=16",
-  "./src/interior.js?v=16",
+  "./src/interior.js?v=17",
   "./src/paper.js?v=2",
   "./src/lamps.js?v=2",
   "./src/terrain.js?v=4",
@@ -77,24 +78,35 @@
   "./src/tunnel.js?v=14",
   "./src/look.js?v=16",
   "./src/gestures.js?v=1",
-  "./src/village.js?v=21",
+  "./src/village.js?v=22",
   "./src/speedometer.js?v=3",
   "./src/running-gear.js?v=3",
   "./src/steam.js?v=9",
   "./src/visit.js?v=1",
-  "./src/backcountry.js?v=7",
-  "./src/paths.js?v=3",
+  "./src/backcountry.js?v=8",
+  "./src/paths.js?v=4",
   "./src/enclosure.js?v=1",
   "./src/surface.js?v=1",
   "./src/glare.js?v=5",
-  "./src/minimap.js?v=5",
+  "./src/minimap.js?v=6",
   "./src/wet-weather.js?v=3",
-  "./src/water.js?v=3",
-  "./src/main.js?v=35"
+  "./src/water.js?v=4",
+  "./src/main.js?v=36"
 ];
  const status=document.getElementById('load-status'), progress=document.getElementById('load-progress');
+ const meter=document.getElementById('load-meter'), percent=document.getElementById('load-percent');
+ window.alpenbahnProgress=(value,label)=>{
+  progress.value=Math.max(progress.value,Math.round(value));
+  percent.textContent=progress.value+' %';
+  if(label&&status.textContent!==label)status.textContent=label;
+ };
+ window.alpenbahnFailed=e=>{
+  console.error(e);meter.hidden=true;status.textContent='Alpenbahn konnte nicht geladen werden. Bitte lade die Seite neu.';
+ };
  let failure;
  window.alpenbahnReady=()=>{
+  window.alpenbahnProgress(100,'Bereit zur Abfahrt');
+
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
    document.body.classList.remove('loading');
    document.getElementById('loading').hidden=true;
@@ -110,18 +122,18 @@
   const error=e=>{failure=e.error??new Error(e.message);};
   window.addEventListener('error',error);
   try{
-   progress.max=jobs.length;progress.value=0;
+   // Start downloads together but execute scripts in dependency order.
+   for(const src of jobs){
+    const link=document.createElement('link');link.rel='preload';link.as='script';link.href=src;document.head.append(link);
+   }
    for(const [i,src] of jobs.entries()){
-    if(i===jobs.length-1){
-     status.textContent='Landschaft und Zug werden aufgebaut …';
-     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    }
+    if(i===jobs.length-1)window.alpenbahnProgress(20,'Strecke wird vermessen …');
+    else window.alpenbahnProgress(i/(jobs.length-1)*20,'Spielmodule werden geladen …');
     await script(src);
     if(failure)throw failure;
-    progress.value=i+1;
    }
   }catch(e){
-   console.error(e);progress.hidden=true;status.textContent='Alpenbahn konnte nicht geladen werden. Bitte lade die Seite neu.';
+   window.alpenbahnFailed(e);
   }finally{window.removeEventListener('error',error);}
  }
  // Let the document finish loading and paint the lightweight screen first.

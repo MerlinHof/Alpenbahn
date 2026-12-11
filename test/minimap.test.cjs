@@ -19,3 +19,13 @@ test('jump resets old dwell or boost and wraps along the train loop',()=>{
  assert.equal(run.state().phase,'stop');
  assert.equal(run.seek(-10).distance,990);
 });
+test('the rounded relief retains map corners and rejects taps outside its footprint',()=>{
+ const {boundary,inside}=require('../src/minimap');
+ assert.ok(inside(.885,.885*.865));
+ assert.ok(!inside(1,1));
+ for(let k=0;k<32;k++){
+  const [x,z]=boundary(k*Math.PI/16);
+  assert.ok(inside(x,z*.865));
+  assert.ok(!inside(x*1.015,z*.865*1.015));
+ }
+});

@@ -92,7 +92,10 @@ void main(){
       sun.intensity*=1-cloud*.90;
       const up=h>-.3,changed=inside!==cabinView||dirty;
       if(changed){
-        const span=inside?11:119;
+        const span=inside?15:quality.sunRange;
+        const standOff=inside?72:Math.max(175,span*1.28);
+        sun.shadow.camera.far=standOff+span*1.45+66;
+        sun.shadow.camera.userData.standOff=standOff;
         Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span});
         sun.shadow.camera.updateProjectionMatrix();
         sun.shadow.bias=inside?-.00010:-.00043;
@@ -112,7 +115,7 @@ void main(){
             .addScaledVector(right,Math.round(x/texel)*texel-x)
             .addScaledVector(upAxis,Math.round(y/texel)*texel-y);
         }
-        sun.position.copy(sunDir).multiplyScalar(175).add(sun.target.position);
+        sun.position.copy(sunDir).multiplyScalar(sun.shadow.camera.userData.standOff??175).add(sun.target.position);
         sun.shadow.needsUpdate=true;
       }
       previousTime=elapsed;sunWasUp=up;

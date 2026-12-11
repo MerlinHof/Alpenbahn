@@ -190,9 +190,11 @@
   place(box,tint,roots,false,125,125);
   const fronds=mat(0xffffff);fronds.side=THREE.DoubleSide;
   place(geometry([-.28,0,0,.24,0,0,.02,1,.05, 0,0,-.26,0,0,.24,.14,.82,0]),fronds,grass,false,155,168);
-  return camera=>{
+  const update=camera=>{
    for(const {mesh,center,reach} of visibility)mesh.visible=camera.distanceToSquared(center)<reach;
   };
+  update.trees=bough;
+  return update;
 
  }
  root.AlpenbahnBackcountry={create};
