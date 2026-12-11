@@ -39,6 +39,18 @@
   };
   const plume=new THREE.InstancedMesh(geometry,material,puffs.length);
   plume.count=0;plume.frustumCulled=false;plume.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  // Stochastic transmission in the shadow map gives dense steam a
+  // translucent shadow without treating every puff as an opaque rock.
+  const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
+  depth.onBeforeCompile=shader=>{
+   shader.vertexShader='attribute float puffAlpha; varying float steamShadow;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>','#include <begin_vertex>\nsteamShadow=puffAlpha;');
+   shader.fragmentShader='varying float steamShadow;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
+    float t=fract(dot(gl_FragCoord.xy,vec2(.75487766,.56984029)));
+    if(t>steamShadow*.47)discard;
+    #include <alphatest_fragment>`);
+  };
+  plume.customDepthMaterial=depth;plume.castShadow=true;
   scene.add(plume);
   const dummy=new THREE.Object3D(),chimney=new THREE.Vector3(),eye=new THREE.Vector3(),tint=new THREE.Color(),order=[];
   let next=0,write=0,serial=0,previousAngle=null,turn=0;

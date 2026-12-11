@@ -56,3 +56,10 @@ test('young puffs are solid white, with a twice-longer life and enough slots at 
  }
  assert.ok(PUFF_CAPACITY>MAX_LIFE/MIN_INTERVAL);
 });
+
+test('both wheel types meet the rail crown and coach phase follows distance',()=>{
+ const {COACH_RADIUS,RAIL_PROFILE,RAIL_Y}=require('../src/running-gear');
+ assert.equal(Math.max(...RAIL_PROFILE.map(p=>p[1])),RAIL_Y+.02);
+ assert.ok(Math.min(...RAIL_PROFILE.map(p=>p[1]))<0);
+ assert.ok(Math.abs(advance(0,COACH_RADIUS*Math.PI/2,COACH_RADIUS)-Math.PI/2)<1e-10);
+});

@@ -83,6 +83,19 @@
    fragmentShader:'varying vec2 pap;void main(){float a=1.-smoothstep(.988,1.026,length(pap));gl_FragColor=vec4(.45,.37,.26,a*.22);}'
   }));
   skirt.rotation.x=-Math.PI/2;skirt.scale.y=.90;skirt.position.y=-.062;scene.add(skirt);
+  const panel=canvas.parentElement,close=panel.querySelector('#map-close');
+  let expanded=false;
+  function show(open){
+   expanded=open;panel.classList.toggle('expanded',open);close.hidden=!open;
+   canvas.setAttribute('aria-expanded',String(open));
+   canvas.setAttribute('aria-label',open?'Streckenkarte. Ziehen zum Drehen, tippen oder Pfeiltasten zum Springen.':'Streckenkarte öffnen');
+   canvas.title=open?'Ziehen zum Drehen · tippen zum Springen':'Streckenkarte öffnen';
+   renderer.setSize(open?460:230,open?410:205,false);
+   dirty=true;
+   if(!open)canvas.focus({preventScroll:true});
+  }
+  close.addEventListener('click',()=>show(false));
+  document.addEventListener('keydown',e=>{if(expanded&&e.key==='Escape'){e.preventDefault();show(false);}},true);
   let az=-.37,pitch=.99,previousTick=-Infinity,selected=-1,last=null,press=null,dirty=true;
   const cast=new THREE.Raycaster(),ndc=new THREE.Vector2(),hit=V(),zero=new THREE.Plane(V(0,1),0);
   function draw(){
@@ -100,29 +113,32 @@
    const dx=e.clientX-press.x,dy=e.clientY-press.y;
    if(!press.moved&&Math.hypot(dx,dy)<4)return;
    press.moved=true;press.x=e.clientX;press.y=e.clientY;
+   if(!expanded)return;
    az-=dx*.018;pitch=THREE.MathUtils.clamp(pitch+dy*.013,.53,1.51);dirty=true;
   });
   canvas.addEventListener('pointerup',e=>{
    if(press?.id!==e.pointerId)return;
    const moved=press.moved;press=null;if(moved)return;
+   if(!expanded){show(true);return;}
    const box=canvas.getBoundingClientRect();
    ndc.set((e.clientX-box.left)/box.width*2-1,1-(e.clientY-box.top)/box.height*2);
    cast.setFromCamera(ndc,camera);
    const p=cast.intersectObject(land,false)[0]?.point??cast.ray.intersectPlane(zero,hit);
-   if(p&&Math.hypot(p.x,p.z/.90)<1.02)jump(nearest(route,centerX+p.x*rx,centerZ+p.z/.90*rz));
+   if(p&&Math.hypot(p.x,p.z/.90)<1.02){jump(nearest(route,centerX+p.x*rx,centerZ+p.z/.90*rz));show(false);}
   });
   for(const name of ['pointercancel','lostpointercapture'])canvas.addEventListener(name,()=>{press=null;});
   canvas.addEventListener('keydown',e=>{
    if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',' '].includes(e.key))return;
    e.preventDefault();e.stopPropagation();
+   if(!expanded){if(e.key==='Enter'||e.key===' ')show(true);return;}
    if(e.key.startsWith('Arrow')){
     const delta=e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1;
     selected=selected<0?(delta<0?stops.length-1:0):(selected+delta+stops.length)%stops.length;
     train.material.color.setHex(0xf3a06a);train.position.copy(project(route[Math.round(stops[selected].at/stops[selected].total*route.length)%route.length],.055));
-    jump(stops[selected].at/stops[selected].total);return;
+    jump(stops[selected].at/stops[selected].total);show(false);return;
    }
    if(selected<0)selected=0;
-   jump(stops[selected].at/stops[selected].total);
+   jump(stops[selected].at/stops[selected].total);show(false);
   });
   return {update(time,p,elevation=30,air={}){
    last=p;

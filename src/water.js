@@ -23,31 +23,90 @@
   return vertices;
  }
  function create(THREE){
-  const sky={value:new THREE.Color()},sun={value:new THREE.Vector3()},light={value:0},elapsed={value:0};
+  const sky={value:new THREE.Color()},elapsed={value:0},reflection={value:null},projection={value:new THREE.Matrix4()};
+  const surfaces=[],mirror=new THREE.PerspectiveCamera(),clip=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+  const target=new THREE.WebGLRenderTarget(384,256,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+  reflection.value=target.texture;
+  const aim=new THREE.Vector3(),up=new THREE.Vector3(),view=new THREE.Vector3();
+  const bias=new THREE.Matrix4().set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1);
+  let live=null,last=-Infinity;
   function material(color){
    const m=new THREE.MeshLambertMaterial({color});
+   const reflectHere={value:0};m.userData.reflectHere=reflectHere;
    m.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{waterSky:sky,waterSun:sun,waterLight:light,waterTime:elapsed});
-    shader.vertexShader='varying vec3 waterWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',
-     'waterWorld=(modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>');
-    shader.fragmentShader='varying vec3 waterWorld; uniform vec3 waterSky,waterSun; uniform float waterLight,waterTime;\n'+shader.fragmentShader
-     .replace('#include <opaque_fragment>',`
+    Object.assign(shader.uniforms,{waterSky:sky,waterTime:elapsed,waterReflection:reflection,
+     waterProject:projection,waterReflectHere:reflectHere});
+    shader.vertexShader='varying vec3 waterWorld; varying vec4 waterUV; uniform mat4 waterProject;\n'+shader.vertexShader.replace('#include <project_vertex>',
+     'waterWorld=(modelMatrix*vec4(transformed,1.)).xyz; waterUV=waterProject*vec4(waterWorld,1.);\n#include <project_vertex>');
+    shader.fragmentShader=`varying vec3 waterWorld; varying vec4 waterUV; uniform vec3 waterSky;
+     uniform float waterTime,waterReflectHere; uniform sampler2D waterReflection;
+     float abWaveHash(vec2 q){
+      vec3 p=fract(vec3(q.xyx)*.1031);p+=dot(p,p.yzx+31.7);return fract((p.x+p.y)*p.z);
+     }
+     float abWave(vec2 q){
+      vec2 i=floor(q),p=fract(q);p=p*p*(3.-2.*p);
+      return mix(mix(abWaveHash(i),abWaveHash(i+vec2(1.,0.)),p.x),
+        mix(abWaveHash(i+vec2(0.,1.)),abWaveHash(i+1.),p.x),p.y);
+     }
+    `+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec2 p=waterWorld.xz;
-      float w1=sin(dot(p,vec2(.71,.34))+waterTime*1.35);
-      float w2=sin(dot(p,vec2(-.37,.96))-waterTime*.84);
-      float w3=sin(dot(p,vec2(1.70,-.47))+waterTime*1.86);
-      vec3 n=normalize(vec3(.027*w1-.022*w2,1.,.026*w2+.016*w3));
+      vec2 a=p*vec2(.13,.25)+vec2(waterTime*.27,-waterTime*.11);
+      vec2 b=p*vec2(.34,.18)+vec2(-waterTime*.18,waterTime*.13);
+      vec2 rip=vec2(abWave(a+abWave(b)*1.3),abWave(b+abWave(a+41.)*1.1))-.5;
       vec3 v=normalize(cameraPosition-waterWorld);
-      vec3 reflected=reflect(-v,n);
-      float graze=pow(1.-clamp(dot(n,v),0.,1.),3.);
-      vec3 reflection=waterSky*mix(.68,1.10,smoothstep(0.,.75,reflected.y));
-      float sheen=pow(max(0.,dot(reflected,waterSun)),58.)*.37+pow(max(0.,dot(reflected,waterSun)),270.)*.44;
-      outgoingLight=mix(outgoingLight*.87,reflection,.19+.42*graze)+waterLight*sheen*vec3(1.,.84,.63);
+      float graze=pow(1.-clamp(v.y,0.,1.),3.);
+      vec2 uv=waterUV.xy/max(.001,waterUV.w)+rip*.016;
+      float border=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
+      float available=waterReflectHere*smoothstep(.005,.055,border)*step(.001,waterUV.w);
+      vec3 nearby=texture2D(waterReflection,uv).rgb*.46+
+       (texture2D(waterReflection,uv+vec2(.004,.003)).rgb+texture2D(waterReflection,uv-vec2(.004,.003)).rgb)*.27;
+      vec3 surface=mix(outgoingLight,waterSky,.075+.10*graze);
+      outgoingLight=mix(surface,nearby,available*(.12+.37*graze));
       #include <opaque_fragment>`);
    };
    return m;
   }
-  return {material,update(time,color,dir,power){elapsed.value=time;sky.value.copy(color);sun.value.copy(dir);light.value=power;}};
+  function register(mesh,lake=null){surfaces.push({mesh,lake});}
+  function capture(renderer,scene,camera,focus,time,mobile){
+   let score=Infinity,best=null;
+   for(const s of surfaces){
+    if(!s.lake)continue;
+    const {x,y,z,rx,rz}=s.lake,dist=Math.hypot((focus.x-x)/(rx+62),(focus.z-z)/(rz+62));
+    if(camera.position.y>y+.3&&dist<1.6&&dist<score){score=dist;best=s;}
+   }
+   if(!best){if(live)live.mesh.material.userData.reflectHere.value=0;live=null;return;}
+   if(live===best&&time-last<(mobile?.145:.08))return;
+   const y=best.lake.y;
+   if(live&&live!==best)live.mesh.material.userData.reflectHere.value=0;
+   live=best;last=time;
+   camera.getWorldDirection(view);up.set(0,1,0).applyQuaternion(camera.quaternion);
+   mirror.position.copy(camera.position);mirror.position.y=2*y-mirror.position.y;
+   aim.copy(mirror.position).add(view.setY(-view.y));mirror.up.copy(up.setY(-up.y));mirror.lookAt(aim);
+   mirror.projectionMatrix.copy(camera.projectionMatrix);mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
+   mirror.updateMatrixWorld(true);
+   projection.value.copy(bias).multiply(mirror.projectionMatrix).multiply(mirror.matrixWorldInverse);
+   clip.constant=-y+.025;
+   const oldTarget=renderer.getRenderTarget(),planes=renderer.clippingPlanes,tone=renderer.toneMapping,
+    shadow=renderer.shadowMap.enabled,shadowPending=renderer.shadowMap.needsUpdate;
+   const visible=surfaces.map(s=>s.mesh.visible);
+   const skyDome=scene.userData.skyDome;
+   if(skyDome)skyDome.position.copy(mirror.position);
+   try{
+    for(const s of surfaces)s.mesh.visible=false;
+    renderer.clippingPlanes=[clip];renderer.toneMapping=THREE.NoToneMapping;
+    const updaters=[];scene.traverse(o=>{if(o.isLight&&o.shadow){updaters.push([o.shadow,o.shadow.needsUpdate,o.shadow.autoUpdate]);o.shadow.needsUpdate=false;o.shadow.autoUpdate=false;}});
+    try{
+     renderer.setRenderTarget(target);renderer.clear();renderer.render(scene,mirror);
+    }finally{for(const [settings,pending,auto] of updaters){settings.needsUpdate=pending;settings.autoUpdate=auto;}}
+    live.mesh.material.userData.reflectHere.value=1;
+   }finally{
+    surfaces.forEach((s,i)=>s.mesh.visible=visible[i]);
+    if(skyDome)skyDome.position.copy(camera.position);
+    renderer.setRenderTarget(oldTarget);renderer.clippingPlanes=planes;renderer.toneMapping=tone;
+    renderer.shadowMap.enabled=shadow;renderer.shadowMap.needsUpdate=shadowPending;
+   }
+  }
+  return {material,register,capture,update(time,color){elapsed.value=time;sky.value.copy(color);}};
  }
  const api={ribbon,create};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnWater=api;

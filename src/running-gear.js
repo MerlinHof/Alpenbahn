@@ -1,6 +1,9 @@
 (function(root){
  'use strict';
  const TAU=2*Math.PI, RADIUS=.46, PILOT_RADIUS=.245, RAIL_Y=.073, THROW=.14, AXLE_Y=RAIL_Y+RADIUS, ROD=.97;
+ const COACH_RADIUS=.235;
+ const RAIL_PROFILE=[[-.045,.093,0],[.045,.093,1],[.045,.066,2],[.019,.063,1],[.019,.004,2],[.061,-.005,3],
+ [ .061,-.028,3],[-.061,-.028,3],[-.061,-.005,2],[-.019,.004,1],[-.019,.063,2],[-.045,.066,1]];
  const AXLES=[-1.42,-.39,.64], PISTON_Y=.56;
  function advance(angle,distance,radius=RADIUS){
   // Vehicle forward is +Z. Positive X rotation moves the bottom tread
@@ -75,6 +78,6 @@
    return angle;
   };
  }
- const api={create,advance,linkage,TAU,RADIUS,PILOT_RADIUS,ROD,PISTON_Y};
+ const api={COACH_RADIUS,RAIL_PROFILE,RAIL_Y,create,advance,linkage,TAU,RADIUS,PILOT_RADIUS,ROD,PISTON_Y};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnGear=api;
 })(globalThis);

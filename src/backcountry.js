@@ -40,7 +40,7 @@
   // rock fields higher up, with larger clumps and small local variation.
   for(let tz=extent.front+24;tz<extent.back;tz+=48)for(let tx=extent.left+24;tx<extent.right;tx+=48){
    const zone=Math.max(.08,Math.min(.78,.32+.30*Math.sin(tx*.012+tz*.013)*Math.sin(tz*.019)+.16*Math.cos((tx-tz)*.006)));
-   for(let i=0;i<(mobile?8:12);i++)props(tx+(rand()-.5)*47,tz+(rand()-.5)*47,zone);
+   for(let i=0;i<(mobile?10:17);i++)props(tx+(rand()-.5)*47,tz+(rand()-.5)*47,zone);
   }
   // Rocky lake bays, mixed young woodland, reeds and boulders on the river banks.
   for(const lake of lakes)for(let i=0;i<(lake.alpine?320:76);i++){
@@ -66,7 +66,7 @@
    [-1065,441],[-778,319],[-446,-370],[-171,-360],[59,-291],[485,-240],[719,-175],[1031,-195]];
   for(const [index,[cx,cz]] of upland.entries()){
    const dominant=petals[index%petals.length],scale=19+(index%5)*7.5;
-   for(let j=0;j<(mobile?96:175);j++){
+   for(let j=0;j<(mobile?112:206);j++){
     const angle=a(),r=Math.sqrt(rand())*scale,x=cx+Math.cos(angle)*r,z=cz+Math.sin(angle)*r*.67,y=dry(x,z,2.4);
     if(y===null)continue;
     if(index%5===3||y>38){
@@ -159,7 +159,7 @@
    const p=route[i],k=route[(i+2)%route.length],t=Math.atan2(k.x-p.x,k.z-p.z);
    const sin=Math.sin(t),cos=Math.cos(t),side=rand()<.5?-1:1,offset=8.5+rand()*12;
    const palette=choice(beltColors),span=3+rand()*13;
-   for(let j=0;j<(mobile?30:59);j++){
+   for(let j=0;j<(mobile?35:69);j++){
     const u=(rand()-.5)*span,v=side*(offset+(rand()-.5)*6.8);
     const x=p.x+u*sin+v*cos,z=p.z+u*cos-v*sin,y=dry(x,z,1.42);
     if(y===null||y>46)continue;

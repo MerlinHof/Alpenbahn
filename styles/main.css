@@ -57,7 +57,11 @@ canvas.house-target{cursor:pointer}
 #weather-button{justify-content:center;min-width:36px;padding:0 7px}
 @media (pointer:coarse),(max-width:490px){#weather-button{min-width:44px}}
 
-#minimap{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 53px);left:max(12px,env(safe-area-inset-left));width:clamp(122px,16vw,196px);height:auto;aspect-ratio:230/205;filter:drop-shadow(0 4px 5px #15251c50);cursor:grab;touch-action:none}
-#minimap:focus-visible{outline:2px solid #c7683c;outline-offset:3px}
-.loading #minimap{visibility:hidden}
-#minimap[hidden]{display:none}
+#map-panel{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 53px);left:max(12px,env(safe-area-inset-left));width:clamp(122px,16vw,196px);z-index:2}
+#map-panel.expanded{width:min(52vw,62vh,600px);left:50%;top:50%;transform:translate(-50%,-50%);border-radius:29px;background:#1a2c2269;box-shadow:0 12px 45px #101c1895;backdrop-filter:blur(8px)}
+#minimap{width:100%;height:auto;aspect-ratio:230/205;filter:drop-shadow(0 4px 5px #15251c50);cursor:zoom-in;touch-action:none}
+.expanded #minimap{cursor:grab}
+#minimap:focus-visible,#map-close:focus-visible{outline:2px solid #c7683c;outline-offset:3px}
+#map-close{position:absolute;top:10px;right:10px;width:34px;height:34px;border:1px solid #fff8;border-radius:50%;background:var(--paper);color:var(--ink);font:20px/1 system-ui;cursor:pointer}
+.loading #map-panel{visibility:hidden}
+#minimap[hidden],#map-close[hidden]{display:none}

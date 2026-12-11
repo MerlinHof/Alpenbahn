@@ -15,7 +15,7 @@ Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/Me
 | Ziehen / mit einem Finger wischen | Um den Zug drehen |
 | Rechts-, Mittel- oder Umschalt-Ziehen | Bildausschnitt verschieben, weiterhin dem Zug folgen |
 | Scrollen / mit zwei Fingern zoomen | Abstand zum Zug ändern |
-| Reliefkarte ziehen oder antippen | Drehen oder zur nächstgelegenen Stelle am Gleis springen |
+| Reliefkarte antippen | Karte öffnen, dann ziehen zum Drehen oder tippen zum Springen |
 | Auf die Uhr klicken oder tippen | Eine Spielstunde vorspulen |
 | Wettersymbol anklicken | Wetter sofort wechseln; danach läuft der natürliche Wetterwechsel weiter |
 | Tacho gedrückt halten | Bis zu 250 km/h ohne Stationshalte; loslassen für Normalbetrieb |

@@ -50,7 +50,7 @@ void main(){
  gl_FragColor=vec4(mix(c,veilColor,veil),1.);
  #include <colorspace_fragment>
 }`}));
-    scene.add(sky);
+    scene.add(sky);scene.userData.skyDome=sky;
     const color=x=>new THREE.Color(x), nightLow=color(0x253550), dayLow=color(0xdfdfc5), twilightLow=color(0xef8466);
     const nightHigh=color(0x0d152b),dayHigh=color(0x789fb5),twilightHigh=color(0x536d9c);
     const nightAmb=color(0x92a6d9), dayAmb=color(0xfff4db), duskAmb=color(0xf6c1a8), groundNight=color(0x384867), groundDay=color(0x73917d);
@@ -124,9 +124,9 @@ void main(){
       moon.intensity=.36*(1-day)*(1-cloud*.68);
       scene.fog.color.copy(uniforms.low.value).lerp(fogDay,day*.72);
       scene.fog.color.lerp(fogTint,haze*.72);
-      const thick=smooth(.52,.98,haze);
-      scene.fog.density=.00215+.0009*(1-day)+cloud*.00066+haze*.006+thick*.016;
-      uniforms.veil.value=thick;
+      const thick=smooth(.52,.98,haze), precipitation=Math.max(air?.rain??0,air?.snow??0);
+      scene.fog.density=.00215+.0009*(1-day)+cloud*.00066+haze*.006+thick*.016+precipitation*.0043;
+      uniforms.veil.value=Math.max(thick,precipitation*.33);
       uniforms.veilColor.value.copy(scene.fog.color);
       sky.position.copy(camera.position);
       const minute=Math.floor(hour*60);
