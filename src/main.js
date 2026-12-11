@@ -26,6 +26,7 @@ const scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0xacc2bc,.00215);
 const camera=new THREE.PerspectiveCamera(42,1,.28,1750);
 const lighting=AlpenbahnLight.create(THREE,scene,camera,quality,renderer.capabilities.maxTextureSize);
+const weather=AlpenbahnWeather.create(THREE,scene,camera,quality,q('weather-button'));
 const {waypoints,stations,lakes,lakeDistance,world:extent,streams}=AlpenbahnRoute;
 const {MAX_EARTHWORK}=AlpenbahnAlignment;
 const terrain=AlpenbahnTerrain;
@@ -35,6 +36,7 @@ const length=track.getLength(),samples=Math.ceil(length/.84);
 const route=Array.from({length:samples},(_,i)=>track.getPointAt(i/samples));
 const tunnel=AlpenbahnTunnel.create(THREE,track,length,AlpenbahnRoute.tunnels,terrain);
 const aperture=AlpenbahnAperture.create(THREE);
+const glare=AlpenbahnGlare.create(THREE,scene,camera);
 // Index track segments. Interpolating height across each segment keeps the
 // clearance profile continuous, including where grade changes.
 const corridor=new Map(),cell=10,key=(x,z)=>x*65536+z;
@@ -254,7 +256,7 @@ for(let i=0;i<route.length;i+=2){
 chunked(boxGeo,mat(0xffffff),supports);
 for(const pieces of [woodDeck,woodRails,woodPiers])chunked(boxGeo,timber,pieces);
 tunnel.build(scene,geometry,mat,box,loc);
-const village=AlpenbahnVillage.create({THREE,scene,height,terrain,lakes,dtrack,platformSite,stops,length,loc,mat,box,geometry,batch,registerHouse:aperture.registerHouse});
+const village=AlpenbahnVillage.create({THREE,scene,height,terrain,lakes,dtrack,platformSite,stops,length,loc,mat,box,geometry,batch,registerHouse:aperture.registerHouse,registerGlare:glare.add});
 const nearHouse=(x,z)=>village.houses.some(({g})=>(g.position.x-x)**2+(g.position.z-z)**2<27);
 const trees=[], larches=[], birches=[], trunks=[], treeColors=[0x304a30,0x3e5936,0x405636,0x485c3a,0x314934,0x4c6039];
 const groves=[[-28,48,16,10,65],[-63,15,12,24,68],[-15,-47,30,11,113],[61,12,10,26,73],[59,-33,17,14,57],[-76,-41,18,26,88],[86,-47,18,16,58],[-9,9,13,9,29],[25,3,9,12,30],[-102,-64,28,21,75],[101,-31,20,19,69],[-55,83,27,21,75],[39,80,31,20,81],[-112,69,24,28,87],[91,64,15,26,54],[141,63,38,19,100],[211,2,24,44,86],[194,-108,20,35,110],[90,-164,37,18,115],[14,-196,27,42,110],[-120,-282,29,28,95],[-155,-181,30,40,107],[-190,-81,34,32,90],[-118,-34,22,32,76],[-31,-250,24,22,70],[-17,-312,39,22,66],[253,-123,32,31,86]];
@@ -527,6 +529,10 @@ for(const [i,{w,d,windows}] of stock.entries()){
  if(i<stock.length-1)box(car,sill,0,.35,-end-.16,.31,.16,.51,false);
 }
 const interior=AlpenbahnInterior.create(THREE,box,mat,vehicles,scene,shadowBudget>0);
+for(let car=0;car<vehicles.length;car++){
+ const band=AlpenbahnInterior.lightBand;
+ for(const z of [-.85,0,.85])glare.add(vehicles[car],[0,car===0?1.905:band.y-.051,z+(car===0?-1.49:0)],null,0xffdca2,'strip');
+}
 for(const vehicle of vehicles)weldVehicle(vehicle);
 const drawSteam=AlpenbahnSteam.create(THREE,scene,tunnel);
 let view=0,room=null;const seatLook=AlpenbahnLook.create();
@@ -649,6 +655,11 @@ function lamp(parent,color,power,range,angle,position,target,resolution=0,penumb
 }
 const lamps=[];
 for(const side of [-1,1]){
+ const front=stock[0].d/2,back=-stock.at(-1).d/2;
+ glare.add(vehicles[0],[side*.57,1.004,front+.132],[side*.61,.91,front+4],0xffe6be,'head');
+ glare.add(vehicles.at(-1),[side*.57,.76,back-.08],[side*.57,.67,back-3],0xff5238,'tail');
+}
+for(const side of [-1,1]){
  lamps.push(lamp(vehicles[0],0xffe5b7,415,39,.154,[side*.57,1.004,stock[0].d/2+.12],[side*1.8,-1.2,17],quality.headSize,.44));
  lamps.push(lamp(vehicles.at(-1),0xff291b,2.9,3.7,.35,[side*.57,.76,-stock.at(-1).d/2-.06],[side*.65,-.2,-4.8]));
 }
@@ -657,6 +668,7 @@ const lampPost=mat(0x4c554d), lampBulb=mat(0xffe4a4);
 const downlightTrim=new THREE.CylinderGeometry(.123,.101,.047,10);
 const downlightGlass=new THREE.CylinderGeometry(.077,.085,.028,10);
 function platformLamp(bank,parent,{power=51,distance=13,angle=.83,position,target,penumbra=.59}){
+ glare.add(parent,position,target,0xffd995,'platform');
  bank.push({power,distance,angle,penumbra,position:parent.localToWorld(V(...position)),target:parent.localToWorld(V(...target))});
 }
 function ceilingLights(bank,parent,x,y,span,slope,side){
@@ -751,14 +763,16 @@ const connectedPaths=AlpenbahnPaths.create({THREE,stops,loc,length,houses:villag
  geometry,mat,scene});
 batchArchitecture();
 head.emissive.setHex(0xffdfac);tail.emissive.setHex(0xff3020);lampBulb.emissive.setHex(0xffca7d);
-const lightFade=AlpenbahnLamps.fade(AlpenbahnSolar.clockAt(0));
+const {ambient:ambientBrightness,fade:fadeLamps}=AlpenbahnLamps;
+const firstLight=ambientBrightness(AlpenbahnSolar.solarAt(AlpenbahnSolar.clockAt(0)).elevation);
+const lightFade=fadeLamps(firstLight),trainFade=fadeLamps(firstLight);
 let lit=-1,headWasOn=false,speed=0;
 let refreshHead=perf.cadence(quality.headInterval);
 const headlights=lamps.filter(({light})=>light.parent===vehicles[0]);
 function applyGraphics(name){
  quality=perf.profile(name);
  const limit=renderer.capabilities.maxTextureSize;
- lighting.configure(quality);interior.configure(quality,limit);
+ lighting.configure(quality);weather.configure(quality);interior.configure(quality,limit);
  for(const {light} of headlights)if(light.castShadow)perf.sizeShadow(light.shadow,quality.headSize,limit);
  refreshHead=perf.cadence(quality.headInterval);headWasOn=false;
  document.body.dataset.graphics=name;resize();
@@ -771,24 +785,31 @@ function render(elapsed){
  const solarTime=elapsed+timeOffset;
  const cabin=interior.views[view];
  const focus=room?camera.position:cabin?shadowFocus.copy(vehicles[cabin.car].position).setY(vehicles[cabin.car].position.y+1):guide;
- const sunAngle=lighting.update(solarTime,focus,Boolean(cabin||room));
- const power=lightFade(AlpenbahnSolar.clockAt(solarTime),elapsed);
+ const inTunnel=tunnel.inside(vehicles[0].position);
+ const air=weather.update(elapsed,inTunnel?'tunnel':Boolean(cabin||room));
+ const sunAngle=lighting.update(solarTime,focus,Boolean(cabin||room),air);
+ const ambient=ambientBrightness(sunAngle,air);
+ const power=lightFade(ambient,elapsed);
+ const trainPower=trainFade(inTunnel?0:ambient,elapsed);
  if(power!==lit){
-  head.emissiveIntensity=power*1.6;tail.emissiveIntensity=power*.59;lampBulb.emissiveIntensity=.33+power*.77;
-  interior.night(power);
-  for(const lamp of lamps)lamp.light.intensity=lamp.power*power;
+  lampBulb.emissiveIntensity=power*1.1;
   lit=power;
  }
- const beam=Math.max(power,.75*tunnel.approaching(vehicles[0].position));
+ tail.emissiveIntensity=trainPower*.72;
+ interior.night(trainPower);
+ for(const lamp of lamps)lamp.light.intensity=lamp.power*trainPower;
+ const beam=Math.max(trainPower,.85*tunnel.approaching(vehicles[0].position));
  const headOn=beam>0,updateHead=headOn&&refreshHead(elapsed,!headWasOn);
  for(const {light,power:peak} of headlights){
   light.intensity=peak*beam;
   if(updateHead)light.shadow.needsUpdate=true;
  }
+ head.emissiveIntensity=beam*2.35;
  headWasOn=headOn;
+ glare.update(power,trainPower,beam,air,mobile);
 
- aperture.update(vehicles,power,camera.position,guide);
- interior.illuminate(cabin,power,elapsed);
+ aperture.update(vehicles,power,camera.position,guide,trainPower);
+ interior.illuminate(cabin,trainPower,elapsed);
  if(updateScenery(elapsed)){
   updateBackcountry(camera.position);
   breeze(elapsed);

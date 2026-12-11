@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- function create({THREE,scene,height,terrain,lakes,dtrack,platformSite,stops,length,loc,mat,box,geometry,batch,registerHouse}){
+ function create({THREE,scene,height,terrain,lakes,dtrack,platformSite,stops,length,loc,mat,box,geometry,batch,registerHouse,registerGlare}){
   const cream=mat(0xcdb795),cedar=mat(0x886047),dark=mat(0x634638),trim=mat(0xe4c895);
   const tiles=[mat(0x985442),mat(0x6d6453),mat(0x8e6e4c)], foundation=mat(0x948975), lampShade=mat(0xe4c893), shutter=mat(0x637656);
   const homes=[
@@ -97,6 +97,7 @@
    box(g,dark,0,lampY+.12,0,.038,.15,.037);
    box(g,lampShade,0,lampY,0,.195,.133,.188,false);
    registerHouse(g,{w,d,lampY,centers,bottom,top,half});
+   registerGlare?.(g,[0,lampY-.069,0],null,0xffc88e,'house');
    const roofDX=w*.55,pitch=kind===2?.29:kind===1?.59:.45;
    for(const e of [-1,1]){
     const panel=box(g,roof,e*roofDX*.51,h+roofDX*.51*Math.tan(pitch),0,roofDX*1.18,.12,d+.42);panel.rotation.z=-e*pitch;
@@ -136,6 +137,7 @@
     else box(g,lampMetal,lx,ly+.07,lz-.078,.045,.045,.225);
     box(g,lampMetal,lx,ly+.12,lz,.224,.068,.207);
     box(g,lampGlass,lx,ly,lz,.125,.178,.117,false);
+    registerGlare?.(g,[lx,ly-.055,lz+.061],null,0xffce8b,'house');
     box(g,lampMetal,lx,ly-.102,lz,.143,.032,.136);
     outside.push({from:g.localToWorld(new THREE.Vector3(lx,ly-.13,lz)),aim:g.localToWorld(new THREE.Vector3(lx,.08,lz+.92)),power:tall?19:8});
    }

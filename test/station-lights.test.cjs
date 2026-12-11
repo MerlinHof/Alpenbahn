@@ -10,11 +10,14 @@ test('station lights remain present with the train absent and both before and af
  const material=aperture.enable(new THREE.MeshLambertMaterial());
  const shader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader,fragmentShader:THREE.ShaderLib.lambert.fragmentShader};
  material.onBeforeCompile(shader);
- const {stationCenters,stationLamps}=shader.uniforms;
+ const {stationCenters,stationLamps,placePower,cabinPower}=shader.uniforms;
  assert.deepEqual(stationCenters.value.slice(0,2).map(p=>p.w),[5,5]);
  const initial=stationLamps.value.map(p=>p.toArray());
  const camera=new THREE.Vector3(780,20,450),train=new THREE.Vector3(-420,9,-500);
- aperture.update([],1,camera,train);aperture.update([],0,train,camera);
+ aperture.update([],1,camera,train,0);
+ assert.equal(placePower.value,1);assert.equal(cabinPower.value,0);
+ aperture.update([],0,train,camera,1);
+ assert.equal(placePower.value,0);assert.equal(cabinPower.value,1);
  assert.deepEqual(stationLamps.value.map(p=>p.toArray()),initial);
  assert.ok(initial[0][3]>0&&initial[9][3]>0);
 });

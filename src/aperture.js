@@ -3,7 +3,7 @@
  function create(THREE){
   const {stock,lightBand,sill,lintel}=root.AlpenbahnInterior;
   const gl=n=>n.toFixed(5);
-  const frames=Array.from({length:5},()=>new THREE.Matrix4()),power={value:0};
+  const frames=Array.from({length:5},()=>new THREE.Matrix4()),power={value:0},placePower={value:0};
   const frameUniform={value:frames};
   const boundsMin=new THREE.Vector3(),boundsMax=new THREE.Vector3();
   const low={value:boundsMin},high={value:boundsMax};
@@ -57,7 +57,7 @@
    const old=material.onBeforeCompile,key=material.customProgramCacheKey.bind(material)();
    material.onBeforeCompile=shader=>{
     old.call(material,shader);
-    shader.uniforms.cabinFrames=frameUniform;shader.uniforms.cabinPower=power;
+    shader.uniforms.cabinFrames=frameUniform;shader.uniforms.cabinPower=power;shader.uniforms.placePower=placePower;
     shader.uniforms.cabinMin=low;shader.uniforms.cabinMax=high;
     Object.assign(shader.uniforms,{roomFrames,roomShape,roomWindows,roomCount,roomMin,roomMax,stationCenters,stationLamps,stationStyles});
     shader.vertexShader='varying vec3 railWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',`
@@ -71,7 +71,7 @@
     shader.fragmentShader=`
      varying vec3 railWorld;
      uniform mat4 cabinFrames[5];
-     uniform float cabinPower;
+     uniform float cabinPower,placePower;
      uniform vec3 cabinMin,cabinMax;
      uniform mat4 roomFrames[${maxRooms}];
      uniform vec4 roomShape[${maxRooms}], roomWindows[${maxRooms}];
@@ -136,7 +136,7 @@
        reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.61,.29)*cabinPower*mask*facing*rangeFade*4.4/r2;
       }
      }
-     for(int i=0;i<${stationSize};i++){
+     if(placePower>.001)for(int i=0;i<${stationSize};i++){
       vec4 site=stationCenters[i];
       vec2 distanceToSite=railWorld.xz-site.xy;
       if(dot(distanceToSite,distanceToSite)>site.z)continue;
@@ -152,10 +152,10 @@
        float cone=smoothstep(style.w,mix(style.w,1.,.51),dot(-direction,style.xyz));
        float facing=max(0.,dot(normal,mat3(viewMatrix)*direction));
        float falloff=1.-smoothstep(.48,1.,r2/(range*range));
-       reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.69,.38)*cone*facing*falloff*lamp.w/(3.8*r2);
+       reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.69,.38)*placePower*cone*facing*falloff*lamp.w/(3.8*r2);
       }
      }
-     if(cabinPower>.001&&all(greaterThan(railWorld,roomMin))&&all(lessThan(railWorld,roomMax))){
+     if(placePower>.001&&all(greaterThan(railWorld,roomMin))&&all(lessThan(railWorld,roomMax))){
       for(int room=0;room<${maxRooms};room++){
        if(room>=roomCount)break;
        mat4 f=roomFrames[room];
@@ -169,7 +169,7 @@
        float r2=max(.25,dot(delta,delta));
        vec3 worldDir=vec3(dot(f[0].xyz,delta),dot(f[1].xyz,delta),dot(f[2].xyz,delta));
        float facing=max(0.0,dot(normal,normalize(mat3(viewMatrix)*worldDir)));
-       reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.61,.29)*cabinPower*mask*facing*(1.-smoothstep(20.,59.,r2))*6.0/r2;
+       reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.61,.29)*placePower*mask*facing*(1.-smoothstep(20.,59.,r2))*6.0/r2;
       }
      }
     `);
@@ -177,10 +177,10 @@
    material.customProgramCacheKey=()=>key+':window-transport';
    return material;
   }
-  return {enable,registerHouse,registerStation,update(cars,level,camera,focus){
-   power.value=level;
-   if(level<=0)return;
-   updateHouses(camera,focus);
+  return {enable,registerHouse,registerStation,update(cars,level,camera,focus,trainLevel=level){
+   power.value=trainLevel;placePower.value=level;
+   if(level>0)updateHouses(camera,focus);
+   if(trainLevel<=0)return;
    boundsMin.set(Infinity,Infinity,Infinity);boundsMax.set(-Infinity,-Infinity,-Infinity);
    cars.forEach((car,i)=>{
     if(i===0)return;

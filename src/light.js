@@ -10,16 +10,28 @@
     Object.assign(sun.shadow.camera,{left:-119,right:119,top:119,bottom:-119,near:3,far:410});
     sun.shadow.bias=-.00043;sun.shadow.normalBias=.10;sun.shadow.radius=.65;
     scene.add(ambient,sun,sun.target,moon);
-    const uniforms={low:{value:new THREE.Color()},high:{value:new THREE.Color()},tint:{value:new THREE.Color()},sun:{value:sunDir},night:{value:0},glow:{value:0},disk:{value:0}};
+    const uniforms={low:{value:new THREE.Color()},high:{value:new THREE.Color()},tint:{value:new THREE.Color()},sun:{value:sunDir},night:{value:0},glow:{value:0},disk:{value:0},cloud:{value:0},flow:{value:0}};
     const sky=new THREE.Mesh(new THREE.SphereGeometry(850,32,20),new THREE.ShaderMaterial({
       side:THREE.BackSide,depthWrite:false,uniforms,
       vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:`
-varying vec3 p;uniform vec3 low;uniform vec3 high;uniform vec3 tint;uniform vec3 sun;uniform float night;uniform float glow;uniform float disk;
+varying vec3 p;uniform vec3 low;uniform vec3 high;uniform vec3 tint;uniform vec3 sun;uniform float night;uniform float glow;uniform float disk;uniform float cloud;uniform float flow;
 vec2 hash2(vec2 v){return fract(sin(vec2(dot(v,vec2(147.1,312.7)),dot(v,vec2(269.5,183.3))))*43758.5453);}
+float mist(vec2 v){
+ vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);
+ return mix(mix(hash2(i).x,hash2(i+vec2(1.,0.)).x,f.x),
+            mix(hash2(i+vec2(0.,1.)).x,hash2(i+1.).x,f.x),f.y);
+}
 void main(){
  vec3 n=normalize(p);float g=smoothstep(-.075,.64,n.y);
  vec3 c=mix(low,high,g);
+ if(cloud>.001){
+  vec2 uv=n.xz*(2.5/max(.22,n.y+.29))+vec2(flow,-flow*.38);
+  float mask=mist(uv)*.65+mist(uv*2.7+3.1)*.35;
+  vec3 base=mix(low,high,.39);
+  vec3 cover=mix(base*.78,base*1.14,smoothstep(.22,.82,mask));
+  c=mix(c,cover,cloud*smoothstep(-.10,.19,n.y)*.87);
+ }
  float toward=max(dot(n,sun),0.);
  c+=tint*glow*(.60*pow(toward,12.)+.72*pow(toward,96.));
  c+=tint*disk*3.1*smoothstep(.99980,.99987,toward);
@@ -37,7 +49,7 @@ void main(){
     const nightHigh=color(0x0d152b),dayHigh=color(0x789fb5),twilightHigh=color(0x536d9c);
     const nightAmb=color(0x92a6d9), dayAmb=color(0xfff4db), duskAmb=color(0xf6c1a8), groundNight=color(0x384867), groundDay=color(0x73917d);
     const sunWhite=color(0xffebce), sunRed=color(0xff7041), glowDay=color(0xffe0a4), glowDusk=color(0xff8049);
-    const fogDay=color(0xacc2bc);
+    const fogDay=color(0xacc2bc),grayDay=color(0xa6b5b7),grayNight=color(0x344351),mistAir=color(0x849498),mistNight=color(0x232e3c),weatherSky=color(0xffffff),fogTint=color(0xffffff);
     const smooth=(a,b,x)=>{const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
     let lastMinute=-1,wasNight=false,previousTime=-Infinity,sunWasUp=false,cabinView=false,dirty=true;
     let refresh=AlpenbahnPerformance.cadence(quality.sunInterval);
@@ -46,7 +58,7 @@ void main(){
       quality=preset;refresh=AlpenbahnPerformance.cadence(quality.sunInterval);dirty=true;
     }
     const clock=document.getElementById('clock');
-    function update(elapsed,focus,inside=false){
+    function update(elapsed,focus,inside=false,air){
       const hour=root.AlpenbahnSolar.clockAt(elapsed),p=root.AlpenbahnSolar.solarAt(hour);
       // The valley has a northwest-facing axis: rotate geographic ENU to world coordinates.
       const yaw=2.15,s=Math.sin(yaw),c=Math.cos(yaw);
@@ -60,6 +72,18 @@ void main(){
       uniforms.disk.value=smooth(-1,1,h);
       sun.color.copy(sunWhite).lerp(sunRed,(1-smooth(0,27,h))*.83);
       sun.intensity=2.48*smooth(-.3,15,h);
+      const cloud=air?.cloud||0, haze=air?.fog||0;
+      const isDay=smooth(-10,14,h);
+      weatherSky.copy(grayNight).lerp(grayDay,isDay);
+      fogTint.copy(mistNight).lerp(mistAir,isDay);
+      uniforms.low.value.lerp(weatherSky,Math.min(.94,cloud*.65+haze*.30));
+      uniforms.high.value.lerp(weatherSky,cloud*.81);
+      uniforms.night.value*=1-cloud*.97;
+      uniforms.glow.value*=1-cloud*.91;
+      uniforms.disk.value*=1-cloud;
+      uniforms.cloud.value=cloud;
+      uniforms.flow.value=elapsed*.010;
+      sun.intensity*=1-cloud*.90;
       const up=h>-.3,changed=inside!==cabinView||dirty;
       if(changed){
         const span=inside?11:119;
@@ -89,9 +113,12 @@ void main(){
       ambient.intensity=THREE.MathUtils.lerp(.47,1.07,day);
       ambient.color.copy(nightAmb).lerp(dayAmb,day).lerp(duskAmb,dusk*.28);
       ambient.groundColor.copy(groundNight).lerp(groundDay,day);
-      moon.intensity=.36*(1-day);
+      ambient.color.lerp(weatherSky,cloud*.39);
+      ambient.intensity*=1-cloud*.17;
+      moon.intensity=.36*(1-day)*(1-cloud*.68);
       scene.fog.color.copy(uniforms.low.value).lerp(fogDay,day*.72);
-      scene.fog.density=.00215+.0009*(1-day);
+      scene.fog.color.lerp(fogTint,haze*.72);
+      scene.fog.density=.00215+.0009*(1-day)+cloud*.00066+haze*.0124;
       sky.position.copy(camera.position);
       const minute=Math.floor(hour*60);
       if(minute!==lastMinute){

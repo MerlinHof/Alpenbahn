@@ -1,12 +1,16 @@
 <!doctype html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Alpenbahn</title>
-<link rel="stylesheet" href="./styles/main.css?v=14">
+<link rel="stylesheet" href="./styles/main.css?v=15">
 </head>
 <body class="loading"><main id="world" aria-label="Interaktive 3D-Alpenlandschaft"></main>
 <div class="toolbar">
 <button id="clock-button" type="button" aria-label="Eine Stunde vorspulen" title="+1 Spielstunde">
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><time id="clock">09:00</time>
+</button>
+<button id="weather-button" type="button" aria-label="Wetter wechseln" title="Wetter wechseln">
+ <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path/></svg>
+ <span class="sr-only" data-weather-label aria-live="polite"></span>
 </button>
 <button id="camera-button" type="button" aria-label="Kamera wechseln. Aktuell: Außenansicht" title="Kamera wechseln">
  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7.5h3l1.5-2h6l1.5 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3"/></svg>
@@ -53,21 +57,22 @@
   "./src/solar.js?v=2",
   "./src/performance.js?v=4",
   "./src/graphics.js?v=1",
-  "./src/light.js?v=6",
+  "./src/weather.js?v=1",
+  "./src/light.js?v=7",
   "./src/motion.js?v=13",
   "./src/route.js?v=13",
   "./src/interior.js?v=16",
   "./src/paper.js?v=2",
-  "./src/lamps.js",
+  "./src/lamps.js?v=2",
   "./src/terrain.js?v=3",
   "./src/alignment.js?v=12",
   "./src/wildlife.js?v=6",
   "./src/landscape-detail.js?v=2",
-  "./src/aperture.js?v=11",
+  "./src/aperture.js?v=12",
   "./src/tunnel.js?v=11",
   "./src/look.js?v=14",
   "./src/gestures.js?v=1",
-  "./src/village.js?v=17",
+  "./src/village.js?v=18",
   "./src/speedometer.js?v=3",
   "./src/running-gear.js?v=2",
   "./src/steam.js?v=5",
@@ -76,7 +81,8 @@
   "./src/paths.js?v=2",
   "./src/enclosure.js?v=1",
   "./src/surface.js?v=1",
-  "./src/main.js?v=26"
+  "./src/glare.js?v=1",
+  "./src/main.js?v=27"
 ];
  const status=document.getElementById('load-status'), progress=document.getElementById('load-progress');
  let failure;
