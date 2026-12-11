@@ -1,15 +1,19 @@
 (function(root){
   'use strict';
-  function create(THREE,scene,camera,quality,limit){
+  function create(THREE,scene,camera,quality,limit,dual=true){
     const vector=()=>new THREE.Vector3(), sunDir=vector(),moonDir=vector();
     const ambient=new THREE.HemisphereLight(0xfff4db,0x73917d,1.06);
     const sun=new THREE.DirectionalLight(0xffe9c8,2.4);
+    const distant=new THREE.DirectionalLight(0xffffff,0);
+    distant.shadow.autoUpdate=false;
     const moon=new THREE.DirectionalLight(0xc3d0e7,0);
     sun.target.position.set(0,0,-20);
     sun.castShadow=true;sun.shadow.mapSize.setScalar(quality.sunSize);sun.shadow.autoUpdate=false;
     Object.assign(sun.shadow.camera,{left:-119,right:119,top:119,bottom:-119,near:3,far:410});
     sun.shadow.bias=-.00043;sun.shadow.normalBias=.10;
-    scene.add(ambient,sun,sun.target,moon);
+    scene.add(ambient,sun,sun.target);
+    if(dual)scene.add(distant,distant.target);
+    scene.add(moon);
     const uniforms={low:{value:new THREE.Color()},high:{value:new THREE.Color()},tint:{value:new THREE.Color()},sun:{value:sunDir},moon:{value:moonDir},moonDisk:{value:0},night:{value:0},glow:{value:0},disk:{value:0},cloud:{value:0},flow:{value:0},veil:{value:0},veilColor:{value:new THREE.Color()}};
     const sky=new THREE.Mesh(new THREE.SphereGeometry(850,32,20),new THREE.ShaderMaterial({
       side:THREE.BackSide,depthWrite:false,uniforms,
@@ -85,6 +89,27 @@ void main(){
     let lastMinute=-1,wasNight=false,previousTime=-Infinity,previousRender=-Infinity,sunWasUp=false,cabinView=false,dirty=true;
     let refresh=AlpenbahnPerformance.cadence(quality.sunInterval);
     const right=vector(),upAxis=vector(),worldUp=vector().set(0,1,0);
+    const wideRefresh=AlpenbahnPerformance.cadence(.14);
+    function projection(light,span,size,bias,normalBias){
+      const standOff=Math.max(125,span*1.28);
+      Object.assign(light.shadow.camera,{left:-span,right:span,top:span,bottom:-span,
+       near:2,far:standOff+Math.max(155,span*1.45+66)});
+      light.shadow.camera.userData.standOff=standOff;
+      light.shadow.camera.updateProjectionMatrix();
+      light.shadow.bias=bias;light.shadow.normalBias=normalBias;
+      AlpenbahnPerformance.sizeShadow(light.shadow,size,limit);
+    }
+    function place(light,focus){
+      const map=light.shadow,c=map.camera,texel=2*c.right/map.mapSize.x;
+      if(focus){
+       const x=focus.dot(right),y=focus.dot(upAxis);
+       light.target.position.copy(focus)
+        .addScaledVector(right,Math.round(x/texel)*texel-x)
+        .addScaledVector(upAxis,Math.round(y/texel)*texel-y);
+      }
+      light.position.copy(sunDir).multiplyScalar(c.userData.standOff).add(light.target.position);
+      map.needsUpdate=true;
+    }
     function configure(preset){
       quality=preset;refresh=AlpenbahnPerformance.cadence(quality.sunInterval);dirty=true;
     }
@@ -122,31 +147,20 @@ void main(){
       sun.intensity*=1-cloud*.90;
       const up=h>-.3,changed=inside!==cabinView||dirty;
       if(changed){
-        const span=inside?15:quality.sunRange;
-        const standOff=inside?72:Math.max(175,span*1.28);
-        sun.shadow.camera.far=standOff+span*1.45+66;
-        sun.shadow.camera.userData.standOff=standOff;
-        Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span});
-        sun.shadow.camera.updateProjectionMatrix();
-        sun.shadow.bias=inside?-.00010:-.00043;
-        sun.shadow.normalBias=inside?.010:.10;
-        AlpenbahnPerformance.sizeShadow(sun.shadow,inside?quality.cabinSunSize:quality.sunSize,limit);
+        const p=AlpenbahnShadowDetail.plan(quality,inside);
+        const wide=dual&&p.far>0;
+        distant.castShadow=wide;
+        projection(sun,wide||inside?p.near:quality.sunRange,wide||inside?p.nearSize:quality.sunSize,
+          inside?-.00010:wide?-.00024:-.00043,inside?.010:wide?.034:.10);
+        if(wide)projection(distant,p.far,p.farSize,-.00043,.10);
         cabinView=inside;dirty=false;
       }
-      // Move in whole shadow texels in light space, not half-meter jumps
-      // along world axes. Cadence follows render time, not the skip-hour clock.
-      if(up&&refresh(renderTime,changed||!sunWasUp||Math.abs((elapsed-previousTime)-(renderTime-previousRender))>.4)){
-        if(focus){
-          const texel=2*sun.shadow.camera.right/sun.shadow.mapSize.x;
-          right.crossVectors(worldUp,sunDir).normalize();
-          upAxis.crossVectors(sunDir,right).normalize();
-          const x=focus.dot(right),y=focus.dot(upAxis);
-          sun.target.position.copy(focus)
-            .addScaledVector(right,Math.round(x/texel)*texel-x)
-            .addScaledVector(upAxis,Math.round(y/texel)*texel-y);
-        }
-        sun.position.copy(sunDir).multiplyScalar(sun.shadow.camera.userData.standOff??175).add(sun.target.position);
-        sun.shadow.needsUpdate=true;
+      const force=changed||!sunWasUp||Math.abs((elapsed-previousTime)-(renderTime-previousRender))>.4;
+      if(up){
+       right.crossVectors(worldUp,sunDir).normalize();
+       upAxis.crossVectors(sunDir,right).normalize();
+       if(refresh(renderTime,force))place(sun,focus);
+       if(distant.castShadow&&wideRefresh(renderTime,force))place(distant,focus);
       }
       previousTime=elapsed;previousRender=renderTime;sunWasUp=up;
       ambient.intensity=THREE.MathUtils.lerp(.47,1.07,day);

@@ -43,7 +43,11 @@
     compile.call(this,shader,renderer);
     Object.assign(shader.uniforms,uniforms);
     shader.vertexShader='varying vec3 steamGround;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-     steamGround=(modelMatrix*vec4(transformed,1.)).xyz;
+     vec4 steamPoint=vec4(transformed,1.);
+     #ifdef USE_INSTANCING
+       steamPoint=instanceMatrix*steamPoint;
+     #endif
+     steamGround=(modelMatrix*steamPoint).xyz;
      #include <project_vertex>`);
     shader.fragmentShader=`varying vec3 steamGround;
       uniform vec4 steamClouds[${SHADOW_PUFFS}],steamBounds;
@@ -61,7 +65,8 @@
        float spread=1.-smoothstep(.10,.99,dot(offset,offset)/(puff.w*puff.w));
        density+=spread*steamDensity[i]*smoothstep(.03,.44,ray);
       }
-      outgoingLight-=reflectedLight.directDiffuse*(1.-exp(-density))*.94*clamp(steamAmount*2.,0.,1.);
+      float smokeShade=(1.-exp(-density))*clamp(steamAmount*2.5,0.,1.);
+      outgoingLight-=smokeShade*(reflectedLight.directDiffuse*.92+reflectedLight.indirectDiffuse*.28);
      }
      #include <envmap_fragment>`);
    };
