@@ -7,7 +7,7 @@
  const tarns=[
   {x:-755,z:323,rx:91,rz:47,y:1.55,color:0x659399,phase:.81},
   {x:-1020,z:-180,rx:148,rz:81,y:1.3,color:0x4d8991,phase:4.7},
-  {x:-368,z:-480,rx:94,rz:64,y:3.85,color:0x5c8e91,phase:2.7},
+  {name:'Silberalpsee',x:-368,z:-480,rx:94,rz:64,y:3.85,color:0x5c8e91,phase:2.7},
   {x:480,z:-298,rx:111,rz:54,y:3.45,color:0x5c9199,phase:1.9},
   {name:'Spiegelsee',x:-911,z:40,rx:68,rz:42,y:2.4,color:0x639ca1,phase:2.1}
  ];
@@ -55,6 +55,8 @@
   {name:'Tannenried',point:[-373,375],side:1,width:4.2,style:'shelter'},
   {name:'Waldhöhe',point:[-476,792],side:1,width:4.8,style:'chalet'},
   {name:'Seewind',point:[746,570],side:-1,width:4.2,style:'shelter'},
+  {name:'Silberalpsee',point:[-290,-401],side:-1,width:3.55,style:'shelter'},
+  {name:'Hintergrat',point:[-622,-811],side:-1,width:4.6,style:'chalet'},
   {name:'Spiegelalp',point:[-776,455],side:-1,width:3.5,style:'shelter'},
   {name:'Hochalm',point:[-56,-270],side:-1,width:5.7,style:'chalet'}
  ];

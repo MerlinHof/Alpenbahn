@@ -42,3 +42,9 @@ test('expanded relief preserves the whole map across aspect ratios and azimuths'
   }
  }
 });
+test('dragging the map never changes its projection scale, and opening uses uniform scale',()=>{
+ const {fitRelief,entryTransform}=require('../src/minimap');
+ assert.deepEqual(fitRelief(1.23,0,.53),fitRelief(1.23,1.25,1.51));
+ assert.equal(entryTransform({left:8,top:60,width:120,height:100},
+  {left:20,top:100,width:400,height:300}),'translate(-152px,-140px) scale(0.3)');
+});

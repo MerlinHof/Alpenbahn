@@ -52,11 +52,12 @@ canvas.house-target{cursor:pointer}
 #map-panel.expanded{width:min(99vw,123svh);left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;pointer-events:none}
 #map-dismiss{position:fixed;inset:0;z-index:4;background:#15231812;backdrop-filter:blur(4px);cursor:zoom-out;touch-action:manipulation}
 #map-dismiss[hidden]{display:none}
+@media (prefers-reduced-motion:no-preference){#map-dismiss:not([hidden]){animation:map-veil-in 335ms ease-out both}}
+@keyframes map-veil-in{from{opacity:0}to{opacity:1}}
 body:has(#graphics-panel:not([hidden])) #map-panel:not(.expanded){visibility:hidden;pointer-events:none}
 #minimap{width:100%;height:auto;aspect-ratio:230/205;filter:drop-shadow(0 4px 5px #15251c50);cursor:zoom-in;touch-action:none}
 .expanded #minimap{height:min(97svh,88.3vw);aspect-ratio:auto;cursor:grab;pointer-events:auto;filter:drop-shadow(0 10px 24px #17261d66)}
 .expanded #minimap:active{cursor:grabbing}
-#minimap:focus-visible,#map-close:focus-visible{outline:2px solid #c7683c;outline-offset:3px}
-#map-close{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:5;pointer-events:auto;width:34px;height:34px;border:1px solid #fff8;border-radius:50%;background:var(--paper);color:var(--ink);font:20px/1 system-ui;cursor:pointer}
+#minimap:focus-visible{outline:2px solid #c7683c;outline-offset:3px}
 .loading #map-panel{visibility:hidden}
-#minimap[hidden],#map-close[hidden]{display:none}
+#minimap[hidden]{display:none}

@@ -17,18 +17,20 @@
   return [c*r,s*r];
  }
  function inside(x,z){return Math.abs(x)**6+Math.abs(z/.865)**6<=1.004;}
- function fitRelief(aspect,az,pitch){
-  const c=Math.cos(az),s=Math.sin(az),tilt=Math.sin(pitch),rise=Math.cos(pitch);
-  let hw=0,lo=Infinity,hi=-Infinity;
-  for(let i=0;i<96;i++){
-   const [x,t]=boundary(i*Math.PI/48),z=t*.865;
-   hw=Math.max(hw,Math.abs(c*x-s*z));
-   const y=-(s*x+c*z)*tilt;lo=Math.min(lo,y);hi=Math.max(hi,y);
-  }
-  const floorPad=.036,peakPad=.30*rise,center=(hi+lo+peakPad-floorPad)/2;
-  const halfHeight=(hi-lo+peakPad+floorPad)/2;
-  const y=Math.max(halfHeight,hw/aspect)*1.025;
-  return {x:y*aspect,y,center};
+ // Use a single world-to-pixel scale for the entire drag. The reference
+ // radius circumscribes the relief at every azimuth; only the view rotates.
+ const reliefRadius=Math.hypot(1,.865)*2**(-1/6);
+ function fitRelief(aspect){
+  const y=Math.max(reliefRadius+.075,(reliefRadius+.018)/aspect)*1.012;
+  return {x:y*aspect,y,center:.075};
+ }
+ function entryTransform(from,to){
+  // Uniform scaling keeps the square relief from stretching when the
+  // expanded canvas and the corner thumbnail have different aspect ratios.
+  const scale=Math.min(from.width/to.width,from.height/to.height);
+  const x=from.left+from.width/2-(to.left+to.width/2);
+  const y=from.top+from.height/2-(to.top+to.height/2);
+  return `translate(${x}px,${y}px) scale(${scale})`;
  }
  function create(canvas,extent,height,waterAt,route,stops,jump,THREE,details={}){
   const scene=new THREE.Scene();
@@ -154,21 +156,31 @@
   };
   for(const s of stops)marker(.014,0xf5dfb1,0x8b683f).position.copy(project(route[Math.round(s.at/s.total*route.length)%route.length],.023));
   const train=marker(.023,0xd66a48,0xb64c2e);
-  const panel=canvas.parentElement,close=document.getElementById('map-close'),dismiss=document.getElementById('map-dismiss');
+  const panel=canvas.parentElement,dismiss=document.getElementById('map-dismiss');
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+  let opening=null;
   const overview=Object.freeze({az:-Math.PI*.205,pitch:1.05});
   let expanded=false,az=overview.az,pitch=overview.pitch;
   function show(open){
-   expanded=open;az=overview.az;pitch=overview.pitch;dismiss.hidden=!open;selected=-1;train.material.color.setHex(0xd66a48);panel.classList.toggle('expanded',open);close.hidden=!open;
+   if(open===expanded)return;
+   const before=open?canvas.getBoundingClientRect():null;
+   opening?.cancel();opening=null;
+   expanded=open;az=overview.az;pitch=overview.pitch;dismiss.hidden=!open;selected=-1;
+   train.material.color.setHex(0xd66a48);panel.classList.toggle('expanded',open);
    canvas.setAttribute('aria-expanded',String(open));
    canvas.setAttribute('aria-label',open?'Streckenkarte. Ziehen zum Drehen, tippen oder Pfeiltasten zum Springen.':'Streckenkarte öffnen');
-   canvas.title=open?'Ziehen zum Drehen · tippen zum Springen':'Streckenkarte öffnen';
+   canvas.title=open?'Ziehen zum Drehen · tippen zum Springen · außerhalb klicken zum Schließen':'Streckenkarte öffnen';
    resize();
-   dirty=true;
+   if(open&&!reduced.matches&&canvas.animate){
+    opening=canvas.animate([{transform:entryTransform(before,canvas.getBoundingClientRect())},{transform:'none'}],
+     {duration:410,easing:'cubic-bezier(.19,.82,.22,1)'});
+   }
+   draw();
    if(!open)canvas.focus({preventScroll:true});
   }
   let aspect=230/205;
   function fitCamera(){
-   const fit=expanded?fitRelief(aspect,az,pitch):{x:1.42,y:1.42/aspect,center:0};
+   const fit=expanded?fitRelief(aspect):{x:1.42,y:1.42/aspect,center:0};
    Object.assign(camera,{left:-fit.x,right:fit.x,top:fit.center+fit.y,bottom:fit.center-fit.y});camera.updateProjectionMatrix();
   }
   function resize(){
@@ -179,16 +191,18 @@
    if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
    fitCamera();dirty=true;
   }
-  close.addEventListener('click',()=>show(false));
   dismiss.addEventListener('click',()=>show(false));
   window.addEventListener('resize',resize);
   document.addEventListener('keydown',e=>{if(expanded&&e.key==='Escape'){e.preventDefault();show(false);}},true);
   let previousTick=-Infinity,selected=-1,last=null,press=null,dirty=true;
   resize();
   const cast=new THREE.Raycaster(),ndc=new THREE.Vector2(),hit=V(),zero=new THREE.Plane(V(0,1),0);
-  function draw(){
+  function orient(){
    camera.position.set(Math.sin(az)*Math.cos(pitch)*4,Math.sin(pitch)*4,Math.cos(az)*Math.cos(pitch)*4);
    camera.lookAt(0,.01,0);camera.updateMatrixWorld();
+  }
+  function draw(){
+   orient();
    const point=expanded&&selected>=0?route[Math.round(stops[selected].at/stops[selected].total*route.length)%route.length]:last;
    if(point)train.position.copy(project(point,.055));
    renderer.render(scene,camera);dirty=false;
@@ -203,7 +217,7 @@
    if(!press.moved&&Math.hypot(dx,dy)<4)return;
    press.moved=true;press.x=e.clientX;press.y=e.clientY;
    if(!expanded)return;
-   az-=dx*.018;pitch=THREE.MathUtils.clamp(pitch+dy*.013,.53,1.51);fitCamera();dirty=true;
+   az-=dx*.018;pitch=THREE.MathUtils.clamp(pitch+dy*.013,.53,1.51);dirty=true;
   });
   canvas.addEventListener('pointerup',e=>{
    if(press?.id!==e.pointerId)return;
@@ -211,7 +225,7 @@
    if(!expanded){show(true);return;}
    const box=canvas.getBoundingClientRect();
    ndc.set((e.clientX-box.left)/box.width*2-1,1-(e.clientY-box.top)/box.height*2);
-   cast.setFromCamera(ndc,camera);
+   orient();cast.setFromCamera(ndc,camera);
    const p=cast.intersectObject(land,false)[0]?.point??cast.ray.intersectPlane(zero,hit);
    if(p&&inside(p.x,p.z))jump(nearest(route,centerX+p.x*rx,centerZ+p.z/ratio*rz));
    show(false);
@@ -242,6 +256,6 @@
    previousTick=time;draw();
   }};
  }
- const api={create,nearest,boundary,inside,fitRelief};
+ const api={create,nearest,boundary,inside,fitRelief,entryTransform};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnMinimap=api;
 })(globalThis);

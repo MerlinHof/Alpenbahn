@@ -159,3 +159,30 @@ test('Spiegelgrat runs through the open valley and rounds the far tarn before re
  assert.ok(points.some(p=>Math.hypot(p.x-lake.x,p.z-lake.z)<155));
  assert.ok(!map.tunnels.some(t=>t.name==='Spiegelgrat'));
 });
+
+test('two grounded halts serve the loop: Silberalpsee faces the tarn and Hintergrat serves the higher valley',()=>{
+ const lake=lakes.find(l=>l.name==='Silberalpsee');
+ const shore=stations.find(s=>s.name===lake.name),upper=stations.find(s=>s.name==='Hintergrat');
+ assert.ok(Math.hypot(lake.x-shore.point[0],lake.z-shore.point[1])<120);
+ assert.ok(Math.hypot(upper.point[0]-shore.point[0],upper.point[1]-shore.point[1])>400);
+ function section(st) {
+  const x=st.point[0],z=st.point[1],n=16000;
+  let index=0,dist=Infinity;
+  for(let i=0;i<n;i++){
+   const p=trace.getPointAt(i/n),d=(p.x-x)**2+(p.z-z)**2;
+   if(d<dist){dist=d;index=i;}
+  }
+  assert.ok(dist<4,st.name);
+  return trace.getLength()*index/n;
+ }
+ const shoreDistance=section(shore),upperDistance=section(upper);
+ assert.ok(upperDistance-shoreDistance>500);
+ for(const [st,at] of [[shore,shoreDistance],[upper,upperDistance]])for(let offset=-30;offset<=4;offset+=1){
+  const u=(at+offset)/trace.getLength(),p=trace.getPointAt(u),t=trace.getTangentAt(u),n=Math.hypot(t.x,t.z);
+  for(const side of [1.2,st.width]){
+   const x=p.x-st.side*side*t.z/n,z=p.z+st.side*side*t.x/n,h=terrain.height(x,z);
+   assert.ok(!terrain.waterAt(x,z,h),st.name+' has a dry platform');
+   assert.ok(h-p.y<1.6,st.name+' is not buried');
+  }
+ }
+});

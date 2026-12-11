@@ -33,7 +33,19 @@
    const a=(i*.123+i*.618)%1*6.28318,d=10+i*3.67;
    homes.push([x+d*Math.cos(a+r),z+d*Math.sin(a+r),r+(i%3)*.51,.85+(i%5)*.11,name]);
   }
+  const loopNames=['Silberalpsee','Hintergrat'];
   for(const st of stops){
+   if(loopNames.includes(st.name)){
+    // A compact group of buildings on either side of the approach path.
+    // These are candidates, not fixed foundations: the footprint survey below
+    // discards wet, steep, or overlapping plots.
+    for(const [along,across,scale] of [[-45,17,.94],[-29,11,.99],[-21,20,.82],[-12,14,1.08],[-5,24,.87],[3,12,.94],[10,21,1.04],[24,18,.84],[-24,32,.89],[11,35,.90]]){
+     const u=(st.at+along)/length;
+     const p=loc(u,st.side*(st.width+across)),q=loc((st.at+along*.7-3)/length,st.side*(st.width+6));
+     homes.push([p.x,p.z,Math.atan2(q.x-p.x,q.z-p.z),scale,st.name]);
+    }
+    continue;
+   }
    for(let row=0;row<3;row++)for(const along of [-29,-15,2,16]){
     const u=(st.at+along+row*3.8)/length;
     const p=loc(u,st.side*(st.width+11+row*8)),q=loc(u,st.side*(st.width+4));
@@ -418,7 +430,9 @@
   }
   // At each lowland lake find a gentle shoreline with wet land ahead and
   // a clear walk back from it, then lay the jetty across the actual waterline.
-  for(const [li,l] of lakes.slice(0,2).entries()){
+  const jettyLakes=[...lakes.slice(0,2),...lakes.filter(l=>l.name==='Silberalpsee')];
+  for(const [li,l] of jettyLakes.entries()){
+   const town=townGroups.get(l.name);
    const candidates=[];
    for(let j=0;j<52;j++){
     const a=2*Math.PI*j/52,dx=Math.cos(a),dz=Math.sin(a);
@@ -427,12 +441,17 @@
      const y=height(x,z);
      if(terrain.waterAt(x,z,y)||!canPlace(x,z)||Math.abs(y-l.y)>.68)continue;
      if(terrain.waterAt(x-dx*2.35,z-dz*2.35)!==l)continue;
-     candidates.push({x,z,dx,dz,score:Math.abs(y-l.y)+.27*Math.abs(dx)+(dz<0?1:0)});
+     if(town&&!Array.from({length:6},(_,i)=>i*.72).every(t=>
+      [-.62,.62].every(side=>height(x-dx*t+dz*side,z-dz*t-dx*side)<l.y+.20)))continue;
+     const landX=x+dx*2.15,landZ=z+dz*2.15;
+     if(town&&!canPlace(landX,landZ))continue;
+     const walk=town?Math.min(...town.map(({g})=>Math.hypot(g.position.x-landX,g.position.z-landZ))):0;
+     candidates.push({x,z,dx,dz,landX,landZ,score:Math.abs(y-l.y)+.27*Math.abs(dx)+(town?walk*.14:(dz<0?1:0))});
     }
    }
    candidates.sort((a,b)=>a.score-b.score);
    if(!candidates.length)continue;
-   const {x,z,dx,dz}=candidates[0], pier=new THREE.Group();
+   const {x,z,dx,dz,landX,landZ}=candidates[0], pier=new THREE.Group();
    pier.userData.staticArchitecture=true;
    pier.position.set(x,l.y+.20,z);pier.rotation.y=Math.atan2(-dx,-dz);scene.add(pier);
    for(let i=0;i<11;i++)box(pier,i%3===0?dark:cedar,0,.025,i*.33,1.26,.105,.315);
@@ -441,7 +460,18 @@
     if(d>2)box(pier,trim,side*.53,.17,d,.11,.24,.11);
    }
    box(pier,dark,0,.11,3.56,1.21,.085,.10);
-   if(li===1){
+   if(town){
+    // Lead a short dry approach into the existing connected stone footpath
+    // network. The last few loose stone slabs climb to the jetty deck.
+    const closest=town.reduce((a,b)=>a.g.position.distanceToSquared(pier.position)<b.g.position.distanceToSquared(pier.position)?a:b);
+    const trail=closest.g.worldToLocal(new THREE.Vector3(landX,height(landX,landZ),landZ));
+    closest.yardPaths.push([trail.x,trail.z]);
+    for(let i=1;i<=5;i++){
+     const px=x+dx*i*.40,pz=z+dz*i*.40;
+     paths.push([px,height(px,pz)+.035,pz,.97,.12,.43,Math.atan2(-dx,-dz),i%2?0xa9a188:0xb8ab8e]);
+    }
+   }
+   if(li>=1){
     const rowboat=box(pier,tiles[0],1.13,-.126,2.52,.46,.17,1.12,false);
     rowboat.rotation.y=.17;
     box(pier,trim,1.12,-.03,2.50,.39,.042,.65,false);
