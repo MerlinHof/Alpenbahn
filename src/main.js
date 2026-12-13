@@ -785,11 +785,15 @@ function update(dt,ride){
  speed=ride.speed;speedometer.update(speed*AlpenbahnMotion.KMH_PER_UNIT);
  const rolled=previousDistance===null?0:wrap((ride.distance-previousDistance)/length)*length;
  soundDelta=rolled;
- crank=animateGear(rolled);
- coachRoll=AlpenbahnGear.advance(coachRoll,rolled,COACH_RADIUS);
- for(const wheel of coachWheels)wheel.rotation.x=coachRoll;
+ // Station dwells do not change the vehicle or running-gear transforms.
+ if(previousDistance===null||rolled!==0){
+  crank=animateGear(rolled);
+  coachRoll=AlpenbahnGear.advance(coachRoll,rolled,COACH_RADIUS);
+  for(const wheel of coachWheels)wheel.rotation.x=coachRoll;
+ }
+ if(previousDistance!==ride.distance)
+  for(let i=0;i<vehicles.length;i++)place(i,u-(i*spacing)/length);
  previousDistance=ride.distance;
- for(let i=0;i<vehicles.length;i++)place(i,u-(i*spacing)/length);
  const engine=vehicles[0].position;
  guide.set(engine.x,engine.y+1.35,engine.z);
  if(room){
