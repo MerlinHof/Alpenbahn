@@ -243,7 +243,7 @@
    const exteriorCut=tunnel?850:cabin?1650:room?1020:7700-fog*1800;
    const p=(src,near,far)=>spatial(ear,right,src,near,far);
    position.set(0,2.685,1.79).applyQuaternion(engine.quaternion).add(engine.position);
-   const loco=p(position,6.6,155);
+   const loco=p(position,indoor?6.6:20,indoor?155:185);
    const elapsed=previous==null?0:time-previous;
    previous=time;const before=rolled;
    rolled+=clamp(delta,0,8);
@@ -278,7 +278,7 @@
    for(let i=1;i<vehicles.length;i++){
     const offset=-i*spacing+9.7;
     if(crossings(origin+rolled,joint,offset)!==crossings(origin+before,joint,offset)){
-     const coach=p(vehicles[i].position,4.7,94),insideThis=cabin?.car===i;
+     const coach=p(vehicles[i].position,indoor?4.7:15,indoor?94:140),insideThis=cabin?.car===i;
      event('rail',(.095+.14*speedN)*coach.gain*(insideThis?1.18:shell),coach.pan,insideThis?3100:cabin?2100:room?1280:5600,.83+speedN*.24+random()*.18);
     }
    }
@@ -311,7 +311,7 @@
    loop('machinery',loco.gain*(.14+.24*speedN)*shell*(silenced?.28:1),loco.pan,cabin?1940:room?1200:5000,(.78+speedN*.29+fast*.22)*doppler);
    const onBridge=bridge?.(engine.position);
    for(let i=1;i<vehicles.length;i++){
-    const coach=p(vehicles[i].position,4.7,100),insideThis=cabin?.car===i;
+    const coach=p(vehicles[i].position,indoor?4.7:15,indoor?100:145),insideThis=cabin?.car===i;
     loop('rolling'+i,moving*coach.gain*(.105+.14*speedN+.068*fast)*(insideThis?1.40:cabin?.57:room?.23:silenced?.26:1)*(onBridge?1.20:1),
      coach.pan,insideThis?2250:cabin?1250:room?875:4800,.69+speedN*.39+fast*.47);
    }
