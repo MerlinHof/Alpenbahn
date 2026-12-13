@@ -953,6 +953,8 @@ scene.traverse(o=>{if(o.userData.staticArchitecture){
  o.traverse(child=>{child.matrixAutoUpdate=false;child.matrixWorldAutoUpdate=false;});
 }});
 scene.traverse(o=>{if(o.isLight&&o.castShadow)shadowLights.push(o);});
+// The identity root is fixed. Keep dynamic children on normal world updates.
+scene.matrixAutoUpdate=false;scene.updateMatrixWorld(true);
 head.emissive.setHex(0xffb36b);tail.emissive.setHex(0xff3020);lampBulb.emissive.setHex(0xffca7d);
 const {ambient:ambientBrightness,fade:fadeLamps}=AlpenbahnLamps;
 const firstLight=ambientBrightness(AlpenbahnSolar.solarAt(AlpenbahnSolar.clockAt(0)).elevation);
