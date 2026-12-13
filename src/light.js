@@ -42,7 +42,9 @@ void main(){
   uv+=bend*1.8;
   float mask=mist(uv)*.64+mist(uv*2.13+3.1)*.25+mist(uv*4.01-1.6)*.11;
   vec3 base=mix(low,high,.39);
-  vec3 cover=mix(base*.78,base*1.14,smoothstep(.22,.82,mask));
+  float silver=smoothstep(.1,.98,dot(n,sun))*smoothstep(.32,.68,mask);
+  vec3 cover=mix(base*.70,base*1.15,smoothstep(.22,.82,mask));
+  cover+=tint*silver*glow*.105;
   c=mix(c,cover,cloud*smoothstep(-.10,.19,n.y)*.87);
  }
  if(night>.001&&n.y>.04){
