@@ -80,6 +80,31 @@
    }`);
   return true;
  }
- const api={frameMeter,profile,defaultPreset,isPreset,pixelRatio,sizeShadow,cadence,installLightFastPath,resolutionBudget};
+ // Opt-in diagnostic HUD, no work or UI in normal play.
+ function diagnostics(renderer,doc,enabled){
+  if(!enabled)return null;
+  renderer.info.autoReset=false;
+  const panel=doc.createElement('pre');
+  panel.setAttribute('aria-hidden','true');
+  panel.style.cssText='position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 70px);z-index:5;pointer-events:none;padding:7px 10px;margin:0;background:#172b23dd;color:#e5eee3;border-radius:6px;font:11px/1.45 monospace;white-space:pre';
+  doc.body.append(panel);
+  const buffer={x:0,y:0,set(x,y){this.x=x;this.y=y;return this;},floor(){this.x=Math.floor(this.x);this.y=Math.floor(this.y);return this;}};
+  let start=null,frames=0,total=0,calls=0,triangles=0,peak=0;
+  return {begin(){renderer.info.reset();},end(now,cpuMs){
+   if(start===null){start=now;return;}
+   frames++;total+=cpuMs;peak=Math.max(peak,cpuMs);calls+=renderer.info.render.calls;triangles+=renderer.info.render.triangles;
+   const dt=now-start;
+   if(dt<1000)return;
+   renderer.getDrawingBufferSize(buffer);
+   panel.textContent=[
+    Math.round(1000*frames/dt)+' FPS · '+buffer.x+'×'+buffer.y,
+    'JS frame '+(total/frames).toFixed(1)+' ms · peak '+peak.toFixed(1),
+    Math.round(calls/frames)+' draw calls · '+Math.round(triangles/frames/1000)+'k tris',
+    renderer.info.memory.geometries+' geometries · '+renderer.info.memory.textures+' textures'
+   ].join('\n');
+   start=now;frames=total=calls=triangles=peak=0;
+  },reset(){start=null;frames=total=calls=triangles=peak=0;}};
+ }
+ const api={frameMeter,profile,defaultPreset,isPreset,pixelRatio,sizeShadow,cadence,installLightFastPath,resolutionBudget,diagnostics};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnPerformance=api;
 })(globalThis);

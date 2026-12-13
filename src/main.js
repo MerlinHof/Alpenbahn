@@ -60,17 +60,18 @@ const glare=AlpenbahnGlare.create(THREE,scene,camera);
 const corridor=new Map(),cell=10,key=(x,z)=>x*65536+z;
 for(const [i,p] of route.entries()){
  const b=route[(i+1)%route.length],k=key(Math.floor(p.x/cell),Math.floor(p.z/cell));
- if(!corridor.has(k))corridor.set(k,[]);corridor.get(k).push([p,b,i]);
+ if(!corridor.has(k))corridor.set(k,[]);const ex=b.x-p.x,ez=b.z-p.z,span=Math.hypot(ex,ez);
+ corridor.get(k).push([p,b,i,ex,ez,1/(ex*ex+ez*ez||1),1/(span||1)]);
 }
 function nearTrack(x,z,radius=19){
  const cx=Math.floor(x/cell),cz=Math.floor(z/cell);let d2=radius*radius,railY=null,along=null,signed=0;
  const rings=Math.ceil(radius/cell);
  for(let dz=-rings;dz<=rings;dz++)for(let dx=-rings;dx<=rings;dx++){
   const bin=corridor.get(key(cx+dx,cz+dz));if(!bin)continue;
-  for(const [a,b,i] of bin){
-   const ex=b.x-a.x,ez=b.z-a.z,u=clamp(((x-a.x)*ex+(z-a.z)*ez)/(ex*ex+ez*ez),0,1);
+  for(const [a,b,i,ex,ez,invLength2,invLength] of bin){
+   const u=clamp(((x-a.x)*ex+(z-a.z)*ez)*invLength2,0,1);
    const d=(a.x+u*ex-x)**2+(a.z+u*ez-z)**2;
-   if(d<d2){d2=d;railY=mix(a.y,b.y,u);along=(i+u)*length/samples;signed=(ex*(z-a.z)-ez*(x-a.x))/Math.hypot(ex,ez);}
+   if(d<d2){d2=d;railY=mix(a.y,b.y,u);along=(i+u)*length/samples;signed=(ex*(z-a.z)-ez*(x-a.x))*invLength;}
   }
  }
  return {dist:Math.sqrt(d2),railY,along,signed};
@@ -136,8 +137,10 @@ function shade(x,y,z,slope,jitter,swatch,tone=1){
 const terrainPalette=(x,y,z,slope)=>[shade(x,y,z,slope,0,0).getHex()];
 function faceColor(a,b,c,detail){
  const x=(a[0]+b[0]+c[0])/3,y=(a[1]+b[1]+c[1])/3,z=(a[2]+b[2]+c[2])/3;
- const h1=V(b[0]-a[0],b[1]-a[1],b[2]-a[2]),h2=V(c[0]-a[0],c[1]-a[1],c[2]-a[2]);
- return shade(x,y,z,1-Math.abs(h1.cross(h2).normalize().y),range(-1.8,1.8),Math.floor(rand()*4),range(.976,1.024));
+ const ax=b[0]-a[0],ay=b[1]-a[1],az=b[2]-a[2],bx=c[0]-a[0],by=c[1]-a[1],bz=c[2]-a[2];
+ const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;
+ const slope=1-Math.abs(ny)/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1);
+ return shade(x,y,z,slope,range(-1.8,1.8),Math.floor(rand()*4),range(.976,1.024));
 }
 async function ground(){
  const incomingSeed=seed;
@@ -216,8 +219,16 @@ function batchArchitecture(){
 const dummy=new THREE.Object3D();
 function batch(geo,material,items,shadow=true){const m=new THREE.InstancedMesh(geo,material,items.length);for(let i=0;i<items.length;i++){const [x,y,z,sx,sy,sz,a,color]=items[i];dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,a||0,0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);if(color!==undefined)m.setColorAt(i,clr(color));}m.castShadow=shadow;m.receiveShadow=true;scene.add(m);m.updateMatrixWorld();m.matrixAutoUpdate=false;m.matrixWorldAutoUpdate=false;return m;}
 const wrap=u=>((u%1)+1)%1;
+// Reuse the surveyed route and a lazy tangent for repeated rail cross-sections.
+// Arbitrary positions still use the original spline, including moving stock.
+const routeTangents=new Array(samples);
 function loc(u,offset=0){
- const p=track.getPointAt(wrap(u)),t=track.getTangentAt(wrap(u)),m=Math.hypot(t.x,t.z)||1;
+ const fraction=wrap(u),index=Math.round(fraction*samples),atSample=Math.abs(fraction*samples-index)<1e-8;
+ const slot=index%samples;
+ const p=atSample?route[slot].clone():track.getPointAt(fraction);
+ if(offset===0)return p;
+ const t=atSample?(routeTangents[slot]??=track.getTangentAt(slot/samples)):track.getTangentAt(fraction);
+ const m=Math.hypot(t.x,t.z)||1;
  p.x-=t.z*offset/m;p.z+=t.x*offset/m;return p;
 }
 function partition(items,cell){
@@ -444,7 +455,7 @@ const breeze=(time,focus)=>{
 };
 chunked(boxGeo,mat(0xffffff),trunks,true,80);
 const rocks=[];for(let i=0;i<360;i++){const x=range(-238,238),z=range(-322,105),y=height(x,z);if(dtrack(x,z)<2.9||lakes.some(l=>y<l.y+.2&&!l.sea&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||y>30)continue;const s=range(.25,1.35);rocks.push([x,y-.025,z,s,s*.57,s*.81,range(0,6.28),rand()>.5?0x9c9b7a:0x8c8a6e]);}chunked(new THREE.DodecahedronGeometry(1,0),snow.collect(mat(0xffffff),{slope:.34}),rocks,true,96);
-AlpenbahnLandscapeDetail.create({THREE,height,waterAt:terrain.waterAt,lakes,route,batch,geometry,mobile,snow,
+const updateLandscapeDetail=AlpenbahnLandscapeDetail.create({THREE,height,waterAt:terrain.waterAt,lakes,route,batch,geometry,mobile,snow,
  clear:(x,z)=>surfaceTrackDistance(x,z)>5.2&&!nearHouse(x,z)&&!platformSite(x,z)});
 const updateBackcountry=AlpenbahnBackcountry.create({THREE,extent,height,waterAt:terrain.waterAt,chunked,mat,geometry,mobile,lakes,streams,route,snow,
  clear:(x,z)=>surfaceTrackDistance(x,z)>6.5&&!nearHouse(x,z)&&!platformSite(x,z)});
@@ -754,9 +765,10 @@ function resizeBuffer(){
  renderer.setDrawingBufferSize(renderWidth,renderHeight,resolution.ratio(dpr));
 }
 window.addEventListener('resize',resize);resize();
+const truckA=V(),truckB=V(),stockPoint=V();
 function place(i,u){
- const p=loc(u),m=vehicles[i];
- const halfTruck=1.52/length,a=loc(u-halfTruck),b=loc(u+halfTruck);
+ const p=track.getPointAt(wrap(u),stockPoint),m=vehicles[i];
+ const halfTruck=1.52/length,a=track.getPointAt(wrap(u-halfTruck),truckA),b=track.getPointAt(wrap(u+halfTruck),truckB);
  m.position.set(p.x,.02+p.y,p.z);
  m.rotation.set(-Math.atan2(b.y-a.y,Math.hypot(b.x-a.x,b.z-a.z)),Math.atan2(b.x-a.x,b.z-a.z),0,'YXZ');
 }
@@ -773,11 +785,15 @@ function update(dt,ride){
  speed=ride.speed;speedometer.update(speed*AlpenbahnMotion.KMH_PER_UNIT);
  const rolled=previousDistance===null?0:wrap((ride.distance-previousDistance)/length)*length;
  soundDelta=rolled;
- crank=animateGear(rolled);
- coachRoll=AlpenbahnGear.advance(coachRoll,rolled,COACH_RADIUS);
- for(const wheel of coachWheels)wheel.rotation.x=coachRoll;
+ // Station dwells do not change the vehicle or running-gear transforms.
+ if(previousDistance===null||rolled!==0){
+  crank=animateGear(rolled);
+  coachRoll=AlpenbahnGear.advance(coachRoll,rolled,COACH_RADIUS);
+  for(const wheel of coachWheels)wheel.rotation.x=coachRoll;
+ }
+ if(previousDistance!==ride.distance)
+  for(let i=0;i<vehicles.length;i++)place(i,u-(i*spacing)/length);
  previousDistance=ride.distance;
- for(let i=0;i<vehicles.length;i++)place(i,u-(i*spacing)/length);
  const engine=vehicles[0].position;
  guide.set(engine.x,engine.y+1.35,engine.z);
  if(room){
@@ -795,7 +811,7 @@ function update(dt,ride){
   AlpenbahnLook.aimFromSeat(camera,car,seatEye,seatDirection,aim);
   projection(.10,v.fov+(compact?7:0));return;
  }
- trainDir.copy(track.getTangentAt(u));
+ track.getTangentAt(wrap(u),trainDir);
  const a=azimuth-.12+trainDir.x*.14,b=.24+elevation;
  const r=(compact?82:75)*zoom;
  offset.set(...AlpenbahnLook.orbitOffset(a,b,r));
@@ -1027,8 +1043,9 @@ function render(elapsed){
 
  aperture.update(vehicles,power,camera.position,guide,trainPower);
  interior.illuminate(cabin,trainPower,elapsed);
- if(updateBatches(elapsed,camera.position.distanceToSquared(lastBatchFocus)>16**2)){
-  lastBatchFocus.copy(camera.position);updateBackcountry(camera.position);
+ const batchTravel=camera.position.distanceToSquared(lastBatchFocus);
+ if(batchTravel>7**2&&updateBatches(elapsed,batchTravel>16**2)){
+  lastBatchFocus.copy(camera.position);updateBackcountry(camera.position);updateLandscapeDetail(camera.position);
  }
  if(updateScenery(elapsed)){
   breeze(elapsed,camera.position);
@@ -1044,12 +1061,32 @@ function render(elapsed){
  renderer.shadowMap.needsUpdate=shadowLights.some(light=>light.shadow.needsUpdate);
  renderer.render(scene,camera);
 }
+const diagnostics=perf.diagnostics(renderer,document,new URLSearchParams(location.search).get('diagnostics')==='1');
 const start=performance.now();let last=start;
-document.addEventListener('visibilitychange',resolution.forget);
+let frameId=0,hiddenAt=null,pausedTime=0;
+function scheduleFrame(){if(!frameId&&!document.hidden)frameId=requestAnimationFrame(frame);}
+document.addEventListener('visibilitychange',()=>{
+ resolution.forget();diagnostics?.reset();
+ if(document.hidden){
+  hiddenAt=performance.now();
+  if(frameId)cancelAnimationFrame(frameId);
+  frameId=0;
+ }else{
+  const now=performance.now();
+  if(hiddenAt!==null)pausedTime+=now-hiddenAt;
+  hiddenAt=null;last=now;scheduleFrame();
+ }
+});
 function frame(now){
+ frameId=0;
+ if(document.hidden)return;
  const dt=Math.min(.15,Math.max(0,(now-last)/1000));last=now;
- if(!document.hidden&&now-start>3800&&quality!==perf.profile('ultra')&&resolution.sample(now))resizeBuffer();
- update(dt,throttle.step(dt,speedometer.held()));render((now-start)/1000);measureFps(now);requestAnimationFrame(frame);
+ if(now-start>3800&&quality!==perf.profile('ultra')&&resolution.sample(now))resizeBuffer();
+ const cpuStart=diagnostics?performance.now():0;
+ diagnostics?.begin();
+ update(dt,throttle.step(dt,speedometer.held()));render((now-start-pausedTime)/1000);measureFps(now);
+ if(diagnostics)diagnostics.end(now,performance.now()-cpuStart);
+ scheduleFrame();
 }
 await loadStep(96,'Licht, Schatten und das erste Bild werden vorbereitet …');
 update(0,throttle.state());render(0);
@@ -1061,5 +1098,5 @@ if(renderErrors.size){
  console.error('Alpenbahn: WebGL shader initialization failed',...renderErrors);
  q('assist').hidden=false;world.hidden=true;window.alpenbahnReady?.();return;
 }
-window.alpenbahnReady?.();requestAnimationFrame(frame);
+window.alpenbahnReady?.();scheduleFrame();
 })().catch(error=>window.alpenbahnFailed?.(error));

@@ -27,6 +27,18 @@ const peaks=[
  [282,-317,151,95,95,2.4],[-316,-289,127,99,81,5.1],[-315,-106,105,92,83,1.1],
  [361,-206,113,97,96,2.6],[351,-24,86,90,86,3.8],[-270,134,74,92,72,1.2]
 ];
+// A peak contributes only inside its 1.55-radius ellipse. Bin the
+// conservative bounding rectangles once, preserving the original peak order.
+const PEAK_CELL=128, peakBins=new Map(), noPeaks=[];
+for(const peak of peaks){
+ const [cx,cz,,wx,wz]=peak;
+ for(let iz=Math.floor((cz-1.55*wz)/PEAK_CELL);iz<=Math.floor((cz+1.55*wz)/PEAK_CELL);iz++)
+  for(let ix=Math.floor((cx-1.55*wx)/PEAK_CELL);ix<=Math.floor((cx+1.55*wx)/PEAK_CELL);ix++){
+   const k=ix+':'+iz;
+   if(!peakBins.has(k))peakBins.set(k,[]);
+   peakBins.get(k).push(peak);
+  }
+}
 function height(x,z){
  let base=-2+.85*Math.sin(x*.076+z*.08)+.75*Math.sin(z*.106)+.7*Math.cos(x*.059-z*.057);
  base+=15*Math.exp(-((x+44)**2/8500+(z+261)**2/7800))
@@ -37,7 +49,10 @@ function height(x,z){
  const hills=(Math.sin(x*.019+z*.016)+Math.cos(z*.026-x*.011)*.6+Math.sin(z*.012-x*.018)*.55);
  base+=margin*(2.5+hills*1.65);
  let h=0;
- for(const [cx,cz,a,wx,wz,p] of peaks){const X=(x-cx)/wx,Z=(z-cz)/wz,r=Math.hypot(X,Z);if(r>1.55)continue;const angle=Math.atan2(Z,X);
+ const candidates=peakBins.get(Math.floor(x/PEAK_CELL)+':'+Math.floor(z/PEAK_CELL))||noPeaks;
+ for(const [cx,cz,a,wx,wz,p] of candidates){const X=(x-cx)/wx,Z=(z-cz)/wz;
+ if(X*X+Z*Z>1.55*1.55)continue;
+ const r=Math.hypot(X,Z);if(r>1.55)continue;const angle=Math.atan2(Z,X);
  const profile=r*(1+.19*Math.sin(5*angle+p)+.08*Math.sin(9*angle-p));const ridge=Math.max(0,1-profile);
  h=Math.max(h,a*(.65*ridge**1.05+.35*ridge**2.5)+Math.max(0,1-r)*2*Math.sin(x*.59+z*.24));
  }
@@ -74,9 +89,19 @@ function height(x,z){
  return y;
 }
 
- function waterAt(x,z,y=height(x,z)){
-    return lakes.find(l=>Math.abs(x-l.x)<l.rx*1.35&&Math.abs(z-l.z)<l.rz*1.35&&y<l.y&&(!l.shoreLimit||lakeDistance(l,x,z)<l.shoreLimit))
-   ||streams.find(r=>z>r.from+7&&z<r.to-7&&Math.abs(x-r.x(z))<r.width*1.2&&y<r.y(z));
+ function waterAt(x,z,y){
+  // Defer the full terrain evaluation until the query reaches actual water.
+  for(const l of lakes){
+   if(Math.abs(x-l.x)>=l.rx*1.35||Math.abs(z-l.z)>=l.rz*1.35)continue;
+   if(l.shoreLimit&&lakeDistance(l,x,z)>=l.shoreLimit)continue;
+   if(y===undefined)y=height(x,z);
+   if(y<l.y)return l;
+  }
+  for(const r of streams){
+   if(z<=r.from+7||z>=r.to-7||Math.abs(x-r.x(z))>=r.width*1.2)continue;
+   if(y===undefined)y=height(x,z);
+   if(y<r.y(z))return r;
+  }
  }
  const api={height,waterAt};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnTerrain=api;

@@ -89,10 +89,44 @@
     add('rock',x,y+s*.05,z,s,s*.52,s*.73,pick(taupe),angle);
    }
   }
+  // A few hand-sized alpine meadow colonies and shoreline details.
+  // They share the existing spatial batches rather than adding per-prop meshes.
+  for(let i=0;i<route.length;i+=Math.max(1,Math.floor(route.length/64))){
+   const p=route[i],q=route[(i+2)%route.length],yaw=Math.atan2(q.x-p.x,q.z-p.z);
+   const side=i%2?1:-1,offset=9+rand()*12;
+   const cx=p.x+Math.cos(yaw)*offset*side,cz=p.z-Math.sin(yaw)*offset*side;
+   const center=dry(cx,cz,.48);
+   if(center===null||center>38)continue;
+   const flower=pick([0xe9c55d,0xf2e5bf,0xa98bc6,0xda8b91]);
+   for(let j=0;j<(mobile?8:13);j++){
+    const a=rand()*TAU,r=Math.sqrt(rand())*3.1,x=cx+Math.sin(a)*r,z=cz+Math.cos(a)*r,y=dry(x,z,.58);
+    if(y===null)continue;
+    const h=.14+rand()*.19;
+    add('plants',x,y,z,.30,h,.30,pick([0x82934c,0x697f42,0x97a15a]),a);
+    if(j%3!==0)add('flower',x,y+h*.88,z,.09+rand()*.055,.085,.11,flower,a);
+   }
+  }
   const material=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
   const whiteRock=snow.collect(material.clone(),{slope:.38}), evergreen=snow.collect(material.clone(),{slope:-.09,amount:1,grain:.38});
-  for(const {type,items} of patches.values())
-   batch(types[type],type==='rock'||type==='wood'?whiteRock:type==='foliage'?evergreen:material,items,true);
+  const visibility=[];
+  for(const {type,items} of patches.values()){
+   const mesh=batch(types[type],type==='rock'||type==='wood'?whiteRock:type==='foliage'?evergreen:material,items,true);
+   mesh.computeBoundingSphere();
+   // Tiny flowers and grass cannot be resolved at long range, even at Retina.
+   // Keep the larger silhouettes much farther out; hysteresis avoids flicker.
+   const reach=({flower:180,plants:220,wood:520,rock:620,foliage:680})[type]+mesh.boundingSphere.radius;
+   const shadowRange=type==='flower'?65:type==='plants'?90:Infinity;
+   visibility.push({mesh,center:mesh.boundingSphere.center,near:reach**2,far:(reach+32)**2,
+    shadow:(shadowRange+mesh.boundingSphere.radius)**2});
+  }
+  return camera=>{
+   for(const {mesh,center,near,far,shadow} of visibility){
+    const distance=camera.distanceToSquared(center);
+    mesh.visible=distance<(mesh.visible?far:near);
+    // Subpixel vegetation shadows are unnecessary at long range.
+    mesh.castShadow=distance<shadow;
+   }
+  };
  }
  root.AlpenbahnLandscapeDetail={create};
 })(globalThis);

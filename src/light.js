@@ -14,16 +14,22 @@
     const uniforms={low:{value:new THREE.Color()},high:{value:new THREE.Color()},tint:{value:new THREE.Color()},sun:{value:sunDir},moon:{value:moonDir},moonDisk:{value:0},night:{value:0},glow:{value:0},disk:{value:0},cloud:{value:0},flow:{value:0},veil:{value:0},veilColor:{value:new THREE.Color()}};
     const sky=new THREE.Mesh(new THREE.SphereGeometry(850,32,20),new THREE.ShaderMaterial({
       side:THREE.BackSide,depthWrite:false,uniforms,
-      vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}`,
       fragmentShader:`
 varying vec3 p;uniform vec3 low;uniform vec3 high;uniform vec3 tint;uniform vec3 sun;uniform vec3 moon;uniform float moonDisk;uniform float night;uniform float glow;uniform float disk;uniform float cloud;uniform float flow; uniform float veil; uniform vec3 veilColor;
 vec2 hash2(vec2 v){return fract(sin(vec2(dot(v,vec2(147.1,312.7)),dot(v,vec2(269.5,183.3))))*43758.5453);}
+// Polynomial hash avoids the expensive transcendental hash for every cloud tap.
+float cloudHash(vec2 v){
+ vec3 p=fract(vec3(v.xyx)*.1031);
+ p+=dot(p,p.yzx+33.33);
+ return fract((p.x+p.y)*p.z);
+}
 float mist(vec3 v){
  vec3 i=floor(v),f=fract(v); f=f*f*f*(f*(f*6.-15.)+10.);
- vec4 a=vec4(hash2(i.xy+i.z*vec2(23.,17.)).x,hash2(i.xy+vec2(1.,0.)+i.z*vec2(23.,17.)).x,
- hash2(i.xy+vec2(0.,1.)+i.z*vec2(23.,17.)).x,hash2(i.xy+1.+i.z*vec2(23.,17.)).x);
+ vec4 a=vec4(cloudHash(i.xy+i.z*vec2(23.,17.)),cloudHash(i.xy+vec2(1.,0.)+i.z*vec2(23.,17.)),
+ cloudHash(i.xy+vec2(0.,1.)+i.z*vec2(23.,17.)),cloudHash(i.xy+1.+i.z*vec2(23.,17.)));
  vec2 j=i.xy+(i.z+1.)*vec2(23.,17.);
- vec4 b=vec4(hash2(j).x,hash2(j+vec2(1.,0.)).x,hash2(j+vec2(0.,1.)).x,hash2(j+1.).x);
+ vec4 b=vec4(cloudHash(j),cloudHash(j+vec2(1.,0.)),cloudHash(j+vec2(0.,1.)),cloudHash(j+1.));
  return mix(mix(mix(a.x,a.y,f.x),mix(a.z,a.w,f.x),f.y),
             mix(mix(b.x,b.y,f.x),mix(b.z,b.w,f.x),f.y),f.z);
 }
@@ -36,7 +42,9 @@ void main(){
   uv+=bend*1.8;
   float mask=mist(uv)*.64+mist(uv*2.13+3.1)*.25+mist(uv*4.01-1.6)*.11;
   vec3 base=mix(low,high,.39);
-  vec3 cover=mix(base*.78,base*1.14,smoothstep(.22,.82,mask));
+  float silver=smoothstep(.1,.98,dot(n,sun))*smoothstep(.32,.68,mask);
+  vec3 cover=mix(base*.70,base*1.15,smoothstep(.22,.82,mask));
+  cover+=tint*silver*glow*.105;
   c=mix(c,cover,cloud*smoothstep(-.10,.19,n.y)*.87);
  }
  if(night>.001&&n.y>.04){
@@ -78,10 +86,10 @@ void main(){
 }`}));
     // Render the expensive cloud shader only where opaque scenery leaves sky visible.
     sky.renderOrder=1000;scene.add(sky);scene.userData.skyDome=sky;
-    const color=x=>new THREE.Color(x), nightLow=color(0x253550), dayLow=color(0xdfdfc5), twilightLow=color(0xef8466);
-    const nightHigh=color(0x0d152b),dayHigh=color(0x789fb5),twilightHigh=color(0x536d9c);
-    const nightAmb=color(0x92a6d9), dayAmb=color(0xfff4db), duskAmb=color(0xf6c1a8), groundNight=color(0x384867), groundDay=color(0x73917d);
-    const sunWhite=color(0xffebce), sunRed=color(0xff7041), glowDay=color(0xffe0a4), glowDusk=color(0xff8049);
+    const color=x=>new THREE.Color(x), nightLow=color(0x253550), dayLow=color(0xdce5d8), twilightLow=color(0xef8466);
+    const nightHigh=color(0x0d152b),dayHigh=color(0x709ebd),twilightHigh=color(0x536d9c);
+    const nightAmb=color(0x92a6d9), dayAmb=color(0xfff4db), duskAmb=color(0xf6c1a8), groundNight=color(0x384867), groundDay=color(0x728a80);
+    const sunWhite=color(0xffedda), sunRed=color(0xff7041), glowDay=color(0xffe0a4), glowDusk=color(0xff8049);
     const fogDay=color(0xacc2bc),grayDay=color(0xa6b5b7),grayNight=color(0x344351),mistAir=color(0x849498),mistNight=color(0x232e3c),weatherSky=color(0xffffff),fogTint=color(0xffffff),waterSky=color(0xffffff);
     const smooth=(a,b,x)=>{const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
     let lastMinute=-1,wasNight=false,previousTime=-Infinity,previousRender=-Infinity,sunWasUp=false,cabinView=false,dirty=true;
@@ -127,7 +135,7 @@ void main(){
       uniforms.glow.value=smooth(-10,1,h)*(.96+.61*warm);
       uniforms.disk.value=smooth(-1,1,h);
       sun.color.copy(sunWhite).lerp(sunRed,(1-smooth(0,27,h))*.83);
-      sun.intensity=2.48*smooth(-.3,15,h);
+      sun.intensity=2.38*smooth(-.3,15,h);
       const cloud=air?.cloud||0, haze=air?.fog||0;
       const isDay=smooth(-10,14,h);
       weatherSky.copy(grayNight).lerp(grayDay,isDay);
@@ -166,7 +174,7 @@ void main(){
       scene.fog.color.copy(uniforms.low.value).lerp(fogDay,day*.72);
       scene.fog.color.lerp(fogTint,haze*.72);
       const thick=smooth(.52,.98,haze), precipitation=Math.max(air?.rain??0,air?.snow??0);
-      scene.fog.density=.00215+.0009*(1-day)+cloud*.00066+haze*.006+thick*.016+precipitation*.0043;
+      scene.fog.density=.00168+.0011*(1-day)+cloud*.00095+haze*.006+thick*.016+precipitation*.0043;
       uniforms.veil.value=Math.max(thick,precipitation*.33);
       uniforms.veilColor.value.copy(scene.fog.color);
       sky.position.copy(camera.position);
