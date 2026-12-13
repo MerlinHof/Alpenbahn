@@ -91,8 +91,19 @@
   }
   const material=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
   const whiteRock=snow.collect(material.clone(),{slope:.38}), evergreen=snow.collect(material.clone(),{slope:-.09,amount:1,grain:.38});
-  for(const {type,items} of patches.values())
-   batch(types[type],type==='rock'||type==='wood'?whiteRock:type==='foliage'?evergreen:material,items,true);
+  const visibility=[];
+  for(const {type,items} of patches.values()){
+   const mesh=batch(types[type],type==='rock'||type==='wood'?whiteRock:type==='foliage'?evergreen:material,items,true);
+   mesh.computeBoundingSphere();
+   // Tiny flowers and grass cannot be resolved at long range, even at Retina.
+   // Keep the larger silhouettes much farther out; hysteresis avoids flicker.
+   const reach=({flower:180,plants:220,wood:520,rock:620,foliage:680})[type]+mesh.boundingSphere.radius;
+   visibility.push({mesh,center:mesh.boundingSphere.center,near:reach**2,far:(reach+32)**2});
+  }
+  return camera=>{
+   for(const {mesh,center,near,far} of visibility)
+    mesh.visible=camera.distanceToSquared(center)<(mesh.visible?far:near);
+  };
  }
  root.AlpenbahnLandscapeDetail={create};
 })(globalThis);
