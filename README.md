@@ -69,3 +69,5 @@ Die Außenkamera dreht und zoomt um die Dampflok. Die Innenkameras sitzen direkt
 Der mitgelieferte Three.js-Code steht unter der MIT-Lizenz in `vendor/LICENSE-three.txt`.
 
 **Bildrate auf Mobilgeräten.** Niedrig, Mittel und Hoch passen bei anhaltend niedriger Bildrate die interne Auflösung an. Landschaftsdetails, Lampen und Schattenauflösung bleiben erhalten. Ultra behält die gewählte Auflösung und die Wasserreflexionen. Die aktuelle Bildrate steht in den Einstellungen.
+
+**Streckenkarte.** Die kleine Reliefvorschau ist ein statisches Bild ohne Zugmarker. Erst beim Öffnen wird die interaktive 3D-Karte aufgebaut. Darin zeigt der Marker die Zugposition direkt auf dem gezeichneten Gleis.

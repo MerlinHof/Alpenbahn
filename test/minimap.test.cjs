@@ -61,3 +61,33 @@ test('expanded-camera magnification scales both projection axes equally',()=>{
   assert.ok(Math.abs(standard.y/larger.y-1.48)<1e-10);
  }
 });
+
+test('the miniature train uses the route fraction and wraps at the loop seam',()=>{
+ const {trackSegment}=require('../src/minimap');
+ assert.deepEqual(trackSegment(.375,4),{from:1,to:2,t:.5});
+ assert.deepEqual(trackSegment(.875,4),{from:3,to:0,t:.5});
+ assert.deepEqual(trackSegment(-.125,4),trackSegment(.875,4));
+ assert.deepEqual(trackSegment(1,4),trackSegment(0,4));
+});
+
+test('the compact map has no WebGL context and never redraws as the train moves',()=>{
+ const {create}=require('../src/minimap');
+ let paints=0,renders=0;
+ const brush=new Proxy({fill(){paints++;}},{get(target,key){return target[key]??(()=>{});}});
+ const preview={querySelector(){return {width:160,height:142,getContext(kind){assert.equal(kind,'2d');return brush;}}},addEventListener(){}};
+ const noop=()=>{};
+ const canvas={parentElement:{},addEventListener:noop};
+ const THREE={Scene:class{},OrthographicCamera:class{},Raycaster:class{},Plane:class{},Vector2:class{},Vector3:class{},
+  WebGLRenderer:class{constructor(){renders++;}}};
+ const prior=[global.document,global.window];
+ global.document={getElementById:id=>id==='map-preview'?preview:{addEventListener:noop},addEventListener:noop};
+ global.window={matchMedia:()=>({matches:true}),addEventListener:noop};
+ try{
+  const map=create(canvas,{left:-20,right:20,front:-20,back:20},()=>1,()=>null,
+   [{x:-2,y:1,z:0},{x:2,y:1,z:0}],[],noop,THREE);
+  assert.ok(paints>0&&paints<2200);
+  const once=paints;
+  for(let i=0;i<100;i++)map.update(i,i/100,4+i,{cloud:.3},.65);
+  assert.equal(paints,once);assert.equal(renders,0);
+ }finally{[global.document,global.window]=prior;}
+});

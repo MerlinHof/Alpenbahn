@@ -17,16 +17,22 @@
    houses.push({point:g.getWorldPosition(new THREE.Vector3()),
     frame:g.matrixWorld.clone().invert(),
     shape:new THREE.Vector4(w/2,lampY-.064,bottom,top),
-    windows:new THREE.Vector4(centers[0],centers[1],half,d/2),score:0});
+    windows:new THREE.Vector4(centers[0],centers[1],half,d/2)});
   }
+  const nearest=Array(maxRooms),scores=new Float64Array(maxRooms);
   function updateHouses(camera,focus){
-   for(const h of houses)h.score=Math.min(h.point.distanceToSquared(camera),h.point.distanceToSquared(focus));
-   houses.sort((a,b)=>a.score-b.score);
+   nearest.fill(null);scores.fill(150**2);
+   for(const h of houses){
+    const d=Math.min(h.point.distanceToSquared(camera),h.point.distanceToSquared(focus));
+    let i=maxRooms-1;if(d>scores[i]||(d===scores[i]&&nearest[i]))continue;
+    while(i&&d<scores[i-1]){scores[i]=scores[i-1];nearest[i]=nearest[i-1];i--;}
+    scores[i]=d;nearest[i]=h;
+   }
    roomCount.value=0;
    roomMin.value.set(Infinity,Infinity,Infinity);roomMax.value.set(-Infinity,-Infinity,-Infinity);
-   for(const h of houses){
+   for(const h of nearest){
+    if(!h)break;
     const i=roomCount.value;
-    if(i===maxRooms||h.score>150**2)break;
     roomFrames.value[i].copy(h.frame);roomShape.value[i].copy(h.shape);roomWindows.value[i].copy(h.windows);
     roomMin.value.min(h.point);roomMax.value.max(h.point);roomCount.value++;
    }

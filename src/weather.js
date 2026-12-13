@@ -80,7 +80,7 @@
      const a=offsets[i*8+5],b=offsets[i*8+7];
      variations.set([.39+1.14*a*a,.28+.69*b,offsets[i*8+6]],i*3);
     }
-    g.setAttribute('flake',new THREE.BufferAttribute(variations,3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('flake',new THREE.BufferAttribute(variations,3));
     mat.onBeforeCompile=shader=>{
      shader.vertexShader='attribute vec3 flake; varying vec2 snowStyle;\n'+shader.vertexShader.replace(
       '#include <logdepthbuf_vertex>','gl_PointSize *= flake.x; snowStyle=flake.yz;\n#include <logdepthbuf_vertex>');
@@ -118,7 +118,9 @@
      data[j]=px;data[j+1]=hide?-10000:py;data[j+2]=pz;
      if(!snow){data[j+3]=px-.18;data[j+4]=data[j+1]+.74+d*.37;data[j+5]=pz+.071;}
     }
-    g.setDrawRange(0,n*stride/3);g.attributes.position.needsUpdate=true;
+    g.setDrawRange(0,n*stride/3);
+    const position=g.attributes.position;
+    position.clearUpdateRanges();position.addUpdateRange(0,n*stride);position.needsUpdate=true;
    };
   }
   const rain=precipitation(false),snow=precipitation(true);

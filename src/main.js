@@ -692,7 +692,7 @@ const zoomLimits=[.205,3.55];
 let azimuth=0,elevation=0,zoom=1,panX=0,panY=0,timeOffset=0;
 const guide=V(),surfaceFocus=V(),desired=V(),look=V(),camPos=V(),trainDir=V(),offset=V();
 let initialized=false;
-await loadStep(83,'Reliefkarte wird aus der Landschaft gezeichnet …');
+await loadStep(83,'Die Karte wird vorbereitet …');
 const minimap=AlpenbahnMinimap.create(q('minimap'),extent,height,terrain.waterAt,route,
  stops.map(s=>({...s,total:length})),u=>{
   if(room)setView(0);
@@ -946,6 +946,12 @@ const connectedPaths=AlpenbahnPaths.create({THREE,stops,loc,length,houses:villag
  geometry,mat,scene,snow});
 scene.traverse(node=>{if(node.userData.haloEnvelope)occlusion.add(node,node.userData.haloEnvelope);});
 batchArchitecture();
+// The buildings and platforms are finished. Keep the local transforms for
+// hit testing, but do not rebuild their entire hierarchy every render pass.
+scene.traverse(o=>{if(o.userData.staticArchitecture){
+ o.updateWorldMatrix(true,true);
+ o.traverse(child=>{child.matrixAutoUpdate=false;child.matrixWorldAutoUpdate=false;});
+}});
 scene.traverse(o=>{if(o.isLight&&o.castShadow)shadowLights.push(o);});
 head.emissive.setHex(0xffb36b);tail.emissive.setHex(0xff3020);lampBulb.emissive.setHex(0xffca7d);
 const {ambient:ambientBrightness,fade:fadeLamps}=AlpenbahnLamps;
@@ -992,7 +998,7 @@ function render(elapsed){
  const viewerInTunnel=tunnel.inside(camera.position,true);
  const air=weather.update(elapsed,viewerInTunnel?'tunnel':Boolean(cabin||room),AlpenbahnSolar.clockAt(solarTime));
  const sunAngle=lighting.update(solarTime,focus,Boolean(cabin||room),air,elapsed);
- lighting.reflect(waterFx,elapsed);
+ if(quality.reflectWater)lighting.reflect(waterFx,elapsed);
  const snowDepth=snow.update(elapsed,air,sunAngle,i=>tunnel.inside(vehicles[i].position));
  const ambient=ambientBrightness(sunAngle,air);
  const power=lightFade(ambient,elapsed);
@@ -1015,7 +1021,7 @@ function render(elapsed){
  if(power>.001||trainPower>.001||headOn)occlusion.refresh();
  glare.update(power,trainPower,beam,air,mobile,cabin?vehicles[cabin.car]:null,haloBlocked);
  wet.update(elapsed,air.rain,ambient,cabin,cabin?tunnel.inside(vehicles[cabin.car].position):inTunnel,speed*AlpenbahnMotion.KMH_PER_UNIT);
- minimap.update(elapsed,vehicles[0].position,sunAngle,air,snowDepth);
+ minimap.update(elapsed,soundRide.distance/length,sunAngle,air,snowDepth);
 
  aperture.update(vehicles,power,camera.position,guide,trainPower);
  interior.illuminate(cabin,trainPower,elapsed);

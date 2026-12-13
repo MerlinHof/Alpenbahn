@@ -67,6 +67,7 @@
   let target=null,reflective=false;
   const reflectionLights=new Set();
   const aim=new THREE.Vector3(),up=new THREE.Vector3(),view=new THREE.Vector3();
+  const eyeFrustum=new THREE.Frustum(),eyeMatrix=new THREE.Matrix4();
   const bias=new THREE.Matrix4().set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1);
   let live=null;
   function material(color){
@@ -113,6 +114,7 @@
    return m;
   }
   function register(mesh,{lake=null,stream=null}={}){
+   mesh.geometry.computeBoundingSphere();
    surfaces.push({mesh,lake,stream});
    const ultra=mesh.material;
    // Same shaded, opaque water at any distance, with no view-dependent
@@ -143,7 +145,11 @@
   function capture(renderer,scene,camera,focus,mobile,quality,indoors=false){
    if(!reflective)return;
    const best=!indoors&&reflectionAt(surfaces,focus,camera.position.y);
-   if(!best){
+   if(best){
+    camera.updateMatrixWorld();
+    eyeFrustum.setFromProjectionMatrix(eyeMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+   }
+   if(!best||!surfaces.some(s=>(s===best.s||(best.s.lake?.name&&s.stream?.lakeOutlet===best.s.lake.name))&&eyeFrustum.intersectsObject(s.mesh))){
     if(live)for(const {mesh} of surfaces)mesh.material.userData.reflectHere.value=0;
     live=null;return;
    }
@@ -178,7 +184,7 @@
      settings.needsUpdate=false;settings.autoUpdate=false;
     }
     try{
-     renderer.setRenderTarget(target);renderer.clear();renderer.render(scene,mirror);
+     renderer.setRenderTarget(target);renderer.render(scene,mirror);
     }finally{for(const [settings,pending,auto] of updaters){settings.needsUpdate=pending;settings.autoUpdate=auto;}}
     for(const s of surfaces){
      const linked=live.lake?.name&&s.stream?.lakeOutlet===live.lake.name;
