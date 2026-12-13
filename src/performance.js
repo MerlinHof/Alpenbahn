@@ -12,6 +12,30 @@
  function pixelRatio(width,height,dpr,quality){
   return Math.min(dpr||1,quality.pixelRatio,Math.sqrt(quality.pixels/Math.max(1,width*height)));
  }
+ // On phones, trade excess Retina samples for frame time only if a sustained
+ // frame rate drop warrants it. Do not change the preset, detail, or shadow size.
+ function resolutionBudget(enabled){
+  const steps=[1,.91,.82,.74,.66];
+  let step=0,start=null,count=0,slow=0,fast=0;
+  function reset(){step=0;forget();}
+  function forget(){start=null;count=slow=fast=0;}
+  function sample(now){
+   if(!enabled)return false;
+   if(start===null){start=now;return false;}
+   count++;
+   const elapsed=now-start;
+   if(elapsed<1200)return false;
+   const fps=count*1000/elapsed;
+   start=now;count=0;
+   // Ignore suspensions and startup stalls rather than treating them as load.
+   if(elapsed>2850||fps<4){slow=fast=0;return false;}
+   slow=fps<32?slow+1:0;fast=fps>54?fast+1:0;
+   if(slow>=2&&step<steps.length-1){step++;slow=fast=0;return true;}
+   if(fast>=6&&step>0){step--;slow=fast=0;return true;}
+   return false;
+  }
+  return {sample,reset,forget,ratio:ideal=>Math.min(ideal,Math.max(.82,ideal*steps[step]))};
+ }
  function sizeShadow(shadow,size,limit){
   const n=Math.min(size,limit);
   if(shadow.mapSize.x===n&&shadow.mapSize.y===n)return;
@@ -38,6 +62,24 @@
   }
   return {next,reset};
  }
- const api={frameMeter,profile,defaultPreset,isPreset,pixelRatio,sizeShadow,cadence};
+ // Three evaluates every pooled spotlight per fragment, including lamps
+ // kept in the graph to avoid shader recompilation at dusk or camera cuts.
+ // Zero-output and finite-range lamps contribute exactly nothing here.
+ function installLightFastPath(chunks){
+  const spot=chunks.lights_pars_begin;
+  const signature='vec3 lVector = spotLight.position - geometryPosition;';
+  if(!spot?.includes(signature)||spot.includes('abSpotDistance2'))return false;
+  chunks.lights_pars_begin=spot.replace(signature,signature+`
+   float abSpotDistance2=dot(lVector,lVector);
+   if(all(equal(spotLight.color,vec3(0.0))) ||
+      (spotLight.distance>0.0 && abSpotDistance2>=spotLight.distance*spotLight.distance)){
+    light.color=vec3(0.0);
+    light.direction=vec3(0.0,1.0,0.0);
+    light.visible=false;
+    return;
+   }`);
+  return true;
+ }
+ const api={frameMeter,profile,defaultPreset,isPreset,pixelRatio,sizeShadow,cadence,installLightFastPath,resolutionBudget};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnPerformance=api;
 })(globalThis);

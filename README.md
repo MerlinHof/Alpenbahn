@@ -67,3 +67,5 @@ Die Außenkamera dreht und zoomt um die Dampflok. Die Innenkameras sitzen direkt
 - `test/` – Tests mit `node --test`
 
 Der mitgelieferte Three.js-Code steht unter der MIT-Lizenz in `vendor/LICENSE-three.txt`.
+
+**Bildrate auf Mobilgeräten.** Niedrig, Mittel und Hoch passen bei anhaltend niedriger Bildrate die interne Auflösung an. Landschaftsdetails, Lampen und Schattenauflösung bleiben erhalten. Ultra behält die gewählte Auflösung und die Wasserreflexionen. Die aktuelle Bildrate steht in den Einstellungen.

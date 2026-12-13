@@ -92,11 +92,12 @@
   const hemi=new THREE.HemisphereLight(0xffefd7,0x806950,1);
   const sun=new THREE.DirectionalLight(0xffe6c6,1.25);
   scene.add(hemi,sun);
-  function project(p,offset=.032){
+  function projectInto(p,target,offset=.032){
    const h=height(p.x,p.z),wet=waterAt(p.x,p.z,h);
    const surface=wet?(typeof wet.y==='function'?wet.y(p.z):wet.y):h;
-   return V((p.x-centerX)/rx,base(Math.max(surface,p.y))+offset,(p.z-centerZ)/rz*ratio);
+   return target.set((p.x-centerX)/rx,base(Math.max(surface,p.y))+offset,(p.z-centerZ)/rz*ratio);
   }
+  const project=(p,offset)=>projectInto(p,V(),offset);
   for(const lake of details.lakes??[]){
    // Same water plane as the ride. Terrain clips the shore continuously,
    // so it does not inherit the relief grid's sampling pattern.
@@ -220,6 +221,9 @@
   window.addEventListener('resize',resize);
   document.addEventListener('keydown',e=>{if(expanded&&e.key==='Escape'){e.preventDefault();show(false);}},true);
   let previousTick=-Infinity,selected=-1,last=null,press=null,dirty=true;
+  let lastDay=Infinity,lastCloud=Infinity,lastSnow=Infinity;
+  const mapPoint=V(),lastMarker=V(Infinity,Infinity,Infinity);
+  const preferences=document.getElementById('graphics-panel');
   resize();
   const cast=new THREE.Raycaster(),ndc=new THREE.Vector2(),hit=V(),zero=new THREE.Plane(V(0,1),0);
   function orient(){
@@ -229,7 +233,7 @@
   function draw(){
    orient();
    const point=expanded&&selected>=0?route[Math.round(stops[selected].at/stops[selected].total*route.length)%route.length]:last;
-   if(point)train.position.copy(project(point,.055));
+   if(point)projectInto(point,train.position,.055);
    renderer.render(scene,camera);dirty=false;
   }
   canvas.addEventListener('pointerdown',e=>{
@@ -273,13 +277,22 @@
   return {update(time,p,elevation=30,air={},snowDepth=0){
    last=p;snow.value=snowDepth;
    if(closing)return;
-   if(!expanded&&document.activeElement!==canvas&&!document.getElementById('graphics-panel').hidden)return;
+   if(!expanded&&document.activeElement!==canvas&&!preferences.hidden)return;
    if(!dirty&&time-previousTick<(expanded?.04:.15))return;
    const day=THREE.MathUtils.smoothstep(elevation,-10,28),cloud=air.cloud??0;
+   // The compact relief has no moving scenery apart from the train dot.
+   // Redraw its WebGL context only when that dot would move a physical
+   // pixel, or when daylight, clouds or snow visibly change.
+   if(!expanded&&!dirty){
+    projectInto(p,mapPoint,.055);
+    const step=(camera.right-camera.left)/Math.max(1,canvas.width);
+    if(lastMarker.distanceToSquared(mapPoint)<step*step&&Math.abs(day-lastDay)<.007&&
+      (day<.33)===(lastDay<.33)&&Math.abs(cloud-lastCloud)<.009&&Math.abs(snowDepth-lastSnow)<.008)return;
+   }
    hemi.color.setHex(day<.33?0xb1bce2:0xffeecf);hemi.intensity=.41+day*.69;
    sun.position.set(-2.2,2.4+day*2,1.7);
    sun.intensity=(.15+day*1.07)*(1-cloud*.70);
-   previousTick=time;draw();
+   previousTick=time;lastDay=day;lastCloud=cloud;lastSnow=snowDepth;draw();lastMarker.copy(train.position);
   }};
  }
  const api={create,nearest,boundary,inside,fitRelief,entryTransform,reliefHeight};

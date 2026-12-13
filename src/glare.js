@@ -35,17 +35,19 @@
    }
    if(!parts.length)return;
    owner.updateWorldMatrix(true,false);
-   entries.push({owner,moving,bounds,parts,worldBounds:bounds.clone().applyMatrix4(owner.matrixWorld),inverse:owner.matrixWorld.clone().invert()});
+   const entry={owner,bounds,parts,worldBounds:bounds.clone().applyMatrix4(owner.matrixWorld),inverse:owner.matrixWorld.clone().invert()};
+   entries.push(entry);if(moving)dynamic.push(entry);
   }
+  const dynamic=[];
   function refresh(){
-   for(const e of entries)if(e.moving){e.owner.updateWorldMatrix(true,false);e.inverse.copy(e.owner.matrixWorld).invert();e.worldBounds.copy(e.bounds).applyMatrix4(e.owner.matrixWorld);}
+   for(const e of dynamic){e.owner.updateWorldMatrix(true,false);e.inverse.copy(e.owner.matrixWorld).invert();e.worldBounds.copy(e.bounds).applyMatrix4(e.owner.matrixWorld);}
   }
   function blocked(eye,point){
    // Test both endpoints in local space, including uniformly scaled houses.
+   const minX=Math.min(eye.x,point.x),maxX=Math.max(eye.x,point.x),minY=Math.min(eye.y,point.y),maxY=Math.max(eye.y,point.y),minZ=Math.min(eye.z,point.z),maxZ=Math.max(eye.z,point.z);
    for(const {inverse,bounds,parts,worldBounds} of entries){
-    if(worldBounds.max.x<Math.min(eye.x,point.x)||worldBounds.min.x>Math.max(eye.x,point.x)||
-       worldBounds.max.z<Math.min(eye.z,point.z)||worldBounds.min.z>Math.max(eye.z,point.z)||
-       worldBounds.max.y<Math.min(eye.y,point.y)||worldBounds.min.y>Math.max(eye.y,point.y))continue;
+    if(worldBounds.max.x<minX||worldBounds.min.x>maxX||worldBounds.max.z<minZ||worldBounds.min.z>maxZ||
+       worldBounds.max.y<minY||worldBounds.min.y>maxY)continue;
     from.copy(eye).applyMatrix4(inverse);to.copy(point).applyMatrix4(inverse);
     ray.origin.copy(from);ray.direction.subVectors(to,from);
     const length=ray.direction.length();

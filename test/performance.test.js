@@ -60,3 +60,30 @@ test('FPS is averaged from actual frame spacing and ignores a suspended tab',()=
  for(let i=1;i<15;i++)assert.equal(meter.next(5000+i*1000/30),null);
  assert.equal(meter.next(5500),30);
 });
+test('phone resolution responds to sustained load, recovers slowly, and never changes the preset',()=>{
+ const {resolutionBudget}=require('../src/performance');
+ const budget=resolutionBudget(true),desktop=resolutionBudget(false);
+ let t=0;
+ const run=(frames,ms,controller=budget)=>{for(let i=0;i<frames;i++)controller.sample(t+=ms);};
+ run(42,65);
+ assert.equal(budget.ratio(1.35),1.35*.91);
+ budget.forget();t+=8000;run(3,16);
+ assert.equal(budget.ratio(1.35),1.35*.91);
+ run(620,16);
+ assert.equal(budget.ratio(1.35),1.35);
+ run(422,65);
+ assert.equal(budget.ratio(1.35),1.35*.66);
+ assert.equal(budget.ratio(1.05),.82);
+ run(300,65,desktop);
+ assert.equal(desktop.ratio(1.35),1.35);
+ budget.reset();
+ assert.equal(budget.ratio(1.35),1.35);
+});
+test('spotlight setup patches the vendored shaders exactly once',()=>{
+ const {installLightFastPath}=require('../src/performance');
+ const {ShaderChunk}=require('../vendor/three.min.js');
+ const chunks={lights_pars_begin:ShaderChunk.lights_pars_begin};
+ assert.equal(installLightFastPath(chunks),true);
+ assert.match(chunks.lights_pars_begin,/abSpotDistance2>=spotLight.distance\*spotLight.distance/);
+ assert.equal(installLightFastPath(chunks),false);
+});

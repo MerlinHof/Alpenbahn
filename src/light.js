@@ -76,7 +76,8 @@ void main(){
  gl_FragColor=vec4(mix(c,veilColor,veil),1.);
  #include <colorspace_fragment>
 }`}));
-    scene.add(sky);scene.userData.skyDome=sky;
+    // Render the expensive cloud shader only where opaque scenery leaves sky visible.
+    sky.renderOrder=1000;scene.add(sky);scene.userData.skyDome=sky;
     const color=x=>new THREE.Color(x), nightLow=color(0x253550), dayLow=color(0xdfdfc5), twilightLow=color(0xef8466);
     const nightHigh=color(0x0d152b),dayHigh=color(0x789fb5),twilightHigh=color(0x536d9c);
     const nightAmb=color(0x92a6d9), dayAmb=color(0xfff4db), duskAmb=color(0xf6c1a8), groundNight=color(0x384867), groundDay=color(0x73917d);
@@ -149,10 +150,10 @@ void main(){
         cabinView=inside;dirty=false;
       }
       const force=changed||!sunWasUp||Math.abs((elapsed-previousTime)-(renderTime-previousRender))>.4;
-      if(up){
+      if(up&&refresh(renderTime,force)){
        right.crossVectors(worldUp,sunDir).normalize();
        upAxis.crossVectors(sunDir,right).normalize();
-       if(refresh(renderTime,force||quality.sunSize>=4096))place(sun,focus);
+       place(sun,focus);
       }
       previousTime=elapsed;previousRender=renderTime;sunWasUp=up;
       ambient.intensity=THREE.MathUtils.lerp(.47,1.07,day);

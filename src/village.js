@@ -507,13 +507,19 @@
   smoke.frustumCulled=false;scene.add(smoke);
   const puff=new THREE.Object3D();
   let night=-1;
-  return {fitRoom,houses,ducks:ducks.map(o=>o.g),update(time,power,focus){
+  const nearest=Array(lightPool.length),scores=new Float64Array(lightPool.length);
+  return {fitRoom,houses,ducks:ducks.map(o=>o.g),light(power,focus){
    if(power>0&&focus){
-    for(const light of outside)light.distance=light.from.distanceToSquared(focus);
-    outside.sort((a,b)=>a.distance-b.distance);
+    nearest.fill(null);scores.fill(115**2);
+    for(const source of outside){
+     const d=source.from.distanceToSquared(focus);
+     let i=scores.length-1;if(d>=scores[i])continue;
+     while(i>0&&d<scores[i-1]){scores[i]=scores[i-1];nearest[i]=nearest[i-1];i--;}
+     scores[i]=d;nearest[i]=source;
+    }
     for(let i=0;i<lightPool.length;i++){
-     const lamp=lightPool[i],source=outside[i];
-     if(source&&source.distance<115**2){lamp.position.copy(source.from);lamp.target.position.copy(source.aim);lamp.intensity=source.power*power;}
+     const lamp=lightPool[i],source=nearest[i];
+     if(source){lamp.position.copy(source.from);lamp.target.position.copy(source.aim);lamp.intensity=source.power*power;}
      else lamp.intensity=0;
     }
    }else for(const lamp of lightPool)lamp.intensity=0;
@@ -521,6 +527,7 @@
     lampShade.emissive.setHex(0xffbf73);lampShade.emissiveIntensity=power*1.65;
     lampGlass.emissive.setHex(0xffbc73);lampGlass.emissiveIntensity=power*1.25;night=power;
    }
+  },animate(time,focus){
    for(const {g,l,j,li,wake} of ducks){
     // Swim at roughly the same ground speed on big and small lakes.
     // Previously the last lake's rate was negative, and the next-to-last

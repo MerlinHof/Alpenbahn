@@ -14,12 +14,15 @@ async function loadStep(value,label){
 const mobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||
  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const perf=AlpenbahnPerformance;
+perf.installLightFastPath(THREE.ShaderChunk);
 const initialPreset=AlpenbahnGraphics.choose(mobile);
 let quality=perf.profile(initialPreset);
+const resolution=perf.resolutionBudget(mobile);
 let renderer;
 try {renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});} catch {q('assist').hidden=false;window.alpenbahnReady?.();return;}
 
-renderer.setClearColor(0xa6bbb3);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.setClearColor(0xa6bbb3);renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;
+renderer.shadowMap.needsUpdate=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
 world.append(renderer.domElement);
 const shadowBudget=renderer.capabilities.maxTextures>=16?3:0;
@@ -28,7 +31,13 @@ renderer.debug.onShaderError=(gl,program,vertex,fragment)=>{
  renderErrors.add([gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment)].filter(Boolean).join(' '));
 };
 renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();q('assist').hidden=false;});
-renderer.domElement.addEventListener('webglcontextrestored',()=>{q('assist').hidden=true;});
+const shadowLights=[];
+renderer.domElement.addEventListener('webglcontextrestored',()=>{
+ q('assist').hidden=true;
+ for(const {shadow} of shadowLights){
+  shadow.map?.dispose();shadow.map=null;shadow.needsUpdate=true;
+ }
+});
 const scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0xacc2bc,.00215);
 const camera=new THREE.PerspectiveCamera(42,1,.28,1750);
@@ -159,7 +168,7 @@ async function ground(){
   const intersects=tunnel.overlaps(shape.boundingBox);
   const m=new THREE.Mesh(shape,intersects?bore:paper);m.receiveShadow=true;
   m.castShadow=true;if(intersects)m.customDepthMaterial=depth;
-  scene.add(m);
+  scene.add(m);freezeMesh(m);
  }
  seed=incomingSeed;
 }
@@ -182,6 +191,9 @@ for(const stream of streams){
 
 const mat=(color)=>aperture.enable(AlpenbahnPaper.finish(new THREE.MeshLambertMaterial({color,flatShading:true})));
 const boxGeo=new THREE.BoxGeometry(1,1,1);function box(parent,material,x,y,z,w,h,d,shadow=true){const m=new THREE.Mesh(boxGeo,material);m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=shadow;m.receiveShadow=shadow;parent.add(m);return m;}
+function freezeMesh(mesh){
+ mesh.updateMatrixWorld(true);mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;
+}
 function batchArchitecture(){
  scene.updateMatrixWorld(true);
  const clusters=new Map();
@@ -198,7 +210,7 @@ function batchArchitecture(){
   const m=new THREE.InstancedMesh(boxGeo,material,meshes.length);
   m.castShadow=castShadow;m.receiveShadow=receiveShadow;
   meshes.forEach((mesh,i)=>{m.setMatrixAt(i,mesh.matrixWorld);mesh.removeFromParent();});
-  scene.add(m);
+  scene.add(m);freezeMesh(m);
  }
 }
 const dummy=new THREE.Object3D();
@@ -208,13 +220,16 @@ function loc(u,offset=0){
  const p=track.getPointAt(wrap(u)),t=track.getTangentAt(wrap(u)),m=Math.hypot(t.x,t.z)||1;
  p.x-=t.z*offset/m;p.z+=t.x*offset/m;return p;
 }
-function chunked(geo,material,items,shadow=true,cell=64){
+function partition(items,cell){
  const bins=new Map();
  for(const item of items){
   const k=Math.floor(item[0]/cell)+':'+Math.floor(item[2]/cell);
   if(!bins.has(k))bins.set(k,[]);bins.get(k).push(item);
  }
- return [...bins.values()].map(items=>batch(geo,material,items,shadow));
+ return [...bins.values()];
+}
+function chunked(geo,material,items,shadow=true,cell=64){
+ return partition(items,cell).map(items=>batch(geo,material,items,shadow));
 }
 // The cross-section stays just below the sleepers; its shoulders taper
 // into the actual rendered terrain. Bridges and bores keep their own decks.
@@ -251,7 +266,7 @@ for(let i=0;i<samples;i++){
     for(let i=0,j=0;i<pos.length;i+=3){uv[j++]=pos[i]*.80;uv[j++]=pos[i+2]*.80;}
     shape.setAttribute('uv',new THREE.BufferAttribute(uv,2));
    }
-   const mesh=new THREE.Mesh(shape,finish);mesh.receiveShadow=true;scene.add(mesh);
+   const mesh=new THREE.Mesh(shape,finish);mesh.receiveShadow=true;scene.add(mesh);freezeMesh(mesh);
   }
   ballastPos=[];ballastCol=[];deckPos=[];
  }
@@ -416,12 +431,19 @@ const tiered=new THREE.LatheGeometry([
  new THREE.Vector2(.15,.10),new THREE.Vector2(.23,.25),new THREE.Vector2(.0,.50)
 ],7);
 const winds=[[new THREE.ConeGeometry(.52,1,5),trees],[tiered,larches],[new THREE.IcosahedronGeometry(.55,0),birches]].map(([geo,items])=>{
- const crown=batch(geo,snow.collect(mat(0xffffff),{amount:1,slope:-.08,grain:.38}),items);crown.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
- crown.computeBoundingSphere();crown.boundingSphere.radius+=1;return AlpenbahnPaper.wind(THREE,crown,items);
-});
-const breeze=time=>winds.forEach(wind=>wind(time));
-batch(boxGeo,mat(0xffffff),trunks);
-const rocks=[];for(let i=0;i<360;i++){const x=range(-238,238),z=range(-322,105),y=height(x,z);if(dtrack(x,z)<2.9||lakes.some(l=>y<l.y+.2&&!l.sea&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||y>30)continue;const s=range(.25,1.35);rocks.push([x,y-.025,z,s,s*.57,s*.81,range(0,6.28),rand()>.5?0x9c9b7a:0x8c8a6e]);}batch(new THREE.DodecahedronGeometry(1,0),snow.collect(mat(0xffffff),{slope:.34}),rocks);
+ const material=snow.collect(mat(0xffffff),{amount:1,slope:-.08,grain:.38});
+ return partition(items,96).map(items=>{
+  const crown=batch(geo,material,items);crown.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  crown.computeBoundingSphere();crown.boundingSphere.radius+=1;
+  return {bounds:crown.boundingSphere,animate:AlpenbahnPaper.wind(THREE,crown,items)};
+ });
+}).flat();
+const breeze=(time,focus)=>{
+ for(const {bounds,animate} of winds)
+  if(focus.distanceToSquared(bounds.center)<(bounds.radius+275)**2)animate(time);
+};
+chunked(boxGeo,mat(0xffffff),trunks,true,80);
+const rocks=[];for(let i=0;i<360;i++){const x=range(-238,238),z=range(-322,105),y=height(x,z);if(dtrack(x,z)<2.9||lakes.some(l=>y<l.y+.2&&!l.sea&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||y>30)continue;const s=range(.25,1.35);rocks.push([x,y-.025,z,s,s*.57,s*.81,range(0,6.28),rand()>.5?0x9c9b7a:0x8c8a6e]);}chunked(new THREE.DodecahedronGeometry(1,0),snow.collect(mat(0xffffff),{slope:.34}),rocks,true,96);
 AlpenbahnLandscapeDetail.create({THREE,height,waterAt:terrain.waterAt,lakes,route,batch,geometry,mobile,snow,
  clear:(x,z)=>surfaceTrackDistance(x,z)>5.2&&!nearHouse(x,z)&&!platformSite(x,z)});
 const updateBackcountry=AlpenbahnBackcountry.create({THREE,extent,height,waterAt:terrain.waterAt,chunked,mat,geometry,mobile,lakes,streams,route,snow,
@@ -436,7 +458,7 @@ const post=[];for(let d=38;d<length;d+=52){
   post.push([p.x,y+.53,p.z,.144,.082,.135,0,0xb64f37]);
  }
 }
-batch(boxGeo,mat(0xffffff),post);
+chunked(boxGeo,mat(0xffffff),post,true,96);
 
 await loadStep(75,'Lok und Wagen werden zusammengesetzt …');
 const red=mat(0xad4938), roof=mat(0x9b5140), redShade=mat(0x963c32), sill=mat(0x482f29),  windowTrim=mat(0xe4cfad), tyre=mat(0x343936), head=mat(0xffc079), tail=mat(0x682b25);
@@ -720,7 +742,17 @@ canvas.addEventListener('wheel',e=>{
   seatLook.drag(-e.deltaX*px,-e.deltaY*px,Math.min(canvas.clientWidth,canvas.clientHeight),view===1);
  }else zoom=clamp(zoom*Math.exp(e.deltaY*.0011),...zoomLimits);
 },{passive:false});
-let compact=false;function resize(){const w=world.clientWidth,h=world.clientHeight;compact=w/h<.9;camera.aspect=w/Math.max(h,1);camera.fov=compact?51:45;camera.updateProjectionMatrix();renderer.setPixelRatio(perf.pixelRatio(w,h,window.devicePixelRatio,quality));renderer.setSize(w,h,false);}
+let compact=false,priorProjection,renderWidth=0,renderHeight=0;
+function resize(){
+ renderWidth=world.clientWidth;renderHeight=world.clientHeight;
+ compact=renderWidth/renderHeight<.9;
+ camera.aspect=renderWidth/Math.max(renderHeight,1);priorProjection=null;camera.updateProjectionMatrix();
+ resizeBuffer();
+}
+function resizeBuffer(){
+ const dpr=perf.pixelRatio(renderWidth,renderHeight,window.devicePixelRatio,quality);
+ renderer.setDrawingBufferSize(renderWidth,renderHeight,resolution.ratio(dpr));
+}
 window.addEventListener('resize',resize);resize();
 function place(i,u){
  const p=loc(u),m=vehicles[i];
@@ -729,6 +761,11 @@ function place(i,u){
  m.rotation.set(-Math.atan2(b.y-a.y,Math.hypot(b.x-a.x,b.z-a.z)),Math.atan2(b.x-a.x,b.z-a.z),0,'YXZ');
 }
 const aim=V(),seatEye=V(),seatDirection=V();
+function projection(near,fov,x=0,y=0){
+ if(priorProjection&&priorProjection[0]===near&&priorProjection[1]===fov&&priorProjection[2]===x&&priorProjection[3]===y&&priorProjection[4]===camera.aspect)return;
+ priorProjection=[near,fov,x,y,camera.aspect];camera.near=near;camera.fov=fov;camera.updateProjectionMatrix();
+ if(x||y){camera.projectionMatrix.elements[8]+=x;camera.projectionMatrix.elements[9]+=y;camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();}
+}
 let soundRide={distance:0,phase:"stop"},soundDelta=0;
 function update(dt,ride){
  soundRide=ride;
@@ -743,21 +780,20 @@ function update(dt,ride){
  for(let i=0;i<vehicles.length;i++)place(i,u-(i*spacing)/length);
  const engine=vehicles[0].position;
  guide.set(engine.x,engine.y+1.35,engine.z);
- camera.near=(view||room) ? .10 : .65;
  if(room){
   seatEye.set(-room.w*.22,1.35,-room.d*.29);
   seatDirection.set(...seatLook.direction(dt,.73,-.08,.54));
   AlpenbahnLook.aimFromSeat(camera,room.g,seatEye,seatDirection,aim);
-  camera.fov=compact?75:67;camera.updateProjectionMatrix();return;
+  projection(.10,compact?75:67);return;
  }
  const v=interior.views[view];
  if(v){
-  const car=vehicles[v.car];car.updateMatrixWorld(true);
+  const car=vehicles[v.car];car.updateWorldMatrix(true,false);
   seatEye.set(...v.eye);
   seatDirection.set(...v.aim).sub(seatEye);
   seatDirection.set(...seatLook.direction(dt,seatDirection.x,seatDirection.y,seatDirection.z));
   AlpenbahnLook.aimFromSeat(camera,car,seatEye,seatDirection,aim);
-  camera.fov=v.fov+(compact?7:0);camera.updateProjectionMatrix();return;
+  projection(.10,v.fov+(compact?7:0));return;
  }
  trainDir.copy(track.getTangentAt(u));
  const a=azimuth-.12+trainDir.x*.14,b=.24+elevation;
@@ -783,9 +819,7 @@ function update(dt,ride){
  camPos.lerp(desired,1-Math.exp(-dt*3.0));look.lerp(surfaceFocus,1-Math.exp(-dt*4.4));
  camera.position.copy(camPos);camera.lookAt(look);
  // Shift the composition, not the orbit pivot: every mode remains train-relative.
- camera.fov=compact?51:45;camera.updateProjectionMatrix();
- camera.projectionMatrix.elements[8]+=panX;camera.projectionMatrix.elements[9]+=panY;
- camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+ projection(.65,compact?51:45,panX,panY);
 }
 // Keep every light in the scene at zero intensity by day. Neither the shader
 // light count nor its shadow-map bindings change when the sun sets.
@@ -912,6 +946,7 @@ const connectedPaths=AlpenbahnPaths.create({THREE,stops,loc,length,houses:villag
  geometry,mat,scene,snow});
 scene.traverse(node=>{if(node.userData.haloEnvelope)occlusion.add(node,node.userData.haloEnvelope);});
 batchArchitecture();
+scene.traverse(o=>{if(o.isLight&&o.castShadow)shadowLights.push(o);});
 head.emissive.setHex(0xffb36b);tail.emissive.setHex(0xff3020);lampBulb.emissive.setHex(0xffca7d);
 const {ambient:ambientBrightness,fade:fadeLamps}=AlpenbahnLamps;
 const firstLight=ambientBrightness(AlpenbahnSolar.solarAt(AlpenbahnSolar.clockAt(0)).elevation);
@@ -928,7 +963,7 @@ function applyGraphics(name){
   perf.sizeShadow(light.shadow,quality.headSize,limit);
  }
  refreshHead=perf.cadence(quality.headInterval);headWasOn=false;
- document.body.dataset.graphics=name;resize();
+ resolution.reset();document.body.dataset.graphics=name;resize();
 }
 applyGraphics(initialPreset);
 const measureFps=AlpenbahnGraphics.bind(q('graphics-button'),q('graphics-panel'),initialPreset,applyGraphics);
@@ -938,6 +973,8 @@ const soundscape=AlpenbahnSound.create({THREE,vehicles,spacing,lakes,streams,bou
 const soundBridge=p=>!!terrain.waterAt(p.x,p.z);
 const shadowFocus=V();
 const updateScenery=perf.cadence(mobile?1/30:0);
+const updateBatches=perf.cadence(1/12);
+const lastBatchFocus=V(Infinity,Infinity,Infinity);
 function haloBlocked(eye,point,emitter,probe){
  if(occlusion.blocked(eye,point))return true;
  const count=Math.ceil(Math.min(42,eye.distanceTo(point)/.85));
@@ -975,30 +1012,36 @@ function render(elapsed){
  }
  head.emissiveIntensity=beam*2.35;
  headWasOn=headOn;
- occlusion.refresh();
+ if(power>.001||trainPower>.001||headOn)occlusion.refresh();
  glare.update(power,trainPower,beam,air,mobile,cabin?vehicles[cabin.car]:null,haloBlocked);
  wet.update(elapsed,air.rain,ambient,cabin,cabin?tunnel.inside(vehicles[cabin.car].position):inTunnel,speed*AlpenbahnMotion.KMH_PER_UNIT);
  minimap.update(elapsed,vehicles[0].position,sunAngle,air,snowDepth);
 
  aperture.update(vehicles,power,camera.position,guide,trainPower);
  interior.illuminate(cabin,trainPower,elapsed);
- if(updateScenery(elapsed)){
-  updateBackcountry(camera.position);
-  breeze(elapsed);
-  animateWildlife(elapsed,sunAngle< -4,room?camera.position:guide,air);
+ if(updateBatches(elapsed,camera.position.distanceToSquared(lastBatchFocus)>16**2)){
+  lastBatchFocus.copy(camera.position);updateBackcountry(camera.position);
  }
- village.update(elapsed,power,room?camera.position:guide);
+ if(updateScenery(elapsed)){
+  breeze(elapsed,camera.position);
+  animateWildlife(elapsed,sunAngle< -4,room?camera.position:guide,air);
+  village.animate(elapsed,room?camera.position:guide);
+ }
+ village.light(power,room?camera.position:guide);
  drawSteam(elapsed,vehicles[0],speed,camera,crank);
  soundscape.update({time:elapsed,camera,cabin,room,phase:soundRide.phase,distance:soundRide.distance,delta:soundDelta,
   speed,air,night:sunAngle< -4,tunnel:viewerInTunnel,engineTunnel:inTunnel,
   bridge:soundBridge});
  waterFx.capture(renderer,scene,camera,focus,mobile,quality,Boolean(cabin||room));
+ renderer.shadowMap.needsUpdate=shadowLights.some(light=>light.shadow.needsUpdate);
  renderer.render(scene,camera);
 }
 const start=performance.now();let last=start;
+document.addEventListener('visibilitychange',resolution.forget);
 function frame(now){
  const dt=Math.min(.15,Math.max(0,(now-last)/1000));last=now;
- update(dt,throttle.step(dt,speedometer.held()));render((now-start)/1000);measureFps(performance.now());requestAnimationFrame(frame);
+ if(!document.hidden&&now-start>3800&&quality!==perf.profile('ultra')&&resolution.sample(now))resizeBuffer();
+ update(dt,throttle.step(dt,speedometer.held()));render((now-start)/1000);measureFps(now);requestAnimationFrame(frame);
 }
 await loadStep(96,'Licht, Schatten und das erste Bild werden vorbereitet …');
 update(0,throttle.state());render(0);
