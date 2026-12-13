@@ -33,13 +33,18 @@
    const a=(i*.123+i*.618)%1*6.28318,d=10+i*3.67;
    homes.push([x+d*Math.cos(a+r),z+d*Math.sin(a+r),r+(i%3)*.51,.85+(i%5)*.11,name]);
   }
-  const loopNames=['Silberalpsee','Hintergrat'];
+  const loopNames=new Set(['Silberalpsee','Hintergrat','Uferweid','Gratwies','Lärchensee']);
+  const hamlets={
+   Uferweid:[[-23,13,.83],[-12,23,.82],[4,12,1.0],[15,26,.76],[28,19,.89]],
+   Gratwies:[[-28,13,1.10],[-18,23,.86],[-8,14,.91],[4,27,.87],[13,17,1.04],[24,28,.78],[34,19,.91]],
+   Lärchensee:[[-36,15,.88],[-19,11,1.01],[-5,14,.80],[5,18,.90],[18,11,.77]]
+  };
   for(const st of stops){
-   if(loopNames.includes(st.name)){
+   if(loopNames.has(st.name)){
     // A compact group of buildings on either side of the approach path.
     // These are candidates, not fixed foundations: the footprint survey below
     // discards wet, steep, or overlapping plots.
-    for(const [along,across,scale] of [[-45,17,.94],[-29,11,.99],[-21,20,.82],[-12,14,1.08],[-5,24,.87],[3,12,.94],[10,21,1.04],[24,18,.84],[-24,32,.89],[11,35,.90]]){
+    for(const [along,across,scale] of hamlets[st.name]??[[-45,17,.94],[-29,11,.99],[-21,20,.82],[-12,14,1.08],[-5,24,.87],[3,12,.94],[10,21,1.04],[24,18,.84],[-24,32,.89],[11,35,.90]]){
      const u=(st.at+along)/length;
      const p=loc(u,st.side*(st.width+across)),q=loc((st.at+along*.7-3)/length,st.side*(st.width+6));
      homes.push([p.x,p.z,Math.atan2(q.x-p.x,q.z-p.z),scale,st.name]);
@@ -430,7 +435,7 @@
   }
   // At each lowland lake find a gentle shoreline with wet land ahead and
   // a clear walk back from it, then lay the jetty across the actual waterline.
-  const jettyLakes=[...lakes.slice(0,2),...lakes.filter(l=>l.name==='Silberalpsee')];
+  const jettyLakes=[...lakes.slice(0,2),...lakes.filter(l=>l.jetty||l.name==='Silberalpsee')];
   for(const [li,l] of jettyLakes.entries()){
    const town=townGroups.get(l.name);
    const candidates=[];

@@ -186,3 +186,42 @@ test('two grounded halts serve the loop: Silberalpsee faces the tarn and Hinterg
   }
  }
 });
+
+test('both annotated diversions belong to one circuit and keep all nine original stops',()=>{
+ assert.equal(stations.length,12);
+ const length=trace.getLength(),n=Math.ceil(length/.75);
+ const route=Array.from({length:n},(_,i)=>trace.getPointAt(i/n));
+ const hits=new Map();
+ for(const {name,point:[x,z]} of stations){
+  let best=Infinity,at=-1;
+  route.forEach((p,i)=>{
+   const distance=Math.hypot(p.x-x,p.z-z);
+   if(distance<best){best=distance;at=i;}
+  });
+  const tolerance=['Uferweid','Gratwies','Lärchensee'].includes(name)?4:name==='Seewind'?20:5;
+  assert.ok(best<tolerance,name+' must be on the surveyed line: '+best.toFixed(2));
+  hits.set(name,at);
+ }
+ for(const chain of [
+  ['Alpensee','Tannenried','Silberalpsee','Hintergrat','Spiegelalp','Waldhöhe','Uferweid','Seewind','Gratwies','Lärchensee','Seebrugg','Hochalm']
+ ])assert.ok(chain.every((name,i)=>hits.has(name)&&(!i||hits.get(name)>hits.get(chain[i-1]))));
+ assert.ok(length>10900&&length<11400);
+ const lake=lakes.find(l=>l.name==='Lärchensee');
+ let crossing=0;
+ for(const p of route)if(terrain.waterAt(p.x,p.z)===lake){
+  assert.ok(p.y>=lake.y+1.1,'the lake crossing needs clearance');
+  crossing+=length/n;
+ }
+ assert.ok(crossing>75&&crossing<145);
+ for(const st of stations.filter(s=>['Uferweid','Gratwies','Lärchensee'].includes(s.name))){
+  for(let offset=-30;offset<=4;offset+=1){
+   const u=(hits.get(st.name)/n+offset/length+1)%1,p=trace.getPointAt(u),t=trace.getTangentAt(u);
+   const h=Math.hypot(t.x,t.z);
+   if(offset>=-24&&offset<=1)assert.ok(Math.abs(t.y)/h<.095,st.name+' boarding area should be nearly level');
+   for(const across of [0,1.2,st.width]){
+    const x=p.x-st.side*across*t.z/h,z=p.z+st.side*across*t.x/h;
+    assert.ok(!terrain.waterAt(x,z),st.name+' platform should be dry');
+   }
+  }
+ }
+});

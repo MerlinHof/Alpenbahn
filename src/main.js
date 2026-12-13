@@ -104,7 +104,7 @@ const stops=stations.map(st=>{
  const [x,z]=st.point;
  const index=route.reduce((best,p,i)=>(p.x-x)**2+(p.z-z)**2<(route[best].x-x)**2+(route[best].z-z)**2?i:best,0);
  return {...st,at:index*length/samples};
-});
+}).sort((a,b)=>a.at-b.at);
 const service=AlpenbahnMotion.service(length,stops.map(st=>st.at),stops[0].at-AlpenbahnMotion.CRUISE*AlpenbahnMotion.BRAKE_SECONDS/2-13);
 const throttle=AlpenbahnMotion.playback(service),speedometer=AlpenbahnSpeedometer.create(q('speed-button'));
 function stationBay({along,signed}){
@@ -317,7 +317,7 @@ railVertices=railTint=null;
 // Keep the stone lake viaduct, and span smaller dry hollows with open timber
 // supports rather than changing the relief to prop up the ballast.
 const deck=mat(0x7d786b),stone=mat(0x9a8f7e),cap=mat(0xab9c83),timber=mat(0x715741);
-const supports=[], woodDeck=[],woodRails=[],woodPiers=[],lakeDeck=[],lakeRails=[],lakePiers=[],lakeCaps=[];
+const supports=[], woodDeck=[],woodRails=[],woodPiers=[],lakeDeck=[],lakeRails=[],lakePiers=[],lakeCaps=[],tarnDeck=[],tarnRails=[],tarnPiers=[],tarnCaps=[];
 for(let i=0;i<route.length;i+=2){
  const a=route[i],b=route[(i+2)%samples];
  const x=(a.x+b.x)/2,z=(a.z+b.z)/2,y=(a.y+b.y)/2,bottom=terrain.height(x,z);
@@ -333,12 +333,12 @@ for(let i=0;i<route.length;i+=2){
  const longBridge=wet===AlpenbahnRoute.greatLake||(x>824&&x<934&&z>290&&z<469&&gap>1.3);
  const overLake=longBridge||!!wet?.bridge;
  if(longBridge)lakeDeck.push([x,y-.38,z,2.52,.46,d+.08,angle]);
- else if(overLake){const obj=box(scene,deck,x,y-.285,z,2.50,.28,d+.055);obj.rotation.y=angle;}
+ else if(overLake)tarnDeck.push([x,y-.285,z,2.50,.28,d+.055,angle]);
  else woodDeck.push([x,y-.285,z,2.50,.28,d+.055,angle]);
  for(const side of [-1,1]){
   const railX=x+side*Math.cos(angle)*1.15,railZ=z-side*Math.sin(angle)*1.15;
   if(longBridge)lakeRails.push([railX,y-.070,railZ,.13,.19,d+.075,angle]);
-  else if(overLake){const rail=box(scene,cap,railX,y-.058,railZ,.135,.18,d+.065);rail.rotation.y=angle;}
+  else if(overLake)tarnRails.push([railX,y-.058,railZ,.135,.18,d+.065,angle]);
   else woodRails.push([railX,y-.058,railZ,.135,.18,d+.065,angle]);
  }
  if(i%(longBridge?18:overLake?10:4)===0){
@@ -347,8 +347,8 @@ for(let i=0;i<route.length;i+=2){
    lakePiers.push([x,(base+top)/2,z,1.57,top-base,1.13,angle]);
    lakeCaps.push([x,y-.58,z,2.31,.27,1.65,angle]);
   }else if(overLake){
-   const pier=box(scene,stone,x,(bottom+y-.40)/2,z,1.76,y-.4-bottom,.80);pier.rotation.y=angle;
-   const capital=box(scene,cap,x,y-.49,z,2.15,.22,1.14);capital.rotation.y=angle;
+   tarnPiers.push([x,(bottom+y-.40)/2,z,1.76,y-.4-bottom,.80,angle]);
+   tarnCaps.push([x,y-.49,z,2.15,.22,1.14,angle]);
   }else{
    for(const side of [-1,1]){
     const px=x+side*Math.cos(angle)*.84,pz=z-side*Math.sin(angle)*.84,base=height(px,pz);
@@ -358,7 +358,7 @@ for(let i=0;i<route.length;i+=2){
  }
 }
 chunked(boxGeo,mat(0xffffff),supports);
-for(const [pieces,material] of [[lakeDeck,deck],[lakeRails,cap],[lakePiers,stone],[lakeCaps,cap]])chunked(boxGeo,material,pieces);
+for(const [pieces,material] of [[lakeDeck,deck],[lakeRails,cap],[lakePiers,stone],[lakeCaps,cap],[tarnDeck,deck],[tarnRails,cap],[tarnPiers,stone],[tarnCaps,cap]])chunked(boxGeo,material,pieces);
 for(const pieces of [woodDeck,woodRails,woodPiers])chunked(boxGeo,timber,pieces);
 tunnel.build(scene,geometry,mat,box,loc);
 await loadStep(63,'Dörfer und alpines Gelände werden eingerichtet …');
@@ -401,7 +401,11 @@ for(const [cx,cz,rx,rz,n] of groves){for(let i=0;i<n*5.2;i++){
 const moreForest=[
  [-318,366,125,94,1520],[-511,480,112,75,1180],[-579,621,86,127,1640],[-441,792,139,92,1450],
  [-128,822,137,104,1010],[135,813,142,88,860],[469,774,131,105,990],[691,578,111,113,1390],
- [633,265,131,74,850],[381,143,148,72,920],[-179,315,94,55,480],[253,719,93,61,660]
+ [633,265,131,74,850],[381,143,148,72,920],[-179,315,94,55,480],[253,719,93,61,660],
+ // Irregular treelines frame the new views without obscuring the lakes.
+ [585,35,111,85,395],[823,-152,144,107,475],[978,-471,121,172,590],
+ [485,-906,159,81,285],[294,-763,156,78,300],[-17,-753,74,164,335],
+ [379,-429,59,106,180],[553,-348,59,98,253],[481,-211,81,67,255]
 ];
 const moss=new Map(),bigFir=[],highPine=[],newBark=[],deadwood=[],twigs=[];
 for(const [cx,cz,rx,rz,count] of moreForest){

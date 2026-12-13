@@ -18,5 +18,7 @@ test('shore pigment hugs gentle banks and high ridges take snow',()=>{
  assert.ok(w(l.y+.2,.04)[6]>.35);
  assert.equal(w(l.y+5,.04)[6],0);
  assert.equal(w(l.y+.2,.7)[6],0);
- assert.equal(weights(40,100,150,.7)[5],1);
+ // Wind strips snow off steep ridges, while sheltered high bowls keep it.
+ assert.equal(weights(40,100,150,.15)[5],1);
+ assert.ok(weights(40,100,150,.7)[5]>.60&&weights(40,100,150,.7)[5]<.85);
 });

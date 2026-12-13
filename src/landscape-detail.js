@@ -106,6 +106,20 @@
     if(j%3!==0)add('flower',x,y+h*.88,z,.09+rand()*.055,.085,.11,flower,a);
    }
   }
+  // Daffodils by Uferweid, alpine asters across the Gratwies shelf,
+  // and a carpet of heath among the larches. Leave open sightlines past them.
+  for(const [cx,cz,rx,rz,pigment] of [[250,684,42,16,0xe7bd51],[318,718,38,19,0xece1b1],
+   [553,-824,66,21,0xaa88bd],[627,-844,43,19,0xe8c05d],[431,-397,31,17,0xe8d8a4],
+   [500,-428,38,21,0xb184ba],[-53,-681,40,59,0xe8dfbe]]){
+   for(let j=0;j<(mobile?63:109);j++){
+    const a=rand()*TAU,r=Math.sqrt(rand())*(.80+.20*Math.sin(a*3+cx));
+    const x=cx+Math.cos(a)*rx*r,z=cz+Math.sin(a)*rz*r,y=dry(x,z,.94);
+    if(y===null)continue;
+    const h=.14+rand()*.28;
+    add('plants',x,y-.02,z,.34,h,.36,pick([0x82934c,0x697f42,0x97a15a]),a);
+    if(j%4!==0)add('flower',x,y+h*.81,z,.11+rand()*.07,.10,.12,j%9===0?0xf0e3c3:pigment,a);
+   }
+  }
   const material=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
   const whiteRock=snow.collect(material.clone(),{slope:.38}), evergreen=snow.collect(material.clone(),{slope:-.09,amount:1,grain:.38});
   const visibility=[];

@@ -56,6 +56,12 @@ function height(x,z){
  const profile=r*(1+.19*Math.sin(5*angle+p)+.08*Math.sin(9*angle-p));const ridge=Math.max(0,1-profile);
  h=Math.max(h,a*(.65*ridge**1.05+.35*ridge**2.5)+Math.max(0,1-r)*2*Math.sin(x*.59+z*.24));
  }
+ // Glacial shelves on the outer loop. Broad, irregular basins separate
+ // the summits; these are watershed features, not a cut along the rails.
+ const upperShelf=Math.hypot((x-102+(z+850)*.29)/235,(z+862)/119);
+ const hangingValley=Math.hypot((x+44-(z+675)*.115)/90,(z+659)/183);
+ h*=1-.88*(1-smooth(.25,1.05,upperShelf));
+ h*=1-.80*(1-smooth(.20,1.05,hangingValley));
  let y=base+h;
  // Shape the dry watershed first. The lakes below are flat planes; the
  // triangulated heightfield, not a drawn shoreline, hides the plane on land.
