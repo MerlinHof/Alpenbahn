@@ -26,11 +26,13 @@
    }
   };
  }
- // A touch drag moves the scene with the finger in both camera modes.
- // Desktop retains its established orbit convention.
- function orbitDelta(dx,dy,pointerType){
-  const sign=pointerType==='touch'?-1:1;
-  return [-dx*.006*sign,dy*.004*sign];
+ // The outside camera orbits in the same direction for mouse and touch.
+ function orbitDelta(dx,dy){
+  return [-dx*.006,dy*.004];
+ }
+ function exteriorPan(dx,dy,pointerType,sensitivity){
+  const direction=pointerType==='touch'?-1:1;
+  return [-dx*sensitivity*direction,dy*sensitivity*direction];
  }
  // The overhead limit keeps a tiny horizontal component to stabilize camera roll.
  const orbitPitch=(pitch)=>Math.max(-.22,Math.min(Math.PI*.5-.004,pitch));
@@ -44,6 +46,6 @@
   car.localToWorld(camera.position.copy(eye));
   camera.lookAt(car.localToWorld(target.copy(eye).add(direction)));
  }
- const api={create,aimFromSeat,orbitDelta,orbitPitch,orbitOffset};
+ const api={create,aimFromSeat,orbitDelta,exteriorPan,orbitPitch,orbitOffset};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnLook=api;
 })(globalThis);

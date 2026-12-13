@@ -14,7 +14,7 @@
  function crossings(distance,step,offset=0){
   return Math.floor((distance+offset+1e-8)/step);
  }
- function create({THREE,vehicles,spacing,lakes,streams,boundary,houses,birds,cattle,ducks,trees,mute,doc=document,host=root}){
+ function create({THREE,vehicles,spacing,lakes,streams,boundary,houses,birds,cattle,ducks,trees,mute,button,doc=document,host=root}){
   const palette=root.AlpenbahnSoundPalette,random=palette.random(162943);
   let pref=false,active=false,suspendTimer=0,ctx=null,graph=null,lastMix=-Infinity,lastCall=-Infinity,lastDetail=-Infinity,sequence=0;
   let previous=null,cylinderCount,braking=false,nextIdle=0,rolled=0,doppler=1,lastRange=null,origin=null;
@@ -26,6 +26,24 @@
   }
   try{pref=host.localStorage.getItem(KEY)==='1';}catch{}
   mute.checked=pref;
+  const nav=host.navigator??{};
+  const appleTouch=/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1);
+  let asked=false,failed=false,ownSession=false;
+  function paint(){
+   if(!button)return;
+   const on=active&&!pref&&ctx?.state==='running'&&!failed;
+   const state=on?'on':pref?'off':failed?'retry':'ready';
+   const label=on?'Ton ausschalten':failed?'Ton erneut starten':'Ton einschalten';
+   button.dataset.sound=state;button.title=label;button.setAttribute('aria-label',label);
+  }
+  function session(on){
+   try{
+    if(!nav.audioSession)return;
+    if(on){nav.audioSession.type='playback';ownSession=true;}
+    else if(ownSession){nav.audioSession.type='auto';ownSession=false;}
+   }catch{}
+  }
+  paint();
   const orientation=new THREE.Vector3(),position=new THREE.Vector3();
   const water={river:{x:0,y:0,z:0},lake:{x:0,y:0,z:0}};
   const treePosition={x:0,y:0,z:0};
@@ -78,11 +96,14 @@
    master.gain.value=0;dry.connect(comp);comp.connect(master);master.connect(ctx.destination);
    // One small reflections bus, shared by every track. Indoor walls and
    // tunnel reflections are mixed in, not baked into each sound.
-   const echo=ctx.createConvolver(),returnLevel=ctx.createGain(),send=ctx.createGain();
-   const hz=ctx.sampleRate,ir=ctx.createBuffer(2,Math.round(hz*.70),hz);
-   for(let i=0;i<2;i++)ir.getChannelData(i).set(palette.impulse(17933+i*13,.70,8.2,hz).data);
-   echo.buffer=ir;returnLevel.gain.value=.29;send.gain.value=0;
-   send.connect(echo);echo.connect(returnLevel);returnLevel.connect(comp);
+   const send=ctx.createGain();send.gain.value=0;
+   try{
+    const echo=ctx.createConvolver(),returnLevel=ctx.createGain();
+    const hz=ctx.sampleRate,ir=ctx.createBuffer(2,Math.round(hz*.70),hz);
+    for(let i=0;i<2;i++)ir.getChannelData(i).set(palette.impulse(17933+i*13,.70,8.2,hz).data);
+    echo.buffer=ir;returnLevel.gain.value=.29;
+    send.connect(echo);echo.connect(returnLevel);returnLevel.connect(comp);
+   }catch{/* Still play the dry mix if browser reverb is unavailable. */}
    graph={master,dry,send,clips:new Map(),loops:Object.create(null),voices:0};
    channels('machinery','machinery',1);
    for(let i=1;i<vehicles.length;i++)channels('rolling'+i,'rolling',.83+i*.037);
@@ -138,39 +159,71 @@
    src.onended=()=>{graph.voices--;src.disconnect();v.filter.disconnect();v.gain.disconnect();v.pan?.disconnect();};
    src.start(ctx.currentTime+delay);
   }
-  function unlock(e){
+  function resume(context){
+   if(context.state==='running'){paint();return;}
+   // Calling resume inline, rather than after graph loading, preserves
+   // Safari's transient activation. The silent one-frame source primes
+   // older WebKit audio destinations in the same gesture.
+   try{
+    const prime=context.createBufferSource();
+    prime.buffer=context.createBuffer(1,1,context.sampleRate);
+    prime.connect(context.destination);prime.onended=()=>prime.disconnect();prime.start();
+   }catch{}
+   context.resume().then(()=>{
+    if(ctx!==context)return;
+    if(!active&&context.state==='running')context.suspend().catch(()=>{});
+    paint();
+   },()=>{if(ctx===context){failed=true;paint();}});
+  }
+  function unlock(e,explicit=false){
    if(pref||doc.hidden||!e.isTrusted||e.repeat)return;
-   if(e.type==='pointerup'&&e.pointerType==='touch')return;
+   if(!explicit&&(appleTouch&&!asked||e.target===button||button?.contains?.(e.target)))return;
+   if(!explicit&&e.type==='pointerup'&&e.pointerType==='touch')return;
+   if(explicit)asked=true;
    host.clearTimeout(suspendTimer);
    const AC=host.AudioContext??host.webkitAudioContext;
-   if(!AC)return;
+   if(!AC){failed=true;paint();return;}
+   if(active&&!failed&&ctx?.state==='running'){paint();return;}
    try{
-    if(!ctx||ctx.state==='closed'){ctx=new AC({latencyHint:'interactive'});graph=null;}
-    active=true;
-    if(ctx.state!=='running')ctx.resume().then(()=>{if(!active&&ctx.state==='running')ctx.suspend().catch(()=>{});},()=>{});
+    if(asked&&appleTouch)session(true);
+    if(!ctx||ctx.state==='closed'){
+     try{ctx=new AC({latencyHint:'interactive'});}catch{ctx=new AC();}
+     ctx.addEventListener?.('statechange',paint);graph=null;
+    }
+    active=true;failed=false;
+    resume(ctx);
     if(graph)automate(graph.master.gain,.72,.10);
-   }catch{}
+    paint();
+   }catch{failed=true;paint();}
   }
   function setMuted(value,e){
    pref=value;mute.checked=value;
    try{host.localStorage.setItem(KEY,value?'1':'0');}catch{}
    if(value||doc.hidden)pause();
-   else {host.clearTimeout(suspendTimer);unlock(e);wake();}
+   else unlock(e,true);
   }
   function pause(){
-   active=false;reset();
+   active=false;reset();paint();
    host.clearTimeout(suspendTimer);
-   if(!ctx)return;
+   if(!ctx){session(false);return;}
    if(graph)automate(graph.master.gain,0,.026);
-   suspendTimer=host.setTimeout(()=>{if(!active&&ctx.state==='running')ctx.suspend().catch(()=>{});},180);
+   suspendTimer=host.setTimeout(()=>{
+    if(active)return;
+    session(false);
+    if(ctx?.state==='running')ctx.suspend().catch(()=>{});
+   },180);
   }
   function wake(){
    if(doc.hidden||pref||!ctx)return;
    host.clearTimeout(suspendTimer);
-   if(ctx.state!=='running')ctx.resume().catch(()=>{});
-   active=true;if(graph)automate(graph.master.gain,.72,.10);
+   if(asked&&appleTouch)session(true);
+   active=true;
+   try{resume(ctx);}catch{}
+   if(graph)automate(graph.master.gain,.72,.10);
+   paint();
   }
   for(const name of ['pointerup','touchend','click','keydown'])doc.addEventListener(name,unlock,{capture:true,passive:true});
+  button?.addEventListener('click',e=>setMuted(!pref&&active&&ctx?.state==='running'&&!failed,e));
   mute.addEventListener('change',e=>setMuted(mute.checked,e));
   doc.addEventListener('visibilitychange',()=>doc.hidden?pause():wake());
   host.addEventListener('pageshow',wake);host.addEventListener('pagehide',pause);
@@ -285,7 +338,14 @@
     }
    }
   }
-  return {update,reset};
+  return {update(frame){
+   try{update(frame);}catch(error){
+    failed=true;
+    const broken=ctx;pause();ctx=null;graph=null;
+    broken?.close().catch(()=>{});
+    host.console?.warn('Alpenbahn: audio paused; tap the speaker to retry.',error);
+   }
+  },reset};
  }
  const api={create,spatial,crossings};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnSound=api;

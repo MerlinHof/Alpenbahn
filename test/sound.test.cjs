@@ -48,3 +48,31 @@ test('tunnel and cabin reflection buffers can match common browser sample rates'
   assert.ok(Math.abs(ir.data[Math.floor(.023*rate)])>.29);
  }
 });
+test('iPhone requests playback on the explicit speaker gesture and releases it on mute',async()=>{
+ const THREE=require('../vendor/three.min.js'),{create}=require('../src/sound');
+ globalThis.AlpenbahnSoundPalette=require('../src/sound-palette');
+ function target(){
+  const events=new Map();
+  return {events,addEventListener(n,f){events.set(n,f);},fire(n,extra={}){events.get(n)?.({isTrusted:true,type:n,target:this,...extra});}};
+ }
+ const doc=target(),mute=target(),button=Object.assign(target(),{dataset:{},setAttribute(){}});
+ const session={type:'auto'};
+ let contexts=0,releases=0,suspends=0,armed=0,timer;
+ const host=Object.assign(target(),{navigator:{userAgent:'Mozilla (iPhone)',audioSession:session},
+  localStorage:{getItem:()=>null,setItem(k,v){if(v==='1')releases++;}},
+  clearTimeout(){timer=null;},setTimeout(f){timer=f;return 1;},
+  AudioContext:class{
+   constructor(){assert.equal(session.type,'playback');this.state='suspended';this.sampleRate=48000;contexts++;}
+   createBufferSource(){return {connect(){},start(){armed++;}};}
+   createBuffer(){return {};}
+   resume(){this.state='running';return Promise.resolve();}
+   suspend(){this.state='suspended';suspends++;return Promise.resolve();}
+  }});
+ create({THREE,trees:[],mute,button,doc,host});
+ doc.fire('touchend');assert.equal(contexts,0);
+ button.fire('click',{isTrusted:false});assert.equal(contexts,0);
+ button.fire('click');await Promise.resolve();
+ assert.equal(contexts,1);assert.equal(armed,1);assert.equal(button.dataset.sound,'on');
+ button.fire('click');assert.equal(mute.checked,true);assert.equal(button.dataset.sound,'off');
+ timer();assert.equal(session.type,'auto');assert.equal(suspends,1);assert.equal(releases,1);
+});

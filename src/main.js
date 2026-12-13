@@ -686,11 +686,15 @@ const gestures=AlpenbahnGestures.create(canvas,{move({dx,dy,pointerType,before,a
   if(primary)seatLook.drag(dx,dy,Math.min(canvas.clientWidth,canvas.clientHeight),view===1,pointerType,!room);
  }else if(count===2&&before>4){
   zoom=clamp(zoom*before/Math.max(4,after),...zoomLimits);
-  panX=clamp(panX-dx*.0014,-.17,.17);panY=clamp(panY+dy*.0014,-.12,.12);
+  const [px,py]=AlpenbahnLook.exteriorPan(dx,dy,pointerType,.0014);
+  panX=clamp(panX+px,-.17,.17);panY=clamp(panY+py,-.12,.12);
  }else if(count===1){
-  if(pan){panX=clamp(panX-dx*.003,-.17,.17);panY=clamp(panY+dy*.003,-.12,.12);}
+  if(pan){
+   const [px,py]=AlpenbahnLook.exteriorPan(dx,dy,pointerType,.003);
+   panX=clamp(panX+px,-.17,.17);panY=clamp(panY+py,-.12,.12);
+  }
   else{
-   const [da,de]=AlpenbahnLook.orbitDelta(dx,dy,pointerType);
+   const [da,de]=AlpenbahnLook.orbitDelta(dx,dy);
    azimuth+=da;elevation=AlpenbahnLook.orbitPitch(.24+elevation+de)-.24;
   }
  }
@@ -930,7 +934,7 @@ applyGraphics(initialPreset);
 const measureFps=AlpenbahnGraphics.bind(q('graphics-button'),q('graphics-panel'),initialPreset,applyGraphics);
 const soundscape=AlpenbahnSound.create({THREE,vehicles,spacing,lakes,streams,boundary:AlpenbahnRoute.boundary,
  houses:village.houses.map(h=>h.g),ducks:village.ducks,birds:animateWildlife.birds,cattle:animateWildlife.cattle,
- trees:[...trees,...birches,...larches,...bigFir,...highPine],mute:q('mute-sound')});
+ trees:[...trees,...birches,...larches,...bigFir,...highPine],mute:q('mute-sound'),button:q('sound-button')});
 const soundBridge=p=>!!terrain.waterAt(p.x,p.z);
 const shadowFocus=V();
 const updateScenery=perf.cadence(mobile?1/30:0);

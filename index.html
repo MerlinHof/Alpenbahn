@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Alpenbahn</title>
-<link rel="stylesheet" href="./styles/main.css?v=25">
+<link rel="stylesheet" href="./styles/main.css?v=26">
 <style id="first-paint">
 *{box-sizing:border-box}
 body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
@@ -42,6 +42,11 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
  </svg>
  <span class="speed-label"><span data-speed>67</span><small>km/h</small></span>
 </button>
+<button id="sound-button" type="button" aria-label="Ton einschalten" title="Ton einschalten" data-sound="ready">
+ <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M4 9v6h4l5 4V5L8 9Z"/><path class="audio-waves" d="M16 9a4 4 0 0 1 0 6m2.8-8.8a8 8 0 0 1 0 11.6"/><path class="audio-off" d="m16 10 5 5m0-5-5 5"/>
+ </svg>
+</button>
 <div class="graphics-control">
  <button id="graphics-button" type="button" aria-label="Einstellungen" aria-expanded="false" aria-controls="graphics-panel" title="Grafik">
   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h3m4 0h9M4 12h10m4 0h2M4 17h4m4 0h8M9 5v4m7 1v4m-6 1v4"/></svg>
@@ -52,7 +57,7 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
   <label><input type="radio" name="graphics" value="medium" data-label="Mittel"><span>Mittel<small>Ausgewogen</small></span></label>
   <label><input type="radio" name="graphics" value="high" data-label="Hoch"><span>Hoch<small>Scharfe Schatten</small></span></label>
   <label><input type="radio" name="graphics" value="ultra" data-label="Ultra"><span>Ultra<small>Maximale Schärfe · hohe GPU-Last</small></span></label>
-  <label class="sound-setting"><input type="checkbox" id="mute-sound"><span>Ton aus<small>Beginnt nach der ersten Interaktion</small></span></label>
+  <label class="sound-setting"><input type="checkbox" id="mute-sound"><span>Ton aus<small>Auch über das Lautsprechersymbol</small></span></label>
   <div class="frame-rate"><span>Bildrate</span><span><output id="graphics-fps" aria-label="Bilder pro Sekunde" aria-live="off">–</output> FPS</span></div>
  </fieldset>
 </div>
@@ -80,7 +85,7 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
   "./src/performance.js?v=8",
   "./src/graphics.js?v=3",
   "./src/sound-palette.js?v=1",
-  "./src/sound.js?v=1",
+  "./src/sound.js?v=2",
   "./src/snow-cover.js?v=5",
   "./src/weather.js?v=4",
   "./src/light.js?v=18",
@@ -95,7 +100,7 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
   "./src/landscape-detail.js?v=5",
   "./src/aperture.js?v=13",
   "./src/tunnel.js?v=14",
-  "./src/look.js?v=17",
+  "./src/look.js?v=18",
   "./src/gestures.js?v=1",
   "./src/village.js?v=27",
   "./src/speedometer.js?v=3",
@@ -112,7 +117,7 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
   "./src/minimap.js?v=10",
   "./src/wet-weather.js?v=3",
   "./src/water.js?v=9",
-  "./src/main.js?v=49"
+  "./src/main.js?v=50"
 ];
  const status=document.getElementById('load-status'), progress=document.getElementById('load-progress');
  const meter=document.getElementById('load-meter'), percent=document.getElementById('load-percent');

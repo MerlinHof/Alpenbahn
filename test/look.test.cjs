@@ -79,7 +79,7 @@ test('a seated camera can turn past the rear and continue around repeatedly',()=
   }
  }
 });
-test('a touch landmark follows the finger in the exterior and every seated view',()=>{
+test('exterior touch inverts both axes without changing any seated camera',()=>{
  const THREE=require('../vendor/three.min.js'),{aimFromSeat,orbitDelta}=require('../src/look.js');
  const camera=new THREE.PerspectiveCamera(51,1.5,.1,1100),car=new THREE.Group(),V=(...v)=>new THREE.Vector3(...v);
  const project=p=>{camera.updateMatrixWorld(true);return p.clone().project(camera);};
@@ -98,7 +98,10 @@ test('a touch landmark follows the finger in the exterior and every seated view'
    aimFromSeat(camera,car,eye,V(...view.direction(1,dir.x,dir.y,dir.z)),target);
   }};
  });
- for(const {land,draw} of [{land:outsideLand,draw:outside},...seated]){
+ outside(0,0);const old=project(outsideLand);
+ outside(30,0);assert.ok(project(outsideLand).x<old.x);
+ outside(0,30);assert.ok(project(outsideLand).y>old.y);
+ for(const {land,draw} of seated){
   draw(0,0);const center=project(land);
   draw(30,0);assert.ok(project(land).x>center.x);
   draw(0,30);assert.ok(project(land).y<center.y);
@@ -108,7 +111,10 @@ test('a touch landmark follows the finger in the exterior and every seated view'
 test('mouse orbit retains the established input signs',()=>{
  const {orbitDelta}=require('../src/look.js');
  assert.deepEqual(orbitDelta(100,50,'mouse'),[-.6,.2]);
- assert.deepEqual(orbitDelta(100,50,'touch'),[.6,-.2]);
+ assert.deepEqual(orbitDelta(100,50,'touch'),[-.6,.2]);
+ const {exteriorPan}=require('../src/look.js');
+ assert.deepEqual(exteriorPan(100,50,'mouse',.003),[-.3,.15]);
+ assert.deepEqual(exteriorPan(100,50,'touch',.003),[.3,-.15]);
 });
 test('the outside orbit reaches below the pivot and nearly straight overhead without camera roll',()=>{
  const {orbitOffset}=require('../src/look');

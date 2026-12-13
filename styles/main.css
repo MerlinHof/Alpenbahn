@@ -66,3 +66,7 @@ body:has(#graphics-panel:not([hidden])) #map-panel:not(.expanded){visibility:hid
 
 #graphics-panel{max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)) - 53px);overflow:auto}
 #graphics-panel .sound-setting{margin-top:5px;border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent);border-radius:0 0 7px 7px}
+
+#sound-button{flex:none;justify-content:center;min-width:36px;padding:0 7px}
+#sound-button:not([data-sound="on"]) .audio-waves,#sound-button[data-sound="on"] .audio-off{display:none}
+@media (pointer:coarse),(max-width:490px){#sound-button{min-width:44px}}
