@@ -63,17 +63,22 @@ test('both wheel types meet the rail crown and coach phase follows distance',()=
  assert.ok(Math.min(...RAIL_PROFILE.map(p=>p[1]))<0);
  assert.ok(Math.abs(advance(0,COACH_RADIUS*Math.PI/2,COACH_RADIUS)-Math.PI/2)<1e-10);
 });
-test('steam attenuates only the directional light left by the opaque shadow map',()=>{
- const THREE=require('../vendor/three.min.js'),copy={...THREE.ShaderChunk};
- const shade=require('../src/steam').transmission({...THREE,ShaderChunk:copy});
- const chunk=copy.lights_fragment_begin;
- assert.equal(chunk.split('abSteamTransmission()').length,2);
- assert.ok(chunk.indexOf('getShadow( directionalShadowMap')<chunk.indexOf('directLight.color*=abSteamTransmission()'));
- const mat=new THREE.MeshLambertMaterial();shade.enable(mat);
- const shader={uniforms:{},vertexShader:'#include <project_vertex>',fragmentShader:''};
- mat.onBeforeCompile(shader);
- shade.begin(new THREE.Vector3(0,1,0));shade.add(new THREE.Vector3(0,2,0),1,.5);
- assert.equal(shader.uniforms.abSteamCount.value,1);
- assert.ok(Math.abs(shader.uniforms.abSteamWeights.value[0]-.35)<1e-6);
- shade.begin(new THREE.Vector3(0,0,1));assert.equal(shader.uniforms.abSteamCount.value,0);
+test('steam uses standard shadow depth and distance with the visible instance opacity',()=>{
+ const THREE=require('../vendor/three.min.js'),{create}=require('../src/steam');
+ const scene=new THREE.Scene(),engine=new THREE.Object3D(),camera=new THREE.PerspectiveCamera();
+ const draw=create(THREE,scene,{inside:()=>false});
+ draw(0,engine,0,camera,0);draw(2,engine,0,camera,0);
+ const plume=scene.children[0],alpha=plume.geometry.getAttribute('puffAlpha');
+ assert.equal(plume.castShadow,true);
+ assert.equal(plume.material.shadowSide,THREE.FrontSide);
+ assert.equal(plume.count,2);
+ assert.ok(Array.from(alpha.array.slice(0,2)).some(a=>a>0&&a<1));
+ for(const [material,shaderName] of [[plume.customDepthMaterial,'depth'],[plume.customDistanceMaterial,'distanceRGBA']]){
+  const shader={...THREE.ShaderLib[shaderName]};
+  material.onBeforeCompile(shader);
+  assert.match(shader.vertexShader,/abSteamCoverage=vec2\(puffAlpha,puffSeed\)/);
+  assert.match(shader.fragmentShader,/if\(threshold>=abSteamCoverage.x\)discard/);
+  assert.match(shader.fragmentShader,/gl_FragColor = packDepthToRGBA/);
+ }
+ draw.reset();assert.equal(plume.count,0);
 });

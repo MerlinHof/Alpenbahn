@@ -64,12 +64,11 @@
  function create(THREE){
   const sky={value:new THREE.Color()}, sunDir={value:new THREE.Vector3()}, sunEnergy={value:0},elapsed={value:0},reflection={value:null},projection={value:new THREE.Matrix4()},planeY={value:0};
   const surfaces=[],mirror=new THREE.PerspectiveCamera(),clip=new THREE.Plane(new THREE.Vector3(0,1,0),0);
-  const target=new THREE.WebGLRenderTarget(384,256,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
-  reflection.value=target.texture;
+  let target=null,reflective=false;
   const reflectionLights=new Set();
   const aim=new THREE.Vector3(),up=new THREE.Vector3(),view=new THREE.Vector3();
   const bias=new THREE.Matrix4().set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1);
-  let live=null,last=-Infinity;
+  let live=null;
   function material(color){
    const m=new THREE.MeshLambertMaterial({color});
    const reflectHere={value:0},river={value:0};Object.assign(m.userData,{reflectHere,river});
@@ -115,27 +114,46 @@
   }
   function register(mesh,{lake=null,stream=null}={}){
    surfaces.push({mesh,lake,stream});
+   const ultra=mesh.material;
+   // Same shaded, opaque water at any distance, with no view-dependent
+   // sheen or reflection outside Ultra. Keep each basin's own blue tint.
+   const matte=new THREE.MeshLambertMaterial({color:ultra.color});
+   matte.color.lerp(new THREE.Color(0x447fa7),.58);
+   surfaces[surfaces.length-1].matte=matte;surfaces[surfaces.length-1].ultra=ultra;
+   mesh.material=reflective?ultra:matte;
    if(stream){
-    mesh.material.userData.river.value=1;
+    ultra.userData.river.value=1;
     // At a connected mouth the surfaces are truly coplanar. Prefer the
     // river there without moving either surface above the other.
-    mesh.material.polygonOffset=true;
-    mesh.material.polygonOffsetFactor=-1;
-    mesh.material.polygonOffsetUnits=-1;
+    for(const m of [matte,ultra]){
+     m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-1;
+    }
    }
   }
-  function capture(renderer,scene,camera,focus,time,mobile,quality,indoors=false){
+  function configure(quality){
+   const next=quality.reflectWater===true;
+   if(next===reflective)return;
+   reflective=next;live=null;
+   for(const {mesh,matte,ultra} of surfaces){
+    ultra.userData.reflectHere.value=0;
+    mesh.material=reflective?ultra:matte;
+   }
+   if(!reflective&&target){target.dispose();target=null;reflection.value=null;}
+  }
+  function capture(renderer,scene,camera,focus,mobile,quality,indoors=false){
+   if(!reflective)return;
    const best=!indoors&&reflectionAt(surfaces,focus,camera.position.y);
    if(!best){
     if(live)for(const {mesh} of surfaces)mesh.material.userData.reflectHere.value=0;
     live=null;return;
    }
-   const interval=quality?.reflectionInterval??0;
-   if(live===best.s&&time>=last&&time-last<interval&&Math.abs(planeY.value-best.y)<.22)return;
    const w=Math.round((quality?.reflectionWidth??288)*(mobile?.84:1)),h=Math.round(w*2/3);
-   if(target.width!==w||target.height!==h)target.setSize(w,h);
+   if(!target){
+    target=new THREE.WebGLRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+    reflection.value=target.texture;
+   }else if(target.width!==w||target.height!==h)target.setSize(w,h);
    const y=best.y;
-   live=best.s;planeY.value=y;last=time;
+   live=best.s;planeY.value=y;
    camera.getWorldDirection(view);up.set(0,1,0).applyQuaternion(camera.quaternion);
    mirror.position.copy(camera.position);mirror.position.y=2*y-mirror.position.y;
    aim.copy(mirror.position).add(view.setY(-view.y));mirror.up.copy(up.setY(-up.y));mirror.lookAt(aim);
@@ -173,7 +191,7 @@
     renderer.shadowMap.enabled=shadow;renderer.shadowMap.needsUpdate=shadowPending;
    }
   }
-  return {material,register,capture,update(time,color,sun,energy){elapsed.value=time;sky.value.copy(color);sunDir.value.copy(sun);sunEnergy.value=energy;}};
+  return {material,register,configure,capture,update(time,color,sun,energy){elapsed.value=time;sky.value.copy(color);sunDir.value.copy(sun);sunEnergy.value=energy;}};
  }
  const api={ribbon,lakeFan,reflectionAt,create};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnWater=api;

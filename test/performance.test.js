@@ -43,15 +43,13 @@ test('Ultra stays opt-in and raises all moving shadow resolutions',()=>{
  assert.ok(ultra.sunInterval>0&&ultra.sunInterval<high.sunInterval);
  assert.ok(ultra.headInterval>0&&ultra.headInterval<high.headInterval);
 });
-test('higher quality tiers extend exterior shadows and keep reflections in sync',()=>{
+test('higher quality tiers extend exterior shadows; only Ultra reflects the scene',()=>{
  const {profile}=require('../src/performance');
  const tiers=['low','medium','high','ultra'].map(profile);
- assert.ok(tiers[0].reflectionInterval>0);
- for(let i=1;i<tiers.length;i++){
-  assert.equal(tiers[i].reflectionInterval,0);
-  assert.ok(tiers[i].sunRange>tiers[i-1].sunRange);
-  assert.ok(tiers[i].reflectionWidth>tiers[i-1].reflectionWidth);
- }
+ assert.ok(tiers.slice(0,3).every(tier=>!tier.reflectWater));
+ assert.equal(tiers[3].reflectWater,true);
+ assert.equal(tiers[3].reflectionWidth,536);
+ for(let i=1;i<tiers.length;i++)assert.ok(tiers[i].sunRange>tiers[i-1].sunRange);
 });
 test('FPS is averaged from actual frame spacing and ignores a suspended tab',()=>{
  const meter=require('../src/performance').frameMeter(500);

@@ -42,3 +42,23 @@ test('a stream gets a live reflection plane and shares the lake plane at its out
  assert.deepEqual(near(river.stream,250),{s:river,y:river.stream.y(250)});
  assert.equal(near(river.stream,250,river.stream.y(250)),null);
 });
+test('matte water skips reflection work; Ultra restores the original material',()=>{
+ const THREE=require('../vendor/three.min.js'),{create}=require('../src/water'),{profile}=require('../src/performance');
+ const water=create(THREE),ultra=water.material(0x648f94);
+ const mesh=new THREE.Mesh(new THREE.PlaneGeometry(),ultra);
+ water.register(mesh,{stream:{}});
+ const matte=mesh.material;
+ assert.notEqual(matte,ultra);
+ assert.ok(matte.color.b>matte.color.g);
+ assert.equal(matte.polygonOffset,true);
+ for(const tier of ['low','medium','high']){
+  water.configure(profile(tier));assert.equal(mesh.material,matte);
+  // There is no renderer or camera here: no reflection work is allowed.
+  water.capture(null,null,null,null,false,profile(tier));
+ }
+ water.configure(profile('ultra'));assert.equal(mesh.material,ultra);
+ assert.equal(ultra.userData.river.value,1);
+ ultra.userData.reflectHere.value=1;
+ water.configure(profile('medium'));assert.equal(mesh.material,matte);
+ assert.equal(ultra.userData.reflectHere.value,0);
+});

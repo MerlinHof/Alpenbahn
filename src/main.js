@@ -651,8 +651,7 @@ for(const [i,vehicle] of vehicles.entries()){
  weldVehicle(vehicle);
 }
 const wet=AlpenbahnWet.create(THREE,scene,height,(x,z,y)=>dtrack(x,z)>2.35&&!terrain.waterAt(x,z,y)&&!tunnel.inside({x,z})&&!platformSite(x,z)&&!nearHouse(x,z),route,stock,vehicles,windowSill,lintel);
-const steamShade=AlpenbahnSteam.transmission(THREE);
-const drawSteam=AlpenbahnSteam.create(THREE,scene,tunnel,steamShade);
+const drawSteam=AlpenbahnSteam.create(THREE,scene,tunnel);
 let view=0,room=null;const seatLook=AlpenbahnLook.create();
 const names=['Außenansicht','Führerstand','Fenster links','Fenster rechts'];
 const cameraButton=q('camera-button');
@@ -914,6 +913,7 @@ let refreshHead=perf.cadence(quality.headInterval);
 const headlights=lamps.filter(({light})=>light.parent===vehicles[0]);
 function applyGraphics(name){
  quality=perf.profile(name);
+ waterFx.configure(quality);
  const limit=renderer.capabilities.maxTextureSize;
  lighting.configure(quality);weather.configure(quality);interior.configure(quality,limit);
  for(const {light} of headlights)if(light.castShadow){
@@ -976,8 +976,8 @@ function render(elapsed){
   animateWildlife(elapsed,sunAngle< -4,room?camera.position:guide,air);
  }
  village.update(elapsed,power,room?camera.position:guide);
- drawSteam(elapsed,vehicles[0],speed,camera,crank,lighting.sunDirection);
- waterFx.capture(renderer,scene,camera,focus,elapsed,mobile,quality,Boolean(cabin||room));
+ drawSteam(elapsed,vehicles[0],speed,camera,crank);
+ waterFx.capture(renderer,scene,camera,focus,mobile,quality,Boolean(cabin||room));
  renderer.render(scene,camera);
 }
 const start=performance.now();let last=start;
@@ -985,7 +985,6 @@ function frame(now){
  const dt=Math.min(.15,Math.max(0,(now-last)/1000));last=now;
  update(dt,throttle.step(dt,speedometer.held()));render((now-start)/1000);measureFps(performance.now());requestAnimationFrame(frame);
 }
-scene.traverse(o=>{if(o.isMesh&&o.receiveShadow)steamShade.enable(o.material);});
 await loadStep(96,'Licht, Schatten und das erste Bild werden vorbereitet …');
 update(0,throttle.state());render(0);
 if(renderErrors.size){
