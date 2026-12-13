@@ -658,6 +658,7 @@ const cameraButton=q('camera-button');
 cameraButton.addEventListener('click',()=>setView(room?0:(view+1)%interior.views.length));
 function setView(next,house=null){
  view=next;room=house;gestures.reset();seatLook.reset();initialized=false;
+ soundscape.reset();
  document.body.dataset.view=room?"house":view?"inside":"outside";
  canvas.classList.remove("house-target");
  q('view-name').textContent=room?room.name:names[view];
@@ -673,7 +674,7 @@ await loadStep(83,'Reliefkarte wird aus der Landschaft gezeichnet …');
 const minimap=AlpenbahnMinimap.create(q('minimap'),extent,height,terrain.waterAt,route,
  stops.map(s=>({...s,total:length})),u=>{
   if(room)setView(0);
-  initialized=false;previousDistance=null;drawSteam.reset();lighting.invalidate();
+  initialized=false;previousDistance=null;drawSteam.reset();soundscape.reset();lighting.invalidate();
   update(0,throttle.seek(u*length));
  },THREE,{terrainPalette,forests:[trees,larches,birches,bigFir,highPine,updateBackcountry.trees].filter(Boolean),houses:village.houses,lakes,rivers:mapRivers});
 q('clock-button').addEventListener('click',()=>{timeOffset+=AlpenbahnSolar.DAY_SECONDS/24;});
@@ -724,10 +725,13 @@ function place(i,u){
  m.rotation.set(-Math.atan2(b.y-a.y,Math.hypot(b.x-a.x,b.z-a.z)),Math.atan2(b.x-a.x,b.z-a.z),0,'YXZ');
 }
 const aim=V(),seatEye=V(),seatDirection=V();
+let soundRide={distance:0,phase:"stop"},soundDelta=0;
 function update(dt,ride){
+ soundRide=ride;
  const u=ride.distance/length;
  speed=ride.speed;speedometer.update(speed*AlpenbahnMotion.KMH_PER_UNIT);
  const rolled=previousDistance===null?0:wrap((ride.distance-previousDistance)/length)*length;
+ soundDelta=rolled;
  crank=animateGear(rolled);
  coachRoll=AlpenbahnGear.advance(coachRoll,rolled,COACH_RADIUS);
  for(const wheel of coachWheels)wheel.rotation.x=coachRoll;
@@ -924,6 +928,10 @@ function applyGraphics(name){
 }
 applyGraphics(initialPreset);
 const measureFps=AlpenbahnGraphics.bind(q('graphics-button'),q('graphics-panel'),initialPreset,applyGraphics);
+const soundscape=AlpenbahnSound.create({THREE,vehicles,spacing,lakes,streams,boundary:AlpenbahnRoute.boundary,
+ houses:village.houses.map(h=>h.g),ducks:village.ducks,birds:animateWildlife.birds,cattle:animateWildlife.cattle,
+ trees:[...trees,...birches,...larches,...bigFir,...highPine],mute:q('mute-sound')});
+const soundBridge=p=>!!terrain.waterAt(p.x,p.z);
 const shadowFocus=V();
 const updateScenery=perf.cadence(mobile?1/30:0);
 function haloBlocked(eye,point,emitter,probe){
@@ -977,6 +985,9 @@ function render(elapsed){
  }
  village.update(elapsed,power,room?camera.position:guide);
  drawSteam(elapsed,vehicles[0],speed,camera,crank);
+ soundscape.update({time:elapsed,camera,cabin,room,phase:soundRide.phase,distance:soundRide.distance,delta:soundDelta,
+  speed,air,night:sunAngle< -4,tunnel:viewerInTunnel,engineTunnel:inTunnel,
+  bridge:soundBridge});
  waterFx.capture(renderer,scene,camera,focus,mobile,quality,Boolean(cabin||room));
  renderer.render(scene,camera);
 }

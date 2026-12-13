@@ -63,3 +63,6 @@ body:has(#graphics-panel:not([hidden])) #map-panel:not(.expanded){visibility:hid
 #map-panel:not(.expanded) #minimap:focus-visible{outline:2px solid #c7683c;outline-offset:3px}
 .loading #map-panel{visibility:hidden}
 #minimap[hidden]{display:none}
+
+#graphics-panel{max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)) - 53px);overflow:auto}
+#graphics-panel .sound-setting{margin-top:5px;border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent);border-radius:0 0 7px 7px}

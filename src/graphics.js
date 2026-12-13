@@ -19,7 +19,7 @@
   function select(name){
    selected=name;
    for(const radio of radios)radio.checked=radio.value===selected;
-   button.title='Grafik: '+radios.find(radio=>radio.checked).dataset.label;
+   button.title='Einstellungen · Grafik: '+radios.find(radio=>radio.checked).dataset.label;
   }
   select(initial);
   button.addEventListener('click',()=>show(panel.hidden));

@@ -507,7 +507,7 @@
   smoke.frustumCulled=false;scene.add(smoke);
   const puff=new THREE.Object3D();
   let night=-1;
-  return {fitRoom,houses,update(time,power,focus){
+  return {fitRoom,houses,ducks:ducks.map(o=>o.g),update(time,power,focus){
    if(power>0&&focus){
     for(const light of outside)light.distance=light.from.distanceToSquared(focus);
     outside.sort((a,b)=>a.distance-b.distance);

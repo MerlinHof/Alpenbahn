@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Alpenbahn</title>
-<link rel="stylesheet" href="./styles/main.css?v=24">
+<link rel="stylesheet" href="./styles/main.css?v=25">
 <style id="first-paint">
 *{box-sizing:border-box}
 body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
@@ -43,15 +43,16 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
  <span class="speed-label"><span data-speed>67</span><small>km/h</small></span>
 </button>
 <div class="graphics-control">
- <button id="graphics-button" type="button" aria-label="Grafikeinstellungen" aria-expanded="false" aria-controls="graphics-panel" title="Grafik">
+ <button id="graphics-button" type="button" aria-label="Einstellungen" aria-expanded="false" aria-controls="graphics-panel" title="Grafik">
   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h3m4 0h9M4 12h10m4 0h2M4 17h4m4 0h8M9 5v4m7 1v4m-6 1v4"/></svg>
  </button>
- <fieldset id="graphics-panel" hidden aria-label="Grafikqualität">
+ <fieldset id="graphics-panel" hidden aria-label="Einstellungen">
   <strong>Grafikqualität</strong>
   <label><input type="radio" name="graphics" value="low" data-label="Niedrig"><span>Niedrig<small>Weniger Last</small></span></label>
   <label><input type="radio" name="graphics" value="medium" data-label="Mittel"><span>Mittel<small>Ausgewogen</small></span></label>
   <label><input type="radio" name="graphics" value="high" data-label="Hoch"><span>Hoch<small>Scharfe Schatten</small></span></label>
   <label><input type="radio" name="graphics" value="ultra" data-label="Ultra"><span>Ultra<small>Maximale Schärfe · hohe GPU-Last</small></span></label>
+  <label class="sound-setting"><input type="checkbox" id="mute-sound"><span>Ton aus<small>Beginnt nach der ersten Interaktion</small></span></label>
   <div class="frame-rate"><span>Bildrate</span><span><output id="graphics-fps" aria-label="Bilder pro Sekunde" aria-live="off">–</output> FPS</span></div>
  </fieldset>
 </div>
@@ -77,7 +78,9 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
   "./vendor/three.min.js",
   "./src/solar.js?v=3",
   "./src/performance.js?v=8",
-  "./src/graphics.js?v=2",
+  "./src/graphics.js?v=3",
+  "./src/sound-palette.js?v=1",
+  "./src/sound.js?v=1",
   "./src/snow-cover.js?v=5",
   "./src/weather.js?v=4",
   "./src/light.js?v=18",
@@ -88,13 +91,13 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
   "./src/lamps.js?v=2",
   "./src/terrain.js?v=5",
   "./src/alignment.js?v=14",
-  "./src/wildlife.js?v=10",
+  "./src/wildlife.js?v=11",
   "./src/landscape-detail.js?v=5",
   "./src/aperture.js?v=13",
   "./src/tunnel.js?v=14",
   "./src/look.js?v=17",
   "./src/gestures.js?v=1",
-  "./src/village.js?v=26",
+  "./src/village.js?v=27",
   "./src/speedometer.js?v=3",
   "./src/running-gear.js?v=3",
   "./src/ballast.js?v=3",
@@ -109,7 +112,7 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
   "./src/minimap.js?v=10",
   "./src/wet-weather.js?v=3",
   "./src/water.js?v=9",
-  "./src/main.js?v=48"
+  "./src/main.js?v=49"
 ];
  const status=document.getElementById('load-status'), progress=document.getElementById('load-progress');
  const meter=document.getElementById('load-meter'), percent=document.getElementById('load-percent');

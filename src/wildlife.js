@@ -196,7 +196,7 @@
     specks.instanceMatrix.needsUpdate=true;
    }
   };
-  update.pastures=pastures;return update;
+  update.pastures=pastures;update.birds=birds.map(o=>o.g);update.cattle=cattle.map(o=>o.g);return update;
  }
  root.AlpenbahnWildlife={create};
 })(globalThis);
