@@ -16,7 +16,9 @@
      float fiber=sin(dot(sheet,vec3(.39,4.1,1.3))+sin(sheet.x*.73)*1.3);
      grain=crisp*(.23*fine+.26*fiber);
      }
-     float broad=sin(dot(paperPosition,vec3(6.7,7.1,4.3)))*sin(dot(paperPosition,vec3(2.1,5.3,-3.3)))*(1.0-smoothstep(2.0,12.0,max(freq.x,max(freq.y,freq.z))));
+     float coarse=1.0-smoothstep(2.0,12.0,max(freq.x,max(freq.y,freq.z)));
+     float broad=0.0;
+     if(coarse>0.0) broad=sin(dot(paperPosition,vec3(6.7,7.1,4.3)))*sin(dot(paperPosition,vec3(2.1,5.3,-3.3)))*coarse;
      diffuseColor.rgb*=1.0+${amount.toFixed(3)}*(grain+.14*broad);
     `);
   };
