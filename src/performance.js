@@ -91,13 +91,13 @@
   const buffer={x:0,y:0,set(x,y){this.x=x;this.y=y;return this;},floor(){this.x=Math.floor(this.x);this.y=Math.floor(this.y);return this;}};
   let start=null,frames=0,total=0,calls=0,triangles=0,peak=0;
   return {begin(){renderer.info.reset();},end(now,cpuMs){
-   if(start===null)start=now;
+   if(start===null){start=now;return;}
    frames++;total+=cpuMs;peak=Math.max(peak,cpuMs);calls+=renderer.info.render.calls;triangles+=renderer.info.render.triangles;
    const dt=now-start;
    if(dt<1000)return;
    renderer.getDrawingBufferSize(buffer);
    panel.textContent=[
-    Math.round(1000*(frames-1)/dt)+' FPS · '+buffer.x+'×'+buffer.y,
+    Math.round(1000*frames/dt)+' FPS · '+buffer.x+'×'+buffer.y,
     'JS frame '+(total/frames).toFixed(1)+' ms · peak '+peak.toFixed(1),
     Math.round(calls/frames)+' draw calls · '+Math.round(triangles/frames/1000)+'k tris',
     renderer.info.memory.geometries+' geometries · '+renderer.info.memory.textures+' textures'
