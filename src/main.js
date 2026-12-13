@@ -137,8 +137,10 @@ function shade(x,y,z,slope,jitter,swatch,tone=1){
 const terrainPalette=(x,y,z,slope)=>[shade(x,y,z,slope,0,0).getHex()];
 function faceColor(a,b,c,detail){
  const x=(a[0]+b[0]+c[0])/3,y=(a[1]+b[1]+c[1])/3,z=(a[2]+b[2]+c[2])/3;
- const h1=V(b[0]-a[0],b[1]-a[1],b[2]-a[2]),h2=V(c[0]-a[0],c[1]-a[1],c[2]-a[2]);
- return shade(x,y,z,1-Math.abs(h1.cross(h2).normalize().y),range(-1.8,1.8),Math.floor(rand()*4),range(.976,1.024));
+ const ax=b[0]-a[0],ay=b[1]-a[1],az=b[2]-a[2],bx=c[0]-a[0],by=c[1]-a[1],bz=c[2]-a[2];
+ const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;
+ const slope=1-Math.abs(ny)/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1);
+ return shade(x,y,z,slope,range(-1.8,1.8),Math.floor(rand()*4),range(.976,1.024));
 }
 async function ground(){
  const incomingSeed=seed;
@@ -1037,7 +1039,8 @@ function render(elapsed){
 
  aperture.update(vehicles,power,camera.position,guide,trainPower);
  interior.illuminate(cabin,trainPower,elapsed);
- if(updateBatches(elapsed,camera.position.distanceToSquared(lastBatchFocus)>16**2)){
+ const batchTravel=camera.position.distanceToSquared(lastBatchFocus);
+ if(batchTravel>7**2&&updateBatches(elapsed,batchTravel>16**2)){
   lastBatchFocus.copy(camera.position);updateBackcountry(camera.position);updateLandscapeDetail(camera.position);
  }
  if(updateScenery(elapsed)){
