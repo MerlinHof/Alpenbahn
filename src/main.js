@@ -1057,11 +1057,12 @@ function render(elapsed){
  renderer.shadowMap.needsUpdate=shadowLights.some(light=>light.shadow.needsUpdate);
  renderer.render(scene,camera);
 }
+const diagnostics=perf.diagnostics(renderer,document,new URLSearchParams(location.search).get('diagnostics')==='1');
 const start=performance.now();let last=start;
 let frameId=0,hiddenAt=null,pausedTime=0;
 function scheduleFrame(){if(!frameId&&!document.hidden)frameId=requestAnimationFrame(frame);}
 document.addEventListener('visibilitychange',()=>{
- resolution.forget();
+ resolution.forget();diagnostics?.reset();
  if(document.hidden){
   hiddenAt=performance.now();
   if(frameId)cancelAnimationFrame(frameId);
@@ -1077,7 +1078,11 @@ function frame(now){
  if(document.hidden)return;
  const dt=Math.min(.15,Math.max(0,(now-last)/1000));last=now;
  if(now-start>3800&&quality!==perf.profile('ultra')&&resolution.sample(now))resizeBuffer();
- update(dt,throttle.step(dt,speedometer.held()));render((now-start-pausedTime)/1000);measureFps(now);scheduleFrame();
+ const cpuStart=diagnostics?performance.now():0;
+ diagnostics?.begin();
+ update(dt,throttle.step(dt,speedometer.held()));render((now-start-pausedTime)/1000);measureFps(now);
+ if(diagnostics)diagnostics.end(now,performance.now()-cpuStart);
+ scheduleFrame();
 }
 await loadStep(96,'Licht, Schatten und das erste Bild werden vorbereitet …');
 update(0,throttle.state());render(0);
