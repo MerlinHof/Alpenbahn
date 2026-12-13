@@ -55,9 +55,9 @@
     }
     case 'insects':v=(grit*.16+osc(t*(3241+13*f)+.4*osc(t*2.7))*.16+osc(t*4279+.15*osc(t*4.9))*.05)*(.19+.81*Math.pow(variation(t,3.8),3));break;
     case 'exhaust':{
-     const th=env(t,.010,.082+.038*f),tail=env(t-.011,.025,.13),metal=env(t,.002,.023);
+     const th=env(t,.014,.078+.040*f),tail=env(t-.011,.031,.127),metal=env(t,.003,.021);
      phase+=(54+38*Math.exp(-t*18)+9*k)/SR;
-     v=th*(body*1.16+.30*osc(phase)+.13*osc(phase*2.1))+tail*(grit*.78+(r-edge)*.11)*grain+metal*(.18*osc(t*(832+270*k))+.08*osc(t*1481));break;
+     v=th*(body*1.16+.24*osc(phase)+.095*osc(phase*2.1))+tail*(grit*.74+(r-edge)*.072)*grain+metal*(.11*osc(t*(832+270*k))+.043*osc(t*1481));break;
     }
     case 'hiss':v=(grit*.75+(r-edge)*.25+body*.19)*env(t,.039,.18+.18*f)*(.81+.22*osc(t*13.4));break;
     case 'rail':{

@@ -934,7 +934,7 @@ applyGraphics(initialPreset);
 const measureFps=AlpenbahnGraphics.bind(q('graphics-button'),q('graphics-panel'),initialPreset,applyGraphics);
 const soundscape=AlpenbahnSound.create({THREE,vehicles,spacing,lakes,streams,boundary:AlpenbahnRoute.boundary,
  houses:village.houses.map(h=>h.g),ducks:village.ducks,birds:animateWildlife.birds,cattle:animateWildlife.cattle,
- trees:[...trees,...birches,...larches,...bigFir,...highPine],mute:q('mute-sound'),button:q('sound-button')});
+ trees:[...trees,...birches,...larches,...bigFir,...highPine],mute:q('mute-sound'),music:q('music-sound'),button:q('sound-button')});
 const soundBridge=p=>!!terrain.waterAt(p.x,p.z);
 const shadowFocus=V();
 const updateScenery=perf.cadence(mobile?1/30:0);

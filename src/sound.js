@@ -1,6 +1,8 @@
 (function(root){
  'use strict';
- const TAU=2*Math.PI,KEY='alpenbahn.muted';
+ const TAU=2*Math.PI,KEY='alpenbahn.muted',MUSIC_KEY='alpenbahn.music';
+ // Slightly relaxed audible cadence; wheel and steam animation are unchanged.
+ const CHUFF_STEP=TAU*.46/3.5,CHUFF_MIN_INTERVAL=.086;
  const clamp=(v,l=0,h=1)=>Math.min(h,Math.max(l,Number.isFinite(v)?v:0));
  const lerp=(a,b,t)=>a+(b-a)*t;
  function spatial(ear,right,source,near,reach){
@@ -14,18 +16,19 @@
  function crossings(distance,step,offset=0){
   return Math.floor((distance+offset+1e-8)/step);
  }
- function create({THREE,vehicles,spacing,lakes,streams,boundary,houses,birds,cattle,ducks,trees,mute,button,doc=document,host=root}){
+ function create({THREE,vehicles,spacing,lakes,streams,boundary,houses,birds,cattle,ducks,trees,mute,button,music,doc=document,host=root}){
   const palette=root.AlpenbahnSoundPalette,random=palette.random(162943);
   let pref=false,active=false,suspendTimer=0,ctx=null,graph=null,lastMix=-Infinity,lastCall=-Infinity,lastDetail=-Infinity,sequence=0;
-  let previous=null,cylinderCount,braking=false,nextIdle=0,rolled=0,doppler=1,lastRange=null,origin=null;
+  let scoreOn=true;
+  let previous=null,lastChuff=-Infinity,cylinderCount,braking=false,nextIdle=0,rolled=0,doppler=1,lastRange=null,origin=null;
   const cells=new Map(),cellSize=44;
   for(const [x,y,z] of trees){
    const key=Math.floor(x/cellSize)+":"+Math.floor(z/cellSize);
    if(!cells.has(key))cells.set(key,[]);
    const list=cells.get(key);if(list.length<32)list.push({x,y,z});
   }
-  try{pref=host.localStorage.getItem(KEY)==='1';}catch{}
-  mute.checked=pref;
+  try{pref=host.localStorage.getItem(KEY)==='1';scoreOn=host.localStorage.getItem(MUSIC_KEY)!=='0';}catch{}
+  mute.checked=pref;if(music)music.checked=scoreOn;
   const nav=host.navigator??{};
   const appleTouch=/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1);
   let asked=false,failed=false,ownSession=false;
@@ -105,6 +108,7 @@
     send.connect(echo);echo.connect(returnLevel);returnLevel.connect(comp);
    }catch{/* Still play the dry mix if browser reverb is unavailable. */}
    graph={master,dry,send,clips:new Map(),loops:Object.create(null),voices:0};
+   try{graph.score=root.AlpenbahnScore?.create(ctx,dry);}catch{/* Music is optional. */}
    channels('machinery','machinery',1);
    for(let i=1;i<vehicles.length;i++)channels('rolling'+i,'rolling',.83+i*.037);
    for(const name of ['wind','trees','river','lake','rain','drops','hearth','insects','draft','brake'])channels(name,name,1);
@@ -225,10 +229,15 @@
   for(const name of ['pointerup','touchend','click','keydown'])doc.addEventListener(name,unlock,{capture:true,passive:true});
   button?.addEventListener('click',e=>setMuted(!pref&&active&&ctx?.state==='running'&&!failed,e));
   mute.addEventListener('change',e=>setMuted(mute.checked,e));
+  music?.addEventListener('change',()=>{
+   scoreOn=music.checked;
+   try{host.localStorage.setItem(MUSIC_KEY,scoreOn?'1':'0');}catch{}
+   if(!scoreOn)graph?.score?.update(false);
+  });
   doc.addEventListener('visibilitychange',()=>doc.hidden?pause():wake());
   host.addEventListener('pageshow',wake);host.addEventListener('pagehide',pause);
   function reset(){
-   previous=null;lastRange=null;origin=null;doppler=1;rolled=0;cylinderCount=undefined;lastMix=lastCall=lastDetail=-Infinity;braking=false;nextIdle=0;
+   previous=null;lastRange=null;origin=null;doppler=1;rolled=0;lastChuff=-Infinity;cylinderCount=undefined;lastMix=lastCall=lastDetail=-Infinity;braking=false;nextIdle=0;
   }
   function update({time,camera,cabin,room,phase,distance=0,delta=0,speed,air,night,tunnel,engineTunnel,bridge}){
    if(pref||!active||!ctx||ctx.state!=='running'||doc.hidden)return;
@@ -252,25 +261,23 @@
    const radial=lastRange==null||elapsed<.006||elapsed>.25?0:(loco.distance-lastRange)/elapsed;
    lastRange=loco.distance;
    doppler=lerp(doppler,indoor||Math.abs(radial)>40?1:1-clamp(radial/145,-.12,.12),.20);
-   const chuffStep=TAU*.46/4;
+   const chuffStep=CHUFF_STEP;
    origin??=distance-rolled;
    if(cylinderCount==null)cylinderCount=crossings(origin+before,chuffStep);
    const count=crossings(origin+rolled,chuffStep);
-   if(count>cylinderCount&&moving>.12){
-    const effort=phase==='depart'||speed>9?1.04:phase==='brake'?.59:.84;
-    const playCount=Math.min(6,count-cylinderCount);
-    for(let i=0;i<playCount;i++){
-     const volume=(.22+.16*speedN)*effort*(.77+.30*random())*((count-i)%2?.91:1.04);
-     event('exhaust',volume*loco.gain*shell*(silenced?.20:1),loco.pan,cabin?2400:room?1320:tunnel?4300:6200,
-      (.82+.24*speedN+.24*fast)*(.90+.19*random())*doppler,i*Math.min(.10,chuffStep/Math.max(1,speed)));
-    }
-    cylinderCount=count;
+   if(count>cylinderCount&&moving>.12&&time-lastChuff>=CHUFF_MIN_INTERVAL){
+    const effort=phase==='depart'?1.13:phase==='brake'?.59:.82;
+    const volume=(.126+.096*speedN)*effort*(.83+.28*random())*(count%2?.94:1.06);
+    event('exhaust',volume*loco.gain*shell*(silenced?.20:1),loco.pan,
+     cabin?2150:room?1250:tunnel?3900:5100,(.78+.19*speedN+.14*fast)*(.91+.17*random())*doppler);
+    lastChuff=time;
    }
+   cylinderCount=count;
    if(speed<.48&&time>nextIdle){
-    nextIdle=time+1.6+random()*3.5;
-    event('hiss',.17*loco.gain*shell*(silenced?.16:1),loco.pan,indoor?1950:6600,.86+random()*.23);
+    nextIdle=time+2.6+random()*4.6;
+    event('hiss',.107*loco.gain*shell*(silenced?.16:1),loco.pan,indoor?1950:6600,.86+random()*.23);
    }
-   if(phase==='brake'&&!braking)event('hiss',.14*loco.gain*shell,loco.pan,indoor?1750:6000,.82+random()*.16);
+   if(phase==='brake'&&!braking)event('hiss',.092*loco.gain*shell,loco.pan,indoor?1750:6000,.82+random()*.16);
    braking=phase==='brake';
    // Paired rail joints follow distance, with each coach crossing the
    // same points later. Boost and a slow crawl change cadence naturally.
@@ -284,13 +291,15 @@
    }
    if(time-lastMix<.055)return;
    lastMix=time;
+   try{graph.score?.update(scoreOn,{cabin,room,tunnel,storm:Math.max(rain,snow)});}
+   catch{graph.score=null; /* Keep Foley playing if score synthesis fails. */}
    automate(graph.send.gain,tunnel?.47:room?.22:cabin?.13:.052,.23);
    const [river,lake]=locateWater(ear);
    function fromWater(name,src,near,far,level){
     const s=src?p(src,near,far):{gain:0,pan:0,distance:0};
     loop(name,s.gain*level*outdoors*(1-snow*.16),s.pan,Math.min(exteriorCut,4200/(1+s.distance*.019)));
    }
-   fromWater('river',river,13,116,.43);fromWater('lake',lake,18,125,.31+rain*.054);
+   fromWater('river',river,16,128,.49);fromWater('lake',lake,21,138,.36+rain*.056);
    const woods=nearTrees(ear);
    if(woods){
     treePosition.x=woods.x;treePosition.y=woods.y+3;treePosition.z=woods.z;
@@ -298,8 +307,8 @@
    const tree=woods?p(treePosition,8,76):{gain:0,pan:0};
    const gust=.61+.25*Math.sin(time*.49)+.14*Math.sin(time*1.43+.4);
    const lift=clamp(ear.y/85),storm=clamp(.65*rain+.31*snow+cloud*.18);
-   loop('wind',outdoors*(.084+storm*.10+lift*.055)*gust,Math.sin(time*.31)*.39,Math.min(exteriorCut,780+storm*800));
-   loop('trees',tree.gain*outdoors*snowHush*(.18+storm*.13)*gust,tree.pan,Math.min(exteriorCut,3200),.88+storm*.30);
+   loop('wind',outdoors*(.102+storm*.106+lift*.055)*gust,Math.sin(time*.31)*.39,Math.min(exteriorCut,780+storm*800));
+   loop('trees',tree.gain*outdoors*snowHush*(.21+storm*.14)*gust,tree.pan,Math.min(exteriorCut,3200),.88+storm*.30);
    loop('insects',night&&ear.y<45?outdoors*(1-rain)*(1-snow)*(.18+tree.gain*.06):0,.29,Math.min(exteriorCut,5800));
    loop('rain',rain*(tunnel?.028:cabin?.125:room?.20:.37),-.19,tunnel?540:cabin?1420:room?1120:7000,.96+rain*.18);
    loop('drops',rain*(tunnel?0:cabin?.26:room?.35:.088)+snow*(tunnel?0:cabin?.051:room?.029:.013),.28,
@@ -308,11 +317,11 @@
    const hearth=house?p(house,3.8,20):{gain:0,pan:0};
    const fire=room?.kind===0||room?.kind===1||room?.kind===3;
    loop('hearth',room?(fire?.235:.035):(night?.13:.05)*hearth.gain*outdoors,hearth.pan,room?3800:1900);
-   loop('machinery',loco.gain*(.14+.24*speedN)*shell*(silenced?.28:1),loco.pan,cabin?1940:room?1200:5000,(.78+speedN*.29+fast*.22)*doppler);
+   loop('machinery',loco.gain*(.083+.157*speedN)*shell*(silenced?.28:1),loco.pan,cabin?1940:room?1200:5000,(.78+speedN*.29+fast*.22)*doppler);
    const onBridge=bridge?.(engine.position);
    for(let i=1;i<vehicles.length;i++){
     const coach=p(vehicles[i].position,indoor?4.7:15,indoor?100:145),insideThis=cabin?.car===i;
-    loop('rolling'+i,moving*coach.gain*(.105+.14*speedN+.068*fast)*(insideThis?1.40:cabin?.57:room?.23:silenced?.26:1)*(onBridge?1.20:1),
+    loop('rolling'+i,moving*coach.gain*(.105+.14*speedN+.068*fast)*(insideThis?1.53:cabin?.57:room?.23:silenced?.26:1)*(onBridge?1.20:1),
      coach.pan,insideThis?2250:cabin?1250:room?875:4800,.69+speedN*.39+fast*.47);
    }
    loop('draft',moving*(cabin?.135:.090)*(.30+.7*fast)*loco.gain,cabin?0:loco.pan,cabin?1800:3500,.8+fast*.63);
@@ -322,7 +331,7 @@
     event('creak',.044,random()*.7-.35,1600,.66+random()*.19);
    }else if(time>lastDetail&&moving>.16&&!room){
     lastDetail=time+.32+random()*1.14;
-    const n=cabin?.car||1+Math.floor(random()*(vehicles.length-1)),car=p(vehicles[n].position,5.2,65);
+    const n=cabin?.car||1+Math.floor(random()*(vehicles.length-1)),car=p((vehicles[n]??engine).position,5.2,65);
     event('creak',car.gain*(cabin?.18:.12)*speedN,car.pan,indoor?2900:4000,.84+random()*.28);
    }
    if(time>lastCall){
@@ -334,7 +343,7 @@
     const emitter=sound==='bird'?bird:sound==='cow'||sound==='bell'?cow:sound==='duck'?duck:woods;
     if(sound&&emitter){
      const a=p(emitter,12,sound==='bird'?180:108);
-     event(sound,a.gain*outdoors*(sound==='bell'?.26:sound==='bird'?.35:.32),a.pan,Math.min(exteriorCut,5800),.92+random()*.20);
+     event(sound,a.gain*outdoors*(sound==='bell'?.28:sound==='bird'?.39:.34),a.pan,Math.min(exteriorCut,5800),.92+random()*.20);
     }
    }
   }
@@ -347,6 +356,6 @@
    }
   },reset};
  }
- const api={create,spatial,crossings};
+ const api={create,spatial,crossings,CHUFF_STEP,CHUFF_MIN_INTERVAL};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnSound=api;
 })(globalThis);

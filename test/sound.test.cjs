@@ -76,3 +76,30 @@ test('iPhone requests playback on the explicit speaker gesture and releases it o
  button.fire('click');assert.equal(mute.checked,true);assert.equal(button.dataset.sound,'off');
  timer();assert.equal(session.type,'auto');assert.equal(suspends,1);assert.equal(releases,1);
 });
+
+test('chuff cadence is slightly relaxed and bounded at boost speed',()=>{
+ const {CHUFF_STEP,CHUFF_MIN_INTERVAL}=require('../src/sound');
+ const original=2*Math.PI*.46/4;
+ assert.ok(CHUFF_STEP/original>1.10&&CHUFF_STEP/original<1.17);
+ assert.ok(CHUFF_MIN_INTERVAL>.08);
+});
+
+test('quiet score leaves gaps, schedules sparsely and stops without catch-up',()=>{
+ const {create,BAR,CYCLE}=require('../src/score');
+ assert.equal(CYCLE.length,16);assert.ok(CYCLE.some(([,figure])=>!figure.length));
+ const log=[],param=()=>({setValueAtTime(){},exponentialRampToValueAtTime(v,t){assert.ok(v>0&&Number.isFinite(t));},
+  setTargetAtTime(v){assert.ok(Number.isFinite(v));log.push(['gain',v]);}});
+ const node=()=>({gain:param(),frequency:param(),Q:param(),connect(){},disconnect(){}});
+ const ctx={currentTime:0,createGain:node,createBiquadFilter:node,createOscillator:()=>({...node(),
+  start(t){log.push(['start',t]);},stop(t){log.push(['stop',t]);}})};
+ const score=create(ctx,node());
+ score.update(false);
+ assert.equal(log.filter(([k])=>k==='start').length,0);
+ score.update(true,{storm:0});
+ assert.equal(log.filter(([k])=>k==='start').length,12);
+ ctx.currentTime=1;score.update(false);ctx.currentTime=3;score.update(false);
+ assert.ok(log.some(([k,v])=>k==='stop'&&v===3));
+ ctx.currentTime=50;score.update(true,{storm:1,tunnel:true});
+ assert.ok(log.filter(([k,t])=>k==='start'&&t>=50).length<=12);
+ assert.ok(BAR>5);
+});

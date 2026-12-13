@@ -58,6 +58,7 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
   <label><input type="radio" name="graphics" value="high" data-label="Hoch"><span>Hoch<small>Scharfe Schatten</small></span></label>
   <label><input type="radio" name="graphics" value="ultra" data-label="Ultra"><span>Ultra<small>Maximale Schärfe · hohe GPU-Last</small></span></label>
   <label class="sound-setting"><input type="checkbox" id="mute-sound"><span>Ton aus<small>Auch über das Lautsprechersymbol</small></span></label>
+  <label><input type="checkbox" id="music-sound" checked><span>Hintergrundmusik</span></label>
   <div class="frame-rate"><span>Bildrate</span><span><output id="graphics-fps" aria-label="Bilder pro Sekunde" aria-live="off">–</output> FPS</span></div>
  </fieldset>
 </div>
@@ -84,8 +85,9 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
   "./src/solar.js?v=3",
   "./src/performance.js?v=8",
   "./src/graphics.js?v=3",
-  "./src/sound-palette.js?v=1",
-  "./src/sound.js?v=3",
+  "./src/sound-palette.js?v=2",
+  "./src/score.js?v=1",
+  "./src/sound.js?v=4",
   "./src/snow-cover.js?v=5",
   "./src/weather.js?v=4",
   "./src/light.js?v=18",
@@ -117,7 +119,7 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
   "./src/minimap.js?v=10",
   "./src/wet-weather.js?v=3",
   "./src/water.js?v=9",
-  "./src/main.js?v=50"
+  "./src/main.js?v=51"
 ];
  const status=document.getElementById('load-status'), progress=document.getElementById('load-progress');
  const meter=document.getElementById('load-meter'), percent=document.getElementById('load-percent');
