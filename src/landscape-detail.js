@@ -115,11 +115,17 @@
    // Tiny flowers and grass cannot be resolved at long range, even at Retina.
    // Keep the larger silhouettes much farther out; hysteresis avoids flicker.
    const reach=({flower:180,plants:220,wood:520,rock:620,foliage:680})[type]+mesh.boundingSphere.radius;
-   visibility.push({mesh,center:mesh.boundingSphere.center,near:reach**2,far:(reach+32)**2});
+   const shadowRange=type==='flower'?65:type==='plants'?90:Infinity;
+   visibility.push({mesh,center:mesh.boundingSphere.center,near:reach**2,far:(reach+32)**2,
+    shadow:(shadowRange+mesh.boundingSphere.radius)**2});
   }
   return camera=>{
-   for(const {mesh,center,near,far} of visibility)
-    mesh.visible=camera.distanceToSquared(center)<(mesh.visible?far:near);
+   for(const {mesh,center,near,far,shadow} of visibility){
+    const distance=camera.distanceToSquared(center);
+    mesh.visible=distance<(mesh.visible?far:near);
+    // Subpixel vegetation shadows are unnecessary at long range.
+    mesh.castShadow=distance<shadow;
+   }
   };
  }
  root.AlpenbahnLandscapeDetail={create};
