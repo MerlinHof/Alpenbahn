@@ -1,0 +1,44 @@
+name: Browser performance comparison
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - enhancement/scenic-performance
+    paths:
+      - '.github/workflows/browser-benchmark.yml'
+      - 'test/browser-benchmark.cjs'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: after
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run unit tests
+        working-directory: after
+        run: node --test test/*.test.cjs
+      - name: Prepare baseline
+        run: git -C after worktree add --detach ../before 0af8e2d180ad581629582c0d0bb8400a38c25751
+      - name: Install browser
+        working-directory: after
+        run: |
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Measure both revisions
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/alpenbahn-server.log 2>&1 &
+          cd after
+          node test/browser-benchmark.cjs
+          cat benchmark-results.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: after/benchmark-results.json
