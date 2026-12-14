@@ -3,6 +3,7 @@
  const stock=Array.from({length:6},(_,i)=>i===0?
   {w:1.98,d:4.85,windows:[-1.42,-.49,.62,1.50]}:
   {w:1.92,d:4.64,windows:[-1.51,-.51,.51,1.51]});
+ const underframe={bottom:.405,top:.495};
  const floor=.51, sill=1.02, lintel=1.77, ceiling=2.06, seatZ=.29, spacing=4.98;
  const paneWidth=.78, bevel=.24;
  const windowFrame=Object.freeze({inset:.002,depth:.082,railHeight:.046,jambWidth:.043});
@@ -14,8 +15,8 @@
   }
   for(const [i,a] of ring.entries()){
    const b=ring[(i+1)%ring.length],side=i===3||i===7;
-   if(!side){face(a,b,.44,ceiling+.017);continue;}
-   face(a,b,.44,sill);face(a,b,lintel,ceiling+.017);
+   if(!side){face(a,b,underframe.top,ceiling+.017);continue;}
+   face(a,b,underframe.top,sill);face(a,b,lintel,ceiling+.017);
    // Follow ring winding on both sides; do not insert corner seams.
    const dir=i===3?1:-1, centers=dir===1?windows:windows.slice().reverse();
    let from=a[1];
@@ -24,6 +25,22 @@
     from=z+dir*paneWidth/2;
    }
    face([a[0],from],b,sill,lintel);
+  }
+  return pos;
+ }
+ // End caps and both slopes are one shell. No overlapping roof panels
+ // share the front plane at the ridge.
+ function cabRoof(){
+  const ring=[[-.985,2.025],[0,2.181],[.985,2.025],[.985,2.124],[0,2.280],[-.985,2.124]];
+  const back=-2.43,front=-.57,pos=[];
+  const tri=(a,za,b,zb,c,zc)=>pos.push(...a,za,...b,zb,...c,zc);
+  for(let i=0;i<ring.length;i++){
+   const a=ring[i],b=ring[(i+1)%ring.length];
+   tri(a,back,b,back,b,front);tri(a,back,b,front,a,front);
+  }
+  for(const [a,b,c] of [[0,1,4],[0,4,5],[1,2,3],[1,3,4]]){
+   tri(ring[a],front,ring[b],front,ring[c],front);
+   tri(ring[c],back,ring[b],back,ring[a],back);
   }
   return pos;
  }
@@ -257,6 +274,6 @@
   ];
   return {views,night,illuminate,configure};
  }
- const api={create,stock,sill,lintel,ceiling,spacing,lightBand,paneWidth,bevel,windowFrame,shell};
+ const api={underframe,cabRoof,create,stock,sill,lintel,ceiling,spacing,lightBand,paneWidth,bevel,windowFrame,shell};
  if(typeof module==='object')module.exports=api;root.AlpenbahnInterior=api;
 })(globalThis);

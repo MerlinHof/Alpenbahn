@@ -3,8 +3,8 @@
  const HALO_GAIN=1.75;
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
  const smooth=(a,b,n)=>{const t=clamp((n-a)/(b-a),0,1);return t*t*(3-2*t)};
- function response(kind,alignment,distance,level,air={}){
-  if(!(distance>0&&level>0))return {opacity:0,size:0};
+ function response(kind,alignment,distance,level,air={},out={}){
+  if(!(distance>0&&level>0)){out.opacity=0;out.size=0;return out;}
   const head=kind==='head',tail=kind==='tail',strip=kind==='strip';
   const directed=head||tail,small=kind==='downlight';
   // Down-facing fixtures still glow when viewed across the platform.
@@ -16,7 +16,7 @@
   const opacity=clamp(level,0,1)*angle*attenuation*(head?.47:tail?.51:strip?.86:.97);
   const size=(head?1.25:tail?.51:strip?.26:small?.63:kind==='platform'?1.56:1.04)*
    Math.min(head?3.2:1.85,1+distance*.029)*(1+scatter*.85);
-  return {opacity,size};
+  out.opacity=opacity;out.size=size;return out;
  }
  // Test the emitter ray against actual walls, not the sprite's billboard.
  // Cache wall geometry in room/car-local space so visual batching and motion
@@ -106,7 +106,8 @@
   }
   ctx.putImageData(image,0,0);
   const map=new THREE.CanvasTexture(canvas),sources=[],strips=[],active=[],candidatePool=[],pool=[],fringe=[],occlusion=createOcclusion(THREE);
-  const probe=new THREE.Vector3();
+  const probe=new THREE.Vector3(),result={opacity:0,size:0},visibleSources=[];
+  const lampCells=new Map(),cell=32,movers=[];let indexed=false;
   const point=new THREE.Vector3(),aim=new THREE.Vector3(),eye=new THREE.Vector3(),dir=new THREE.Vector3(),clip=new THREE.Vector3();
   const viewProjection=new THREE.Matrix4(),frustum=new THREE.Frustum(),bounds=new THREE.Sphere();
   function add(parent,position,target,color,kind,length=0){
@@ -134,8 +135,32 @@
     mesh.position.copy(vector(position));mesh.rotation.x=-Math.PI*.5;mesh.renderOrder=5;mesh.visible=false;
     parent.add(mesh);strips.push({parent,mesh});return;
    }
-   sources.push({parent,position:vector(position),target:target?vector(target):null,color,kind,length,moving});
+   const near=kind==='head'?.65:.20,far=kind==='head'?172:kind==='platform'?122:77;
+   sources.push({parent,position:vector(position),target:target?vector(target):null,color,kind,length,moving,near2:near*near,far,far2:far*far,order:sources.length});
   }
+  function nearby(){
+   // The settled world lights do not move. Register each once in the
+   // area of cameras it can reach; exact distance and frustum checks follow.
+   if(!indexed){
+    indexed=true;
+    for(const s of sources){
+     if(s.moving){movers.push(s);continue;}
+     s.parent.localToWorld(s.position);
+     if(s.target)s.parent.localToWorld(s.target);
+     s.parent=null;
+     const {x,z}=s.position,r=s.far;
+     for(let i=Math.floor((x-r)/cell);i<=Math.floor((x+r)/cell);i++)
+      for(let j=Math.floor((z-r)/cell);j<=Math.floor((z+r)/cell);j++){
+       const k=i*65536+j;
+       if(!lampCells.has(k))lampCells.set(k,[]);
+       lampCells.get(k).push(s);
+      }
+    }
+   }
+   const key=Math.floor(camera.position.x/cell)*65536+Math.floor(camera.position.z/cell);
+   return lampCells.get(key)??visibleSources;
+  }
+
   function acquire(i,list=pool){
    if(list[i])return list[i];
    // A world-space sprite with a depth test: the locomotive, roofs and terrain
@@ -167,43 +192,42 @@
     mesh.visible=parent===seated&&trainPower>.001;
     mesh.material.uniforms.strength.value=trainPower*.34;
    }
+   if(Math.max(power,trainPower,headPower)<=.001){
+    for(let i=0;i<pool.length;i++){pool[i].visible=false;if(fringe[i])fringe[i].visible=false;}
+    return;
+   }
    camera.updateMatrixWorld();
    frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-   for(const s of sources){
-    // Coach light still illuminates through the actual apertures. Its
-    // optical halo is only composited from within that same carriage.
-    if(s.kind==='strip'&&s.parent!==seated)continue;
+   const settled=nearby();
+   for(let i=0;i<settled.length+movers.length;i++){
+    const s=i<settled.length?settled[i]:movers[i-settled.length];
     const level=s.kind==='head'?headPower:s.moving?trainPower:power;
     if(level<=.001)continue;
-    if(!s.moving&&s.parent){
-     s.parent.localToWorld(s.position);
-     if(s.target)s.parent.localToWorld(s.target);
-     s.parent=null;
-    }
     point.copy(s.position);
     if(s.parent)s.parent.localToWorld(point);
     eye.copy(camera.position).sub(point);
-    const dist=eye.length();
-    if(dist<(s.kind==='head'?.65:.20)||dist>(s.kind==='head'?172:s.kind==='platform'?122:77))continue;
+    const dist2=eye.lengthSq();
+    if(dist2<s.near2||dist2>s.far2)continue;
+    const dist=Math.sqrt(dist2);
     eye.multiplyScalar(1/dist);
     let dot=1;
     if(s.target){
      aim.copy(s.target);if(s.parent)s.parent.localToWorld(aim);
      dot=dir.copy(aim).sub(point).normalize().dot(eye);
     }
-    const {opacity,size}=response(s.kind,dot,dist,level,air);
-    const far=s.kind==='head'?172:s.kind==='platform'?122:77;
+    const {opacity,size}=response(s.kind,dot,dist,level,air,result);
+    const far=s.far;
     const haze=smooth(.52,.98,air?.fog??0);
     const weight=(1-smooth(far*.66,far,dist))*smooth(.24,s.kind==='strip'?.53:1.2,dist)*Math.exp(-haze*(dist/52)**2);
     if(opacity*weight<.003)continue;
     bounds.center.copy(point);bounds.radius=Math.max(size,s.length)/2;
     if(!frustum.intersectsSphere(bounds))continue;
-    const i=active.length,candidate=candidatePool[i]??={point:new THREE.Vector3()};
+    const slot=active.length,candidate=candidatePool[slot]??={point:new THREE.Vector3()};
     candidate.s=s;candidate.opacity=opacity*weight;candidate.size=size;
     candidate.point.copy(point);candidate.dist=dist;candidate.score=opacity*weight*size/dist;
     active.push(candidate);
    }
-   active.sort((a,b)=>b.score-a.score);
+   active.sort((a,b)=>b.score-a.score||a.s.order-b.s.order);
    const budget=mobile?17:28;
    let max=0,checked=0;
    for(const candidate of active){

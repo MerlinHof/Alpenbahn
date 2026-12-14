@@ -69,3 +69,28 @@ test('the wall index includes the full footprint across positive and negative ce
  assert.equal(occ.blocked(point(-21,0,8),point(-21,0,27)),false);
  assert.equal(occ.blocked(point(-19,0,27),point(-19,0,18)),false);
 });
+test('the per-view lamp index keeps visible moving and static lamps, hides blocked sources, and clears at dawn',()=>{
+ const THREE=require('../vendor/three.min.js'),{create}=require('../src/glare');
+ const canvas={getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}})};
+ const previous=global.document;
+ try{
+  global.document={createElement:()=>canvas};
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(49,1.8,.1,1200);
+  camera.lookAt(0,0,-1);camera.updateMatrixWorld();
+  const g=create(THREE,scene,camera);
+  const lamp=(x,z,kind)=>{
+   const p=new THREE.Group();p.position.set(x,0,z);scene.add(p);g.add(p,[0,0,0],null,0xffd68c,kind);return p;
+  };
+  lamp(3,-18,'platform');lamp(-3,-18,'house');lamp(0,-500,'platform');const head=lamp(0,-29,'head');
+  const visible=()=>scene.children.filter(m=>m.isSprite&&m.visible);
+  const blockers=[];
+  const blocked=(_eye,p)=>{blockers.push(p.x);return p.x>2;};
+  g.update(1,1,1,{},true,null,blocked);
+  assert.equal(visible().length,4);
+  assert.deepEqual(blockers.sort((a,b)=>a-b),[-3,0,3]);
+  head.position.x=-6;g.update(1,1,1,{},true,null,blocked);
+  assert.ok(visible().some(m=>m.position.x< -5));
+  g.update(0,0,0,{},true,null,()=>assert.fail('unlit scene must not do occlusion work'));
+  assert.equal(visible().length,0);
+ }finally{if(previous===undefined)delete global.document;else global.document=previous;}
+});

@@ -575,6 +575,8 @@ function steamEngine(car,w,d){
  for(const x of [-.085,.085])turned(brass,x,2.097,-.30,.034,.047,.135,8);
  const cabRoof=snow.collect(mat(0x273b34),{amount:.94,grain:.61,layer:"train"});
  // Cab and coal bunker: folded roof, window frames, step treads and grab rails.
+ const roofShell=new THREE.Mesh(geometry(AlpenbahnInterior.cabRoof()),cabRoof);
+ roofShell.castShadow=roofShell.receiveShadow=true;car.add(roofShell);car.userData.cabRoof=cabRoof;
  for(const side of [-1,1])box(car,tank,side*(w/2-.046),1.01,-1.53,.092,.40,1.69);
  box(car,tank,0,1.47,-2.36,w-.07,1.25,.092);
  box(car,tank,0,1.99,-.75,1.77,.16,.11);
@@ -595,14 +597,11 @@ function steamEngine(car,w,d){
   for(const y of [1.259,1.325])box(car,warm,label,y,-.205,.009,.012,.079,false);
   box(car,warm,label,1.292,-.075,.009,.074,.013,false);
   box(car,warm,label,1.324,-.09,.009,.012,.044,false);
-  for(const z of [-2.26,-.77])box(car,tank,x,1.60,z,.13,.93,.133);
-  box(car,tank,x,1.95,-1.51,.13,.20,1.58);
+  for(const z of [-2.26,-.77])box(car,tank,x,1.4925,z,.13,.715,.133);
+  box(car,tank,x,1.95,-1.515,.13,.20,1.623);
   box(car,warm,side*.954,1.197,-1.51,.025,.044,1.47,false);
   box(car,tank,side*.768,1.62,-.759,.272,.56,.11);
-  const roofPanel=box(car,cabRoof,side*.472,2.154,-1.50,1.035,.10,1.86);
-  roofPanel.rotation.z=-side*.16;
-  const roofLining=box(car,iron,side*.984,2.067,-1.50,.046,.09,1.88);
-  roofLining.rotation.z=-side*.16;
+  box(car,iron,side*.994,2.060,-1.50,.028,.058,1.83);
   for(const y of [.426,.619])box(car,iron,side*.991,y,-1.91,.261,.048,.29);
   pipe(gold,[[side*.97,1.14,-1.73],[side*1.052,1.20,-1.73],[side*1.052,1.70,-1.73],[side*.97,1.75,-1.73]],.020);
   pipe(gold,[[side*.363,1.46,2.09],[side*.486,1.51,1.91],[side*.517,1.55,1.39],[side*.489,1.55,.97],[side*.46,1.53,.81]],.018);
@@ -615,7 +614,7 @@ function steamEngine(car,w,d){
   axial(enamel,side*.59,.708,end+.089,.097,.24,10);
   turned(iron,side*.64,.787,-2.36,.097,.103,.071,9);
  }
- box(car,gold,0,2.248,-1.55,.27,.046,.66);
+ box(car,gold,0,2.283,-1.55,.198,.039,.66);
  box(car,brick,0,.773,end+.038,1.91,.15,.145);
  box(car,warm,0,.813,end+.114,1.78,.036,.014,false);
  box(car,iron,0,.668,end+.18,.187,.109,.275);
@@ -638,11 +637,12 @@ for(const [i,{w,d,windows}] of stock.entries()){
  const car=new THREE.Group();scene.add(car);vehicles.push(car);
  if(loco){
   steamEngine(car,w,d);
-  vehicleEnvelopes.push(car.children.filter(m=>m.isMesh&&m.geometry===boxGeo&&m.castShadow));
+  vehicleEnvelopes.push(car.children.filter(m=>m.isMesh&&m.castShadow&&(m.geometry===boxGeo||m.material===car.userData.cabRoof)));
   continue;
  }
  const startShell=car.children.length;
- body(car,chamfer(w,d,bevel),sill,.405,.09);
+ const frame=AlpenbahnInterior.underframe;
+ body(car,chamfer(w,d,bevel),sill,frame.bottom,frame.top-frame.bottom);
  const skin=new THREE.Mesh(geometry(AlpenbahnInterior.shell(w,d,windows)),carriageSkin);
  skin.castShadow=skin.receiveShadow=true;car.add(skin);
  body(car,chamfer(w+.04,d+.045,.27),roofEdge,ceiling,.075);
