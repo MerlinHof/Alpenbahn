@@ -58,3 +58,14 @@ test('a scaled house wall blocks both sides, but leaves an open window',()=>{
  assert.equal(occ.blocked(local(0,1.25),local(3,1.25)),false);
  assert.equal(occ.blocked(local(0,.7),local(.5,.7)),false);
 });
+test('the wall index includes the full footprint across positive and negative cell boundaries',()=>{
+ const THREE=require('../vendor/three.min.js'),{createOcclusion}=require('../src/glare');
+ const staticBuilding=new THREE.Group(),occ=createOcclusion(THREE);
+ const wall=new THREE.Mesh(new THREE.BoxGeometry(9,4,.2));staticBuilding.add(wall);
+ staticBuilding.position.set(-15,0,16);occ.add(staticBuilding,[wall]);
+ const point=(x,y,z)=>new THREE.Vector3(x,y,z);
+ assert.equal(occ.blocked(point(-19,0,8),point(-19,0,27)),true);
+ assert.equal(occ.blocked(point(-11,0,8),point(-11,0,27)),true);
+ assert.equal(occ.blocked(point(-21,0,8),point(-21,0,27)),false);
+ assert.equal(occ.blocked(point(-19,0,27),point(-19,0,18)),false);
+});

@@ -24,9 +24,9 @@ jobs:
           node-version: '22'
       - name: Run unit tests
         working-directory: after
-        run: node --test test/*.test.cjs
+        run: node --test test/*.test.cjs test/*.test.js
       - name: Prepare baseline
-        run: git -C after worktree add --detach ../before 0af8e2d180ad581629582c0d0bb8400a38c25751
+        run: git -C after worktree add --detach ../before 98f44a14521450384167d8c44f78601308692509
       - name: Install browser
         working-directory: after
         run: |
@@ -39,6 +39,7 @@ jobs:
           node test/browser-benchmark.cjs
           cat benchmark-results.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: benchmark-results
           path: after/benchmark-results.json

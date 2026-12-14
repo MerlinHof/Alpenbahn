@@ -81,6 +81,25 @@
   return true;
  }
  // Opt-in diagnostic HUD, no work or UI in normal play.
+ // The cabin, terrain and wet-weather systems all ask about nearby houses.
+ // Bake neighboring cells into the index once; keep the exact radial test.
+ function proximity(points,cell=16){
+  const cells=new Map(),key=(x,z)=>x*65536+z;
+  for(const {x,z,radius} of points){
+   const point={x,z,squared:radius*radius};
+   for(let dz=Math.floor((z-radius)/cell);dz<=Math.floor((z+radius)/cell);dz++)
+    for(let dx=Math.floor((x-radius)/cell);dx<=Math.floor((x+radius)/cell);dx++){
+     const k=key(dx,dz);
+     if(!cells.has(k))cells.set(k,[]);
+     cells.get(k).push(point);
+    }
+  }
+  return (x,z)=>{
+   const bucket=cells.get(key(Math.floor(x/cell),Math.floor(z/cell)));
+   if(bucket)for(const p of bucket)if((p.x-x)**2+(p.z-z)**2<p.squared)return true;
+   return false;
+  };
+ }
  function diagnostics(renderer,doc,enabled){
   if(!enabled)return null;
   renderer.info.autoReset=false;
@@ -105,6 +124,6 @@
    start=now;frames=total=calls=triangles=peak=0;
   },reset(){start=null;frames=total=calls=triangles=peak=0;}};
  }
- const api={frameMeter,profile,defaultPreset,isPreset,pixelRatio,sizeShadow,cadence,installLightFastPath,resolutionBudget,diagnostics};
+ const api={frameMeter,profile,defaultPreset,isPreset,pixelRatio,sizeShadow,cadence,installLightFastPath,resolutionBudget,diagnostics,proximity};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnPerformance=api;
 })(globalThis);

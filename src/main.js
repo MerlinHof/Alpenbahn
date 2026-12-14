@@ -366,7 +366,8 @@ for(const pieces of [woodDeck,woodRails,woodPiers])chunked(boxGeo,timber,pieces)
 tunnel.build(scene,geometry,mat,box,loc);
 await loadStep(63,'Dörfer und alpines Gelände werden eingerichtet …');
 const village=AlpenbahnVillage.create({THREE,scene,height,terrain,lakes,dtrack,platformSite,stops,length,loc,mat,box,geometry,batch,snow,registerHouse:aperture.registerHouse,registerGlare:glare.add});
-const nearHouse=(x,z)=>village.houses.some(({g})=>(g.position.x-x)**2+(g.position.z-z)**2<27);
+const nearHouse=perf.proximity(village.houses.map(({g})=>({x:g.position.x,z:g.position.z,radius:Math.sqrt(27)})));
+const insideHouseFootprint=perf.proximity(village.houses.map(({g,w})=>({x:g.position.x,z:g.position.z,radius:w*.43})));
 // Surface placement must not treat a deep bore as an exposed railway.
 // Check vertical separation against the same track used for placement.
 function surfaceTrackDistance(x,z,y=height(x,z)){
@@ -968,7 +969,7 @@ for(const st of stops){
 await loadStep(89,'Bahnhöfe und Dorfwege werden verbunden …');
 const connectedPaths=AlpenbahnPaths.create({THREE,stops,loc,length,houses:village.houses,pastures:[...animateWildlife.pastures,...hamletDetail.paths],
  height,clear:(x,z)=>dtrack(x,z)>2.35&&!terrain.waterAt(x,z,height(x,z))&&!tunnel.inside({x,z})&&
- !village.houses.some(h=>(h.g.position.x-x)**2+(h.g.position.z-z)**2<(h.w*.43)**2),
+ !insideHouseFootprint(x,z),
  geometry,mat,scene,snow});
 scene.traverse(node=>{if(node.userData.haloEnvelope)occlusion.add(node,node.userData.haloEnvelope);});
 batchArchitecture();
@@ -1060,7 +1061,7 @@ function render(elapsed){
  if(updateScenery(elapsed)){
   breeze(elapsed,camera.position);
   animateWildlife(elapsed,sunAngle< -4,room?camera.position:guide,air);
- hamletDetail.update(elapsed,room?camera.position:guide);
+  hamletDetail.update(elapsed,room?camera.position:guide);
   village.animate(elapsed,room?camera.position:guide);
  }
  village.light(power,room?camera.position:guide);

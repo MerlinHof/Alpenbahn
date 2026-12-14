@@ -87,3 +87,11 @@ test('spotlight setup patches the vendored shaders exactly once',()=>{
  assert.match(chunks.lights_pars_begin,/abSpotDistance2>=spotLight.distance\*spotLight.distance/);
  assert.equal(installLightFastPath(chunks),false);
 });
+
+test('building proximity matches the radial scan at cell edges and near corners',()=>{
+ const {proximity}=require('../src/performance');
+ const homes=[{x:-18,z:16,radius:4},{x:0,z:30,radius:21},{x:32,z:-22,radius:7.5}];
+ const check=proximity(homes);
+ for(let x=-28;x<52;x+=.5)for(let z=-35;z<60;z+=.5)
+  assert.equal(check(x,z),homes.some(p=>(p.x-x)**2+(p.z-z)**2<p.radius**2));
+});

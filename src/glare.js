@@ -22,7 +22,7 @@
  // Cache wall geometry in room/car-local space so visual batching and motion
  // do not invalidate openings. Double-sided triangles also work from inside.
  function createOcclusion(THREE){
-  const entries=[], ray=new THREE.Ray(),from=new THREE.Vector3(),to=new THREE.Vector3(),hit=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+  const staticCells=new Map(),cell=32, ray=new THREE.Ray(),from=new THREE.Vector3(),to=new THREE.Vector3(),hit=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
   function add(owner,meshes,moving=false){
    const parts=[],bounds=new THREE.Box3();
    for(const mesh of meshes){
@@ -36,16 +36,42 @@
    if(!parts.length)return;
    owner.updateWorldMatrix(true,false);
    const entry={owner,bounds,parts,worldBounds:bounds.clone().applyMatrix4(owner.matrixWorld),inverse:owner.matrixWorld.clone().invert()};
-   entries.push(entry);if(moving)dynamic.push(entry);
+   if(moving){dynamic.push(entry);return;}
+   // Index the complete world-space footprint, not just the building's center.
+   const {min,max}=entry.worldBounds;
+   for(let x=Math.floor(min.x/cell);x<=Math.floor(max.x/cell);x++){
+    if(!staticCells.has(x))staticCells.set(x,[]);
+    staticCells.get(x).push(entry);
+   }
   }
   const dynamic=[];
   function refresh(){
-   for(const e of dynamic){e.owner.updateWorldMatrix(true,false);e.inverse.copy(e.owner.matrixWorld).invert();e.worldBounds.copy(e.bounds).applyMatrix4(e.owner.matrixWorld);}
+   for(const e of dynamic){e.owner.updateWorldMatrix(true,false);
+    const m=e.owner.matrixWorld;
+    if(e.last?.equals(m))continue;
+    (e.last??=new THREE.Matrix4()).copy(m);
+    e.inverse.copy(m).invert();e.worldBounds.copy(e.bounds).applyMatrix4(m);}
   }
+  const candidates=[];
   function blocked(eye,point){
    // Test both endpoints in local space, including uniformly scaled houses.
    const minX=Math.min(eye.x,point.x),maxX=Math.max(eye.x,point.x),minY=Math.min(eye.y,point.y),maxY=Math.max(eye.y,point.y),minZ=Math.min(eye.z,point.z),maxZ=Math.max(eye.z,point.z);
-   for(const {inverse,bounds,parts,worldBounds} of entries){
+   // A narrow table of X columns avoids scanning the entire map for a
+   // local halo. Z and height checks still use the full world-space bounds.
+   candidates.length=0;
+   const first=Math.floor(minX/cell),last=Math.floor(maxX/cell);
+   for(let x=first;x<=last;x++){
+    const entries=staticCells.get(x);
+    if(!entries)continue;
+    for(const e of entries){
+     if(e.worldBounds.max.z<minZ||e.worldBounds.min.z>maxZ)continue;
+     // A wide footprint is tested only from its first intersected column.
+     if(x!==first&&Math.floor(e.worldBounds.min.x/cell)!==x)continue;
+     candidates.push(e);
+    }
+   }
+   for(const e of dynamic)candidates.push(e);
+   for(const {inverse,bounds,parts,worldBounds} of candidates){
     if(worldBounds.max.x<minX||worldBounds.min.x>maxX||worldBounds.max.z<minZ||worldBounds.min.z>maxZ||
        worldBounds.max.y<minY||worldBounds.min.y>maxY)continue;
     from.copy(eye).applyMatrix4(inverse);to.copy(point).applyMatrix4(inverse);
@@ -79,7 +105,7 @@
    image.data[i+3]=255*Math.min(1,(core+halo+spokes)*(1-smooth(.53,.98,r)));
   }
   ctx.putImageData(image,0,0);
-  const map=new THREE.CanvasTexture(canvas),sources=[],strips=[],active=[],pool=[],fringe=[],occlusion=createOcclusion(THREE);
+  const map=new THREE.CanvasTexture(canvas),sources=[],strips=[],active=[],candidatePool=[],pool=[],fringe=[],occlusion=createOcclusion(THREE);
   const probe=new THREE.Vector3();
   const point=new THREE.Vector3(),aim=new THREE.Vector3(),eye=new THREE.Vector3(),dir=new THREE.Vector3(),clip=new THREE.Vector3();
   const viewProjection=new THREE.Matrix4(),frustum=new THREE.Frustum(),bounds=new THREE.Sphere();
@@ -172,7 +198,10 @@
     if(opacity*weight<.003)continue;
     bounds.center.copy(point);bounds.radius=Math.max(size,s.length)/2;
     if(!frustum.intersectsSphere(bounds))continue;
-    active.push({s,opacity:opacity*weight,size,point:point.clone(),dist,score:opacity*weight*size/dist});
+    const i=active.length,candidate=candidatePool[i]??={point:new THREE.Vector3()};
+    candidate.s=s;candidate.opacity=opacity*weight;candidate.size=size;
+    candidate.point.copy(point);candidate.dist=dist;candidate.score=opacity*weight*size/dist;
+    active.push(candidate);
    }
    active.sort((a,b)=>b.score-a.score);
    const budget=mobile?17:28;
