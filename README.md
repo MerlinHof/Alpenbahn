@@ -6,6 +6,8 @@
 
 Die Strecke hat **12 Halte**. Die kleine Schleife bei **Uferweid** führt an einer blühenden Uferwiese vorbei. Auf der großen Schleife öffnet sich bei **Gratwies** der Blick über die Almmatten, bevor die Bahn am **Lärchensee** wieder ans Wasser kommt.
 
+Abseits der Bahn stehen verfallene Mühlen, alte Kapellen und Mauerreste zwischen einzelnen großen Findlingen. In den Dörfern führen Steinwege an Holzstapeln, Wäscheleinen, Obstbäumen und Schafweiden vorbei. Kleine, nach Süden geneigte Solaranlagen sitzen bei Gratwies, Tannenried und Uferweid.
+
 ## Spielen
 
 <strong><a href="https://merlinhof.github.io/Alpenbahn/" target="_blank" rel="noopener noreferrer">Alpenbahn direkt im Browser spielen</a></strong>
@@ -26,7 +28,7 @@ Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/Me
 | Haus anklicken oder antippen | Möblierten Innenraum besuchen. Kamerataste oder Escape bringt dich zurück zum Zug. |
 | In einer Innenansicht ziehen oder mit zwei Fingern am Trackpad wischen | Den Blick am Sitzplatz drehen (auch mit den Pfeiltasten; Pos1 richtet ihn wieder aus) |
 
-Schneefall hinterlässt nach etwa 2½ Minuten eine Schneedecke auf Wiesen, Baumkronen, Felsen und Dächern. Sie bleibt nach dem letzten Schneefall mindestens zwölf Spielstunden liegen und taut danach langsam ab, bei Sonne oder Regen etwas schneller. Der Zug sammelt seinen eigenen Schnee; im Tunnel kommt keiner hinzu. Das Wetter wechselt im Laufe der Fahrt in zusammenhängenden Phasen. Ein Regen- oder Schneeschauer wird oft von Wolken oder Nebel angekündigt, aber nicht immer. Schnee ist morgens und nachts wahrscheinlicher. Bei Regen bilden sich auf ebenen Stellen Pfützen, die langsam wieder trocknen. Regentropfen laufen am Zugfenster im Stand senkrecht und bei der Fahrt schräg nach hinten.
+Schneefall hinterlässt nach etwa 2½ Minuten eine Schneedecke auf Wiesen, Baumkronen, Felsen, Dächern und dem offenen Gleisbett. Auf Brücken und Schwellen bleibt Schnee liegen; in Tunneln bleibt das Gleis geschützt. Sie bleibt nach dem letzten Schneefall mindestens zwölf Spielstunden liegen und taut danach langsam ab, bei Sonne oder Regen etwas schneller. Der Zug sammelt seinen eigenen Schnee; im Tunnel kommt keiner hinzu. Das Wetter wechselt im Laufe der Fahrt in zusammenhängenden Phasen. Ein Regen- oder Schneeschauer wird oft von Wolken oder Nebel angekündigt, aber nicht immer. Schnee ist morgens und nachts wahrscheinlicher. Bei Regen bilden sich auf ebenen Stellen Pfützen, die langsam wieder trocknen. Regentropfen laufen am Zugfenster im Stand senkrecht und bei der Fahrt schräg nach hinten.
 
 ## Performance-Diagnose
 

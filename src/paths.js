@@ -68,6 +68,8 @@
   for(const pts of names.values())if(pts.length>1)sites.push({outside:pts[0],endpoints:pts.slice(1)});
   for(const pasture of pastures){
    const p=get(pasture.x,pasture.z);
+   const town=sites.find(s=>s.name===pasture.town);
+   if(town){town.endpoints.push(p);continue;}
    const closest=sites.reduce((best,s)=>!best||Math.hypot(s.outside.x-p.x,s.outside.z-p.z)<Math.hypot(best.outside.x-p.x,best.outside.z-p.z)?s:best,null);
    if(closest&&Math.hypot(closest.outside.x-p.x,closest.outside.z-p.z)<100)closest.endpoints.push(p);
   }

@@ -7,6 +7,9 @@
   meadow:[0xa2ad6c,0x9dab65,0xa5ad71,0xa0ae68], scree:[0xa6a181,0xa6a084,0xa29d83,0xaaa485],
   rock:[0x99978c,0xaaa79a,0xb9ac9a,0x96948a], snow:[0xf6f2e7,0xf0f0e5,0xe8eae4,0xe1e5df],
   gravel:[0xb6ac89,0xc3b58f,0xaeaa8a,0xbdb18c], sand:[0xd6c295,0xe1ca99,0xd3be91,0xdfc79a],
+  pasture:[0xb4b178,0xb7b57b,0xb0b478,0xc0b680],
+  larchFloor:[0x73845d,0x809068,0x7d8961,0x788b59],
+  lakeMeadow:[0x8d9f71,0x80986a,0x879a73,0x91a176],
  };
  function build(lakes,lakeDistance){
   // The blend is shared by the rendered terrain and relief map; no world-
@@ -29,14 +32,24 @@
      (1-smooth(.16,.47,slope))*(1-smooth(.14,1.1+1.9*forest,dy));
     if(s>shore){shore=s;wide=lake.alpine?.65:.27;}
    }
+   // Broad regional accents: shaded larch moor, sun-dried alpine
+   // pasture and cool, wet meadows. Porous edges follow the existing field.
+   const patch=(cx,cz,rx,rz)=>1-smooth(.22,1.26,((x-cx)/rx)**2+((z-cz)/rz)**2+(forest-.5)*.24);
+   const upper=z< -550?patch(550,-842,345,245):0;
+   const moor=z< -60?patch(468,-370,237,256):0;
+   const wet=z>430?patch(269,670,266,155):0;
+   const soil=(1-hill)*(1-stone)*(1-snow)*(1-shore);
+   const terrainAccent=.69*upper,forestAccent=(1-terrainAccent)*.63*moor,waterAccent=(1-terrainAccent-forestAccent)*.77*wet;
+   const remaining=soil*(1-terrainAccent-forestAccent-waterAccent);
    const heath=.78*smooth(.38,.72,forest),gold=.76*smooth(.43,.73,broad)*(1-heath);
    return [
-    [palettes.grass,(1-heath-gold)*(1-hill)*(1-stone)*(1-snow)*(1-shore)],
-    [palettes.heath,heath*(1-hill)*(1-stone)*(1-snow)*(1-shore)],
-    [palettes.meadow,gold*(1-hill)*(1-stone)*(1-snow)*(1-shore)],
+    [palettes.grass,(1-heath-gold)*remaining],
+    [palettes.heath,heath*remaining],
+    [palettes.meadow,gold*remaining],
     [palettes.scree,(hill*(1-stone)+stone*.21*strata)*(1-snow)*(1-shore)],
     [palettes.rock,stone*(1-.21*strata)*(1-snow)*(1-shore)], [palettes.snow,snow*(1-shore)],
     [palettes.gravel,shore*(1-wide)], [palettes.sand,shore*wide],
+    [palettes.pasture,terrainAccent*soil],[palettes.larchFloor,forestAccent*soil],[palettes.lakeMeadow,waterAccent*soil],
    ];
   };
  }

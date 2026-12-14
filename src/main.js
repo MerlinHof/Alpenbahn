@@ -217,7 +217,7 @@ function batchArchitecture(){
  }
 }
 const dummy=new THREE.Object3D();
-function batch(geo,material,items,shadow=true){const m=new THREE.InstancedMesh(geo,material,items.length);for(let i=0;i<items.length;i++){const [x,y,z,sx,sy,sz,a,color]=items[i];dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,a||0,0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);if(color!==undefined)m.setColorAt(i,clr(color));}m.castShadow=shadow;m.receiveShadow=true;scene.add(m);m.updateMatrixWorld();m.matrixAutoUpdate=false;m.matrixWorldAutoUpdate=false;return m;}
+function batch(geo,material,items,shadow=true){const m=new THREE.InstancedMesh(geo,material,items.length);for(let i=0;i<items.length;i++){const [x,y,z,sx,sy,sz,a,color,pitch=0]=items[i];dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(pitch,a||0,0,'YXZ');dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);if(color!==undefined)m.setColorAt(i,clr(color));}m.castShadow=shadow;m.receiveShadow=true;scene.add(m);m.updateMatrixWorld();m.matrixAutoUpdate=false;m.matrixWorldAutoUpdate=false;return m;}
 const wrap=u=>((u%1)+1)%1;
 // Reuse the surveyed route and a lazy tangent for repeated rail cross-sections.
 // Arbitrary positions still use the original spline, including moving stock.
@@ -246,8 +246,9 @@ function chunked(geo,material,items,shadow=true,cell=64){
 // into the actual rendered terrain. Bridges and bores keep their own decks.
 const ballast=AlpenbahnBallast;
 const bedOnLand=ballast.grade(route,terrain.height,p=>tunnel.inside(p),terrain.waterAt,MAX_EARTHWORK);
-const ballastFinish=snow.collect(ballast.material(THREE),{amount:.42,slope:.48});
+const ballastFinish=snow.collect(ballast.material(THREE),{amount:.96,slope:.34,grain:.72,geometric:true});
 const bedDeck=new THREE.MeshLambertMaterial({color:0x736855,side:THREE.DoubleSide});
+const openBedDeck=snow.collect(bedDeck.clone(),{amount:.79,slope:.39,grain:.7});
 const bedTints=[0xbab3a4,0xbfb8ab,0xb9b1a3,0xbeb9ad,0xbdb7a9].map(clr);
 const random=ballast.noise;
 function bedRow(i){
@@ -255,7 +256,7 @@ function bedRow(i){
  return ballast.profile(s,x=>{const p=loc(u,x);return height(p.x,p.z)-center.y;})
   .map(([x,y])=>{const p=loc(u,x);return [p.x,p.y+y,p.z];});
 }
-let ballastPos=[],ballastCol=[],deckPos=[],row=bedRow(0);
+let ballastPos=[],ballastCol=[],deckPos=[],coveredDeck=[],row=bedRow(0);
 for(let i=0;i<samples;i++){
  const next=bedRow(i+1);
  if(bedOnLand[i]){
@@ -267,10 +268,11 @@ for(let i=0;i<samples;i++){
   }
  }else{
   const a=loc(i/samples,-1.05),b=loc(i/samples,1.05),c=loc((i+1)/samples,-1.05),d=loc((i+1)/samples,1.05);
-  for(const p of [a,c,b,b,c,d])deckPos.push(p.x,p.y-.126,p.z);
+  const points=tunnel.cover((i+.5)*length/samples)>.99?coveredDeck:deckPos;
+  for(const p of [a,c,b,b,c,d])points.push(p.x,p.y-.126,p.z);
  }
  if(i%128===127||i===samples-1){
-  for(const [pos,col,finish] of [[ballastPos,ballastCol,ballastFinish],[deckPos,null,bedDeck]])if(pos.length){
+  for(const [pos,col,finish] of [[ballastPos,ballastCol,ballastFinish],[deckPos,null,openBedDeck],[coveredDeck,null,bedDeck]])if(pos.length){
    const shape=geometry(pos,col);
    if(finish===ballastFinish){
     const uv=new Float32Array(pos.length/3*2);
@@ -279,12 +281,13 @@ for(let i=0;i<samples;i++){
    }
    const mesh=new THREE.Mesh(shape,finish);mesh.receiveShadow=true;scene.add(mesh);freezeMesh(mesh);
   }
-  ballastPos=[];ballastCol=[];deckPos=[];
+  ballastPos=[];ballastCol=[];deckPos=[];coveredDeck=[];
  }
  row=next;
 }
-const ties=[];for(let s=0;s<length;s+=1.17){const p=loc(s/length),t=track.getTangentAt(s/length);ties.push([p.x,p.y-.045,p.z,1.86,.13,.20,Math.atan2(t.x,t.z),rand()<.25?0x736047:0x5c4c3b]);}
-chunked(boxGeo,mat(0xffffff),ties,false);
+const ties=[],coveredTies=[];for(let s=0;s<length;s+=1.17){const p=loc(s/length),t=track.getTangentAt(s/length);(tunnel.cover(s)>.99?coveredTies:ties).push([p.x,p.y-.045,p.z,1.86,.13,.20,Math.atan2(t.x,t.z),rand()<.25?0x736047:0x5c4c3b]);}
+chunked(boxGeo,snow.collect(mat(0xffffff),{amount:.73,slope:.48}),ties,false);
+chunked(boxGeo,mat(0xffffff),coveredTies,false);
 const railProfile=AlpenbahnGear.RAIL_PROFILE;
 const railFinish=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
 const railColors=[0xa8aaa3,0x676f6a,0x79817a,0x626963].map(clr);
@@ -465,6 +468,9 @@ const updateBackcountry=AlpenbahnBackcountry.create({THREE,extent,height,waterAt
  clear:(x,z)=>surfaceTrackDistance(x,z)>6.5&&!nearHouse(x,z)&&!platformSite(x,z)});
 const animateWildlife=AlpenbahnWildlife.create({THREE,scene,height,waterAt:terrain.waterAt,
  clear:(x,z)=>surfaceTrackDistance(x,z)>2.8&&!platformSite(x,z),box,mat,geometry,batch,snow});
+const hamletDetail=AlpenbahnHamletDetails.create({THREE,scene,height,loc,length,stops,chunked,mat,box,snow,mobile,
+ clear:(x,z)=>surfaceTrackDistance(x,z)>6.4&&!nearHouse(x,z)&&!platformSite(x,z)&&!terrain.waterAt(x,z,height(x,z)),
+ lineClear:(x,z)=>dtrack(x,z)>3.1&&!nearHouse(x,z)&&!platformSite(x,z)&&!tunnel.inside({x,z})&&!terrain.waterAt(x,z,height(x,z))});
 // A little railway history: lineside huts and red-tipped boundary posts.
 const post=[];for(let d=38;d<length;d+=52){
  const p=loc(d/length,-2.14),y=height(p.x,p.z);
@@ -960,7 +966,7 @@ for(const st of stops){
  aperture.registerStation(bank);
 }
 await loadStep(89,'Bahnhöfe und Dorfwege werden verbunden …');
-const connectedPaths=AlpenbahnPaths.create({THREE,stops,loc,length,houses:village.houses,pastures:animateWildlife.pastures,
+const connectedPaths=AlpenbahnPaths.create({THREE,stops,loc,length,houses:village.houses,pastures:[...animateWildlife.pastures,...hamletDetail.paths],
  height,clear:(x,z)=>dtrack(x,z)>2.35&&!terrain.waterAt(x,z,height(x,z))&&!tunnel.inside({x,z})&&
  !village.houses.some(h=>(h.g.position.x-x)**2+(h.g.position.z-z)**2<(h.w*.43)**2),
  geometry,mat,scene,snow});
@@ -1054,6 +1060,7 @@ function render(elapsed){
  if(updateScenery(elapsed)){
   breeze(elapsed,camera.position);
   animateWildlife(elapsed,sunAngle< -4,room?camera.position:guide,air);
+ hamletDetail.update(elapsed,room?camera.position:guide);
   village.animate(elapsed,room?camera.position:guide);
  }
  village.light(power,room?camera.position:guide);

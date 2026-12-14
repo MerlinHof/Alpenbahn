@@ -85,3 +85,13 @@ test('ground snow holds for twelve game hours after snowfall and fresh snow rese
  for(let i=0;i<HOLD_SECONDS;i++)assert.equal(pack.update(t++,sunshine,40),refreshed);
  assert.ok(pack.update(t,sunshine,40)<refreshed);
 });
+
+test('ballast can retain its pebble normal map without using it to reject snow',()=>{
+ const snow=create(),material=snow.collect(new THREE.MeshLambertMaterial(),{geometric:true,amount:.96});
+ const shader={uniforms:{},vertexShader:'#include <project_vertex>',fragmentShader:'#include <lights_fragment_begin>'};
+ material.onBeforeCompile(shader);
+ assert.match(shader.fragmentShader,/dot\(nonPerturbedNormal,/);
+ assert.match(THREE.ShaderChunk.normal_fragment_begin,/nonPerturbedNormal = normal/);
+ for(let t=0;t<=170;t++)snow.update(t,{snow:1},0);
+ assert.equal(shader.uniforms.snowCover.value,1);
+});

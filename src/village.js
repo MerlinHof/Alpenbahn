@@ -39,7 +39,21 @@
    Gratwies:[[-28,13,1.10],[-18,23,.86],[-8,14,.91],[4,27,.87],[13,17,1.04],[24,28,.78],[34,19,.91]],
    Lärchensee:[[-36,15,.88],[-19,11,1.01],[-5,14,.80],[5,18,.90],[18,11,.77]]
   };
+  // A second lane or a small outlying farm, rather than a uniform ring.
+  const secondLanes={
+   Uferweid:[[-36,33,.88],[-19,38,.78],[8,37,.82],[25,32,1.05],[39,18,.76]],
+   Gratwies:[[-36,39,1.1],[-20,38,.92],[0,44,.99],[19,41,1.14],[40,31,.86]],
+   Lärchensee:[[-27,29,.92],[-8,33,.78],[9,27,.91],[34,21,.75],[44,14,.91]],
+   Tannenried:[[-31,39,1.22],[-13,36,.94],[9,41,1.13],[27,33,1.20]],
+   Hintergrat:[[-39,29,.82],[-15,33,.79],[18,33,.90],[32,20,.81]]
+  };
+  const extraHomes=[];
   for(const st of stops){
+   for(const [along,across,scale] of secondLanes[st.name]??[]){
+    const u=(st.at+along)/length,p=loc(u,st.side*(st.width+across));
+    const q=loc((st.at+along*.72-3)/length,st.side*(st.width+9));
+    extraHomes.push([p.x,p.z,Math.atan2(q.x-p.x,q.z-p.z),scale,st.name]);
+   }
    if(loopNames.has(st.name)){
     // A compact group of buildings on either side of the approach path.
     // These are candidates, not fixed foundations: the footprint survey below
@@ -57,6 +71,7 @@
     homes.push([p.x,p.z,Math.atan2(q.x-p.x,q.z-p.z),.9+row*.085,st.name]);
    }
   }
+  homes.push(...extraHomes);
   const solidGeo=new THREE.IcosahedronGeometry(1,0);
   const canPlace=(x,z)=>dtrack(x,z)>6&&!platformSite(x,z)&&!terrain.waterAt(x,z,height(x,z));
   function fitRoom(g,{w,d,h,siding,roof,centers=[-d*.26,d*.26],planters=false,kind=0,style=null}){
@@ -250,9 +265,10 @@
   }
   const snowyTiles=tiles.map(material=>snow.collect(mat(material.color.clone()),{slope:.49}));
   const paths=[],stacks=[],heaps=[];
+  const houseStyles={Gratwies:[4,0,2,2,3],Uferweid:[5,5,0,3],Lärchensee:[1,5,2,1],Tannenried:[0,0,3,4],Hintergrat:[2,4,2,0]};
   for(const [i,[x,z,r,s,town]] of homes.entries()){
    if(!canPlace(x,z))continue;
-   const kind=i%buildings.length,style=buildings[kind],{w,d,h}=style;
+   const styles=houseStyles[town],kind=styles?styles[i%styles.length]:i%buildings.length,style=buildings[kind],{w,d,h}=style;
    const footprint=(ax,az)=>[x+Math.cos(r)*ax*s+Math.sin(r)*az*s,z-Math.sin(r)*ax*s+Math.cos(r)*az*s];
    const corners=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2],[0,d/2]].map(([a,b])=>footprint(a,b));
    const ground=corners.map(([a,b])=>height(a,b)),y=Math.max(height(x,z),...ground);
@@ -388,7 +404,12 @@
     const zz=d*.5+2.6;
     for(const a of [-1.25,1.23])yard(stacks,a,zz,.62,.068,1.24,.068,0x876b4d);
     yard(stacks,0,zz,1.19,2.52,.019,.019,0x998365);
-    for(const [a,c] of [[-.71,0xe9dbc0],[.02,0xb16858],[.72,0x829397]])yard(stacks,a,zz,.985,.41,.42,.026,c);
+    const fabric=[0xe9dbc0,0xb16858,0x829397,0xd0a76e,0x9c9b73];
+    for(const [j,a] of [-.77,-.08,.64].entries()){
+     const c=fabric[(i+j)%fabric.length],wide=.29+((i*3+j)%5)*.045,drop=.24+((i+j*3)%6)*.042;
+     yard(stacks,a,zz,1.18-drop*.5,wide,drop,.026,c,.045*(j-1));
+     for(const side of [-1,1])yard(stacks,a+side*wide*.35,zz,1.177,.027,.063,.045,0x947855);
+    }
    }
   }
   // Shared spaces sit at real path destinations between neighbouring homes.

@@ -17,7 +17,7 @@
   const roofs=new Map();
   const patched=new WeakSet();
   let time=null,groundHold=0;
-  function collect(material,{amount=1,slope=.3,grain=.8,layer='land',vehicle=0}={}){
+  function collect(material,{amount=1,slope=.3,grain=.8,layer='land',vehicle=0,geometric=false}={}){
    if(patched.has(material))return material;
    patched.add(material);
    const roof=layer==='train';
@@ -47,7 +47,7 @@
      }
     `+shader.fragmentShader.replace('#include <lights_fragment_begin>',`
      if(snowCover>.001){
-      float slopeUp=dot(normal,vec3(viewMatrix[1]));
+      float slopeUp=dot(${geometric?'nonPerturbedNormal':'normal'},vec3(viewMatrix[1]));
       float settle=smoothstep(${slope.toFixed(3)},${Math.min(1,slope+.36).toFixed(3)},slopeUp);
       vec2 snowXZ=snowWorld.xz*${roof?'5.8':'1.'}+vec2(snowSeed,-snowSeed*.63);
       vec2 warp=vec2(abSnowNoise(snowXZ*.085+19.),abSnowNoise(snowXZ*.079-7.))-.5;
@@ -63,7 +63,7 @@
      }
      #include <lights_fragment_begin>`);
    };
-   material.customProgramCacheKey=()=>key+`:snow:${amount}:${slope}:${grain}:${layer}`;
+   material.customProgramCacheKey=()=>key+`:snow:${amount}:${slope}:${grain}:${layer}:${geometric}`;
    material.needsUpdate=true;
    return material;
   }
