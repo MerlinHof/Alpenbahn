@@ -53,6 +53,7 @@
 
  function create({THREE,extent,height,waterAt,clear,chunked,mat,geometry,mobile,lakes,streams,route,snow}){
   let seed=491725;
+  const benches=[];
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const a=()=>rand()*Math.PI*2,choice=v=>v[(rand()*v.length)|0];
   const bough=[],bark=[],boulder=[],shrub=[],debris=[],grass=[],flower=[],stonebanks=[],bells=[],rosettes=[],limestone=[],roots=[],erratics=[],dwarfPine=[],cairns=[];
@@ -342,6 +343,11 @@
     // A rough bench, picnic table, a small hearth and a fishing creel.
     for(const v of [-.64,.64])for(const u of [-.57,.57])item(joinery,u,v,.20,.10,.43,.10,.15,0x634d38);
     for(const v of [-.64,.64])item(joinery,0,v,.42,1.52,.083,.32,0,0xa4855b);
+    for(const v of [-.64,.64]){
+     const bx=site.x+v*s,bz=site.z+v*c,g=new THREE.Object3D();
+     g.position.set(bx,height(bx,bz),bz);g.rotation.y=yaw+(v>0?Math.PI:0);
+     benches.push({g,name:'Holzbank · Picknick am See',w:1.55,d:.44,h:.53,eye:[0,1.19,.01]});
+    }
     item(joinery,0,0,.60,1.25,.085,.61,0,0xa58760);
     item(joinery,0,0,.29,.12,.58,.12,0,0x68533e);
     for(let j=0;j<7;j++){
@@ -426,7 +432,7 @@
   const update=camera=>{
    for(const {mesh,center,reach} of visibility)mesh.visible=camera.distanceToSquared(center)<reach;
   };
-  update.trees=bough;
+  update.trees=bough;update.benches=benches;
   return update;
 
  }

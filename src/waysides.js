@@ -52,7 +52,7 @@
   const dry=[], exposed=[], low=[], boulders=[];
   const set=(out,x,y,z,w,h,d,a,color)=>out.push([x,y,z,w,h,d,a,color]);
   const sites=projects(stops,loc,length,height,clear,waterAt);
-  const paths=[];
+  const paths=[],benches=[];
   for(const site of sites){
    const {world,a,town,kind}=site;
    const y=Math.max(...[-1.85,0,1.85].flatMap(x=>[-1.3,0,1.9].map(z=>height(...world(x,z)))));
@@ -69,6 +69,9 @@
      foot(x+u,z,.09,.48,dark);foot(x+u,z+back*.16,.065,.81,dark);
     }
     p(exposed,x,z+back*.17,.78,1.59,.18,.064,timber);
+    const [xx,zz]=world(x,z),g=new THREE.Object3D();
+    g.position.set(xx,y,zz);g.rotation.y=a+(back===1?Math.PI:0);
+    benches.push({g,name:'Holzbank · '+town});
    };
    const [x,z]=world(0,-2.8);
    paths.push({town,x,z});
@@ -109,6 +112,9 @@
     p(dry,0,.62,floor+.85,2.78,.082,.30,dark);
     for(const u of [-.56,.63]){
      p(dry,u,.13,floor+.49,1.02,.074,.29,timber);
+     const [wx,wz]=world(u,.13),g=new THREE.Object3D();
+     g.position.set(wx,y+floor,wz);g.rotation.y=a;
+     benches.push({g,name:'Vogelbeobachtung · '+town,w:1.02,d:.38,h:.57,eye:[0,1.17,.03]});
      for(const v of [-.40,.40])p(dry,u+v,.13,floor+.225,.081,.45,.085,dark);
     }
    }
@@ -150,7 +156,7 @@
    ...chunked(new THREE.IcosahedronGeometry(.63,0),paint,low,!mobile,64),
    ...chunked(new THREE.DodecahedronGeometry(.61,0),winter,boulders,true,64)
   ];
-  return {paths,sites,meshes,instances:dry.length+exposed.length+low.length+boulders.length};
+  return {paths,sites,benches,meshes,instances:dry.length+exposed.length+low.length+boulders.length};
  }
  const api={places,projects,create};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnWaysides=api;

@@ -18,7 +18,7 @@
    [155,-78,0,.92],[178,-37,-.31,1.08],[184,-29,.45,.82],[172,-30,.30,.67],
    [-60,-253,-.35,1.02],[-51,-255,-.29,.75],[-71,-245,.70,.78],[-122,-202,.28,.84]
   ];
-  const chimneys=[],houses=[],outside=[];
+  const chimneys=[],houses=[],benches=[],outside=[];
   const lightPool=Array.from({length:3},()=>{
    const lamp=new THREE.SpotLight(0xffcf91,0,10,.64,.65,2);scene.add(lamp,lamp.target);return lamp;
   });
@@ -47,12 +47,21 @@
    Tannenried:[[-31,39,1.22],[-13,36,.94],[9,41,1.13],[27,33,1.20]],
    Hintergrat:[[-39,29,.82],[-15,33,.79],[18,33,.90],[32,20,.81]]
   };
-  const extraHomes=[];
+  // These towns have grown around a second street. The high stations
+  // intentionally keep their smaller hamlets and isolated farmsteads.
+  const townExpansion={
+   Tannenried:[[-52,22,1.05],[-46,36,1.12],[-37,53,.94],[-26,59,1.13],[-10,52,1.04],[7,62,.91],[18,51,1.18],[31,51,1.09],[47,32,.98],[49,47,1.15]],
+   Uferweid:[[-49,24,.93],[-48,38,.85],[-40,47,1.07],[-26,54,1.05],[-12,51,.88],[4,53,1.17],[18,48,.94],[35,43,.87],[47,30,1.13],[49,46,.97]],
+   Waldhöhe:[[-43,21,1.07],[-35,39,.94],[-24,45,1.02],[-10,42,1.14],[6,45,.96],[19,49,1.08],[30,35,1.12],[43,24,1.16],[35,51,.94]]
+  };
+  const extraHomes=[],expansionHomes=[];
   for(const st of stops){
-   for(const [along,across,scale] of secondLanes[st.name]??[]){
-    const u=(st.at+along)/length,p=loc(u,st.side*(st.width+across));
-    const q=loc((st.at+along*.72-3)/length,st.side*(st.width+9));
-    extraHomes.push([p.x,p.z,Math.atan2(q.x-p.x,q.z-p.z),scale,st.name]);
+   for(const [plots,destination] of [[secondLanes[st.name],extraHomes],[townExpansion[st.name],expansionHomes]]){
+    for(const [along,across,scale] of plots??[]){
+     const u=(st.at+along)/length,p=loc(u,st.side*(st.width+across));
+     const q=loc((st.at+along*.72-3)/length,st.side*(st.width+9));
+     destination.push([p.x,p.z,Math.atan2(q.x-p.x,q.z-p.z),scale,st.name]);
+    }
    }
    if(loopNames.has(st.name)){
     // A compact group of buildings on either side of the approach path.
@@ -71,7 +80,7 @@
     homes.push([p.x,p.z,Math.atan2(q.x-p.x,q.z-p.z),.9+row*.085,st.name]);
    }
   }
-  homes.push(...extraHomes);
+  homes.push(...extraHomes,...expansionHomes);
   const solidGeo=new THREE.IcosahedronGeometry(1,0);
   const canPlace=(x,z)=>dtrack(x,z)>6&&!platformSite(x,z)&&!terrain.waterAt(x,z,height(x,z));
   function fitRoom(g,{w,d,h,siding,roof,centers=[-d*.26,d*.26],planters=false,kind=0,style=null}){
@@ -265,7 +274,7 @@
   }
   const snowyTiles=tiles.map(material=>snow.collect(mat(material.color.clone()),{slope:.49}));
   const paths=[],stacks=[],heaps=[];
-  const houseStyles={Gratwies:[4,0,2,2,3],Uferweid:[5,5,0,3],Lärchensee:[1,5,2,1],Tannenried:[0,0,3,4],Hintergrat:[2,4,2,0]};
+  const houseStyles={Gratwies:[4,0,2,2,3],Uferweid:[5,5,0,3],Lärchensee:[1,5,2,1],Tannenried:[0,0,3,4],Waldhöhe:[2,3,1,0,4],Hintergrat:[2,4,2,0]};
   for(const [i,[x,z,r,s,town]] of homes.entries()){
    if(!canPlace(x,z))continue;
    const styles=houseStyles[town],kind=styles?styles[i%styles.length]:i%buildings.length,style=buildings[kind],{w,d,h}=style;
@@ -450,6 +459,9 @@
    box(plaza,cedar,.63,.338,.43,.99,.075,.29);
    for(const a of [.28,.98])box(plaza,dark,a,.45,.551,.045,.30,.05);
    box(plaza,cedar,.63,.56,.58,.98,.109,.05);
+   const seat=new THREE.Object3D();
+   seat.position.set(x+.63,y,z+.43);seat.rotation.y=Math.PI;
+   benches.push({g:seat,name:'Dorfbrunnen · '+town,w:1.04,d:.54,h:.67,eye:[0,1.10,.02]});
    const closest=group.reduce((a,b)=>a.g.position.distanceToSquared(plaza.position)<b.g.position.distanceToSquared(plaza.position)?a:b);
    const trail=closest.g.worldToLocal(new THREE.Vector3(x,y,z+.98));
    closest.yardPaths.push([trail.x,trail.z]);
@@ -534,7 +546,7 @@
   const puff=new THREE.Object3D();
   let night=-1;
   const nearest=Array(lightPool.length),scores=new Float64Array(lightPool.length);
-  return {fitRoom,houses,ducks:ducks.map(o=>o.g),light(power,focus){
+  return {fitRoom,houses,benches,ducks:ducks.map(o=>o.g),light(power,focus){
    if(power>0&&focus){
     nearest.fill(null);scores.fill(115**2);
     for(const source of outside){

@@ -377,7 +377,12 @@ function surfaceTrackDistance(x,z,y=height(x,z)){
 }
 const waysides=AlpenbahnWaysides.create({THREE,loc,length,stops,height,waterAt:terrain.waterAt,chunked,mat,snow,boxGeo,mobile,
  clear:(x,z)=>surfaceTrackDistance(x,z)>6.2&&!nearHouse(x,z)&&!platformSite(x,z)&&!terrain.waterAt(x,z,height(x,z))});
-const nearWayside=perf.proximity(waysides.sites.map(({x,z})=>({x,z,radius:3.85})));
+const lookoutBenches=AlpenbahnBenches.create({THREE,scene,height,box,mat,snow,geometry,
+ clear:(x,z)=>surfaceTrackDistance(x,z)>6.5&&!nearHouse(x,z)&&!platformSite(x,z)&&!terrain.waterAt(x,z,height(x,z))&&
+ !waysides.sites.some(b=>(b.x-x)**2+(b.z-z)**2<36)});
+const makeBench=AlpenbahnBenches.target;
+const benches=[...lookoutBenches.benches,...waysides.benches.map(({g,name,eye,w,d,h})=>makeBench(g,name,eye??[0,1.22,.025],[0,-.045,1],w??1.66,d??.61,h??.90))];
+const nearWayside=perf.proximity([...waysides.sites.map(({x,z})=>({x,z,radius:3.85})),...lookoutBenches.sites.map(({x,z})=>({x,z,radius:2.55}))]);
 const trees=[], larches=[], birches=[], trunks=[], treeColors=[0x304a30,0x3e5936,0x405636,0x485c3a,0x314934,0x4c6039];
 const groves=[[-28,48,16,10,65],[-63,15,12,24,68],[-15,-47,30,11,113],[61,12,10,26,73],[59,-33,17,14,57],[-76,-41,18,26,88],[86,-47,18,16,58],[-9,9,13,9,29],[25,3,9,12,30],[-102,-64,28,21,75],[101,-31,20,19,69],[-55,83,27,21,75],[39,80,31,20,81],[-934,-134,49,32,280],[-873,197,58,27,370],[-746,311,55,49,430],[-1075,115,47,37,278],[-1010,363,46,74,330],[-883,465,52,34,292],[-778,438,34,26,192],[-895,248,44,41,183],[823,579,43,33,210],[843,248,34,21,145],[-308,366,38,28,192],[-442,790,56,30,225],[-112,69,24,28,87],[91,64,15,26,54],[141,63,38,19,100],[211,2,24,44,86],[194,-108,20,35,110],[90,-164,37,18,115],[14,-196,27,42,110],[-120,-282,29,28,95],[-155,-181,30,40,107],[-190,-81,34,32,90],[-118,-34,22,32,76],[-31,-250,24,22,70],[-17,-312,39,22,66],[253,-123,32,31,86]];
 const placed=new Map(),sampleGrove=AlpenbahnBackcountry.grovePoint;
@@ -470,6 +475,7 @@ const updateLandscapeDetail=AlpenbahnLandscapeDetail.create({THREE,height,waterA
  clear:(x,z)=>surfaceTrackDistance(x,z)>5.2&&!nearHouse(x,z)&&!nearWayside(x,z)&&!platformSite(x,z)});
 const updateBackcountry=AlpenbahnBackcountry.create({THREE,extent,height,waterAt:terrain.waterAt,chunked,mat,geometry,mobile,lakes,streams,route,snow,
  clear:(x,z)=>surfaceTrackDistance(x,z)>6.5&&!nearHouse(x,z)&&!nearWayside(x,z)&&!platformSite(x,z)});
+for(const {g,name,eye,w,d,h} of [...village.benches,...updateBackcountry.benches])benches.push(makeBench(g,name,eye,undefined,w,d,h));
 const animateWildlife=AlpenbahnWildlife.create({THREE,scene,height,waterAt:terrain.waterAt,
  clear:(x,z)=>surfaceTrackDistance(x,z)>2.8&&!nearWayside(x,z)&&!platformSite(x,z),box,mat,geometry,batch,snow});
 const hamletDetail=AlpenbahnHamletDetails.create({THREE,scene,height,loc,length,stops,chunked,mat,box,snow,mobile,
@@ -706,7 +712,7 @@ cameraButton.addEventListener('click',()=>setView(room?0:(view+1)%interior.views
 function setView(next,house=null){
  view=next;room=house;gestures.reset();seatLook.reset();initialized=false;
  soundscape.reset();
- document.body.dataset.view=room?"house":view?"inside":"outside";
+ document.body.dataset.view=room?.kind==='bench'?"bench":room?"house":view?"inside":"outside";
  canvas.classList.remove("house-target");
  q('view-name').textContent=room?room.name:names[view];
  cameraButton.title=names[view]+' · Nächste Ansicht: '+names[(view+1)%names.length];
@@ -726,7 +732,7 @@ const minimap=AlpenbahnMinimap.create(q('minimap'),extent,height,terrain.waterAt
  },THREE,{terrainPalette,forests:[trees,larches,birches,bigFir,highPine,updateBackcountry.trees].filter(Boolean),houses:village.houses,lakes,rivers:mapRivers});
 q('clock-button').addEventListener('click',()=>{timeOffset+=AlpenbahnSolar.DAY_SECONDS/24;});
 const canvas=renderer.domElement;
-canvas.setAttribute('aria-label','Zugansicht. Ziehen zum Umschauen, Haus antippen zum Betreten.');
+canvas.setAttribute('aria-label','Zugansicht. Ziehen zum Umschauen, Häuser oder Holzbänke antippen zum Besuchen.');
 canvas.tabIndex=0;
 const gestures=AlpenbahnGestures.create(canvas,{move({dx,dy,pointerType,before,after,pan,count,primary}){
  if(view||room){
@@ -755,9 +761,6 @@ window.addEventListener('keydown',e=>{
  e.preventDefault();
  if(step)seatLook.drag(...step,390,view===1);else seatLook.reset();
 });
-AlpenbahnVisit.create({THREE,canvas,camera,houses:village.houses,ground:height,
- canEnter:()=>!room&&!view&&q('graphics-panel').hidden,
- onEnter:house=>setView(0,house)});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('wheel',e=>{
  if((view||room)&&e.ctrlKey)return;
@@ -811,10 +814,10 @@ function update(dt,ride){
  const engine=vehicles[0].position;
  guide.set(engine.x,engine.y+1.35,engine.z);
  if(room){
-  seatEye.set(-room.w*.22,1.35,-room.d*.29);
-  seatDirection.set(...seatLook.direction(dt,.73,-.08,.54));
+  seatEye.set(...(room.eye??[-room.w*.22,1.35,-room.d*.29]));
+  seatDirection.set(...seatLook.direction(dt,...(room.heading??[.73,-.08,.54])));
   AlpenbahnLook.aimFromSeat(camera,room.g,seatEye,seatDirection,aim);
-  projection(.10,compact?75:67);return;
+  projection(.10,room.kind==='bench'?(compact?65:57):(compact?75:67));return;
  }
  const v=interior.views[view];
  if(v){
@@ -935,6 +938,9 @@ for(const st of stops){
  const bench=place(-10.8,st.width-.65);
  for(const z of [-.72,.72]){box(bench,lampPost,0,.19,z,.36,.38,.08);box(bench,lampPost,-st.side*.18,.44,z,.065,.69,.08);}
  box(bench,wood,0,.42,0,.46,.095,1.73);box(bench,wood,-st.side*.20,.69,0,.075,.22,1.73);
+ const seat=new THREE.Object3D();
+ seat.position.copy(bench.position);seat.rotation.y=bench.rotation.y+st.side*Math.PI/2;
+ benches.push(makeBench(seat,'Bahnsteigbank · '+st.name,[0,1.19,.02],[0,-.045,1],1.73,.63,.87));
  const sign=place(-7.3,st.width-.24);
  for(const z of [-.6,.6])box(sign,lampPost,0,.84,z,.06,1.68,.06);
  const board=document.createElement('canvas');board.width=512;board.height=112;
@@ -969,8 +975,11 @@ for(const st of stops){
  }
  aperture.registerStation(bank);
 }
+AlpenbahnVisit.create({THREE,canvas,camera,houses:village.houses,benches,ground:height,
+ canEnter:()=>!room&&!view&&q('graphics-panel').hidden,
+ onEnter:place=>setView(0,place)});
 await loadStep(89,'Bahnhöfe und Dorfwege werden verbunden …');
-const connectedPaths=AlpenbahnPaths.create({THREE,stops,loc,length,houses:village.houses,pastures:[...animateWildlife.pastures,...hamletDetail.paths,...waysides.paths],
+const connectedPaths=AlpenbahnPaths.create({THREE,stops,loc,length,houses:village.houses,pastures:[...animateWildlife.pastures,...hamletDetail.paths,...waysides.paths,...lookoutBenches.paths.filter(p=>p.town)],
  height,clear:(x,z)=>dtrack(x,z)>2.35&&!terrain.waterAt(x,z,height(x,z))&&!tunnel.inside({x,z})&&
  !insideHouseFootprint(x,z),
  geometry,mat,scene,snow});
@@ -1028,8 +1037,9 @@ function render(elapsed){
  const focus=room?camera.position:cabin?shadowFocus.copy(vehicles[cabin.car].position).setY(vehicles[cabin.car].position.y+1):guide;
  const inTunnel=tunnel.inside(vehicles[0].position);
  const viewerInTunnel=tunnel.inside(camera.position,true);
- const air=weather.update(elapsed,viewerInTunnel?'tunnel':Boolean(cabin||room),AlpenbahnSolar.clockAt(solarTime));
- const sunAngle=lighting.update(solarTime,focus,Boolean(cabin||room),air,elapsed);
+ const enclosed=Boolean(cabin||room&&room.kind!=='bench');
+ const air=weather.update(elapsed,viewerInTunnel?'tunnel':enclosed,AlpenbahnSolar.clockAt(solarTime));
+ const sunAngle=lighting.update(solarTime,focus,enclosed,air,elapsed);
  if(quality.reflectWater)lighting.reflect(waterFx,elapsed);
  const snowDepth=snow.update(elapsed,air,sunAngle,i=>tunnel.inside(vehicles[i].position));
  const ambient=ambientBrightness(sunAngle,air);
@@ -1069,10 +1079,10 @@ function render(elapsed){
  }
  village.light(power,room?camera.position:guide);
  drawSteam(elapsed,vehicles[0],speed,camera,crank);
- soundscape.update({time:elapsed,camera,cabin,room,phase:soundRide.phase,distance:soundRide.distance,delta:soundDelta,
+ soundscape.update({time:elapsed,camera,cabin,room:room?.kind==='bench'?null:room,phase:soundRide.phase,distance:soundRide.distance,delta:soundDelta,
   speed,air,night:sunAngle< -4,tunnel:viewerInTunnel,engineTunnel:inTunnel,
   bridge:soundBridge});
- waterFx.capture(renderer,scene,camera,focus,mobile,quality,Boolean(cabin||room));
+ waterFx.capture(renderer,scene,camera,focus,mobile,quality,enclosed);
  renderer.shadowMap.needsUpdate=shadowLights.some(light=>light.shadow.needsUpdate);
  renderer.render(scene,camera);
 }
