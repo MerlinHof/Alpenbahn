@@ -10,20 +10,6 @@
  const keys=['cloud','fog','rain','snow'];
  const clamp=x=>Math.max(0,Math.min(1,x));
  const smooth=x=>x*x*(3-2*x);
- const transition=1.65;
- function blend(){
-  let at=0,duration=transition,from=modes[0],target=modes[0];
-  const air={cloud:0,fog:0,rain:0,snow:0};
-  function sample(now){
-   const f=smooth(clamp((now-at)/duration));
-   for(const k of keys)air[k]=from[k]+(target[k]-from[k])*f;
-   return air;
-  }
-  return {sample,choose(index,now,seconds=transition){
-   from={...sample(now)};
-   target=modes[index];at=now;duration=seconds;
-  }};
- }
  // Weather follows fronts rather than jumping between unrelated states.
  // Fog can precede a front or form on a cool morning, but isn't mandatory.
  const isMorning=hour=>hour>=5&&hour<11;
@@ -36,20 +22,29 @@
   if(index===3)return r<.55?0:cold&&r>.87?4:1;
   return r<.58?0:r<.68?2:1;
  }
- function cycle(random=Math.random){
-  let index=0,next=190,lockedUntil=0,wasMorning=false;
-  return {step(time,hour){
-   const morning=isMorning(hour),dawn=morning&&!wasMorning;wasMorning=morning;
-   if(dawn&&index!==0&&time>=lockedUntil)next=Math.min(next,time+8+random()*18);
-   if(time<next)return null;
-   const mode=nextMode(index,hour,random());
-   next=time+([210,68,55,75,180][mode])+random()*[190,85,72,125,110][mode];
-   if(mode===index)return null;
-   index=mode;return index;
-  },override(mode,time){
-   index=mode;
-   next=lockedUntil=time+(mode===4?235:175);
-  }};
+ // UTC wall time, independent of the adjustable in-game clock. The
+ // deterministic fronts can be reconstructed by any client, even offline.
+ const SLOT_MS=250_000, SLOTS_PER_DAY=6, FRONT_MS=24_000;
+ function modeAtSlot(slot){
+  const day=Math.floor(slot/SLOTS_PER_DAY),part=slot-day*SLOTS_PER_DAY;
+  const random=randomFrom(day^0x497e31);
+  // Start with a clear Alpine morning; adjacent slots can extend a front.
+  let mode=0;
+  for(let i=1;i<=part;i++)mode=nextMode(mode,6+4*i,random());
+  return mode;
+ }
+ function sharedWeather(){
+  let slot=null,index=0,previous=0;
+  const air={cloud:0,fog:0,rain:0,snow:0};
+  return {sample(ms){
+   const currentSlot=Math.floor(ms/SLOT_MS),changed=currentSlot!==slot;
+   if(changed){
+    slot=currentSlot;index=modeAtSlot(slot);previous=modeAtSlot(slot-1);
+   }
+   const f=smooth(clamp((ms-slot*SLOT_MS)/FRONT_MS));
+   for(const k of keys)air[k]=modes[previous][k]+(modes[index][k]-modes[previous][k])*f;
+   return air;
+  },mode(){return index;}};
  }
  function particleData(count,random=Math.random){
   const values=new Float32Array(count*8);
@@ -64,9 +59,9 @@
    return ((t^t>>>14)>>>0)/4294967296;
   };
  }
- function create(THREE,scene,camera,quality,button){
-  let index=0,now=0,count=640;
-  const state=blend(),front=cycle(),rootCount=6250;
+ function create(THREE,scene,camera,quality,badge){
+  let index=null,count=640;
+  const front=sharedWeather(),rootCount=6250;
   const wrap=(v,n)=>((v%n)+n)%n;
   const offsets=particleData(rootCount,randomFrom(771));
   function precipitation(snow){
@@ -125,32 +120,25 @@
   }
   const rain=precipitation(false),snow=precipitation(true);
   function configure(q){count=q.pixels<600000?2900:q.pixels<1000000?4100:rootCount;}
-  const path=button.querySelector('path');
-  const label=button.querySelector('[data-weather-label]');
+  const path=badge.querySelector('path');
+  const label=badge.querySelector('[data-weather-label]');
   function inform(){
-   const current=modes[index],description='Wetter: '+current.label+'. Klicken, um das Wetter zu wechseln.';
+   const current=modes[index];
    path.setAttribute('d',current.path);
-   label.textContent=current.label;
-   button.setAttribute('aria-label',description);
-   button.title=description;
+   label.textContent='Wetter: '+current.label;
+   badge.title=label.textContent;
    document.body.dataset.weather=current.id;
   }
-  button.addEventListener('click',()=>{
-   index=(index+1)%modes.length;
-   front.override(index,now);state.choose(index,now);inform();
-  });
-  inform();configure(quality);
-  return {configure,update(time,sheltered=false,hour=9){
-   now=time;
-   const next=front.step(time,hour);
-   if(next!==null){index=next;state.choose(index,time,24);inform();}
-   const air=state.sample(time);
+  configure(quality);
+  return {configure,update(time,sheltered=false,wallTime=Date.now()){
+   const air=front.sample(wallTime);
+   if(index!==front.mode()){index=front.mode();inform();}
    const covered=sheltered==='tunnel';
    rain(time,covered?0:air.rain,sheltered);
    snow(time,covered?0:air.snow,sheltered);
    return air;
   }};
  }
- const api={create,blend,cycle,nextMode,particleData,randomFrom,modes,transition};
+ const api={create,sharedWeather,modeAtSlot,SLOT_MS,FRONT_MS,nextMode,particleData,randomFrom,modes};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnWeather=api;
 })(globalThis);

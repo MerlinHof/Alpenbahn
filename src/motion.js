@@ -34,7 +34,12 @@
     }
     return {at,lap,offset,length,platforms:ordered};
   }
-  function playback(service){
+  function chooseDeparture(stations,previous,random=Math.random){
+    const alternatives=stations.filter(station=>station.name!==previous);
+    const pool=alternatives.length?alternatives:stations;
+    return pool[Math.floor(random()*pool.length)];
+  }
+  function playback(service,departure){
     const {length,platforms}=service;
     const top=TOP_KMH/KMH_PER_UNIT;
     const wrap=s=>((s%length)+length)%length;
@@ -102,6 +107,10 @@
       distance=wrap(distance+movement);speed=next;phase='cruise';
       return 0;
     }
+    if(Number.isFinite(departure)){
+      distance=wrap(departure);speed=0;
+      begin('stop',WAIT_SECONDS,0);
+    }
     return {state,seek(at){
       if(!Number.isFinite(at))return state();
       distance=wrap(at);speed=CRUISE;phase='cruise';profile=null;wasHeld=false;bypass=null;
@@ -120,6 +129,6 @@
       return state();
     }};
   }
-  const api={service,playback,TOP_KMH,KMH_PER_UNIT,CRUISE,BRAKE_SECONDS,WAIT_SECONDS,DEPART_SECONDS};
+  const api={service,playback,chooseDeparture,TOP_KMH,KMH_PER_UNIT,CRUISE,BRAKE_SECONDS,WAIT_SECONDS,DEPART_SECONDS};
   if(typeof module==='object')module.exports=api;else root.AlpenbahnMotion=api;
 })(globalThis);

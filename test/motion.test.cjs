@@ -121,3 +121,29 @@ test('normal service cruises at 67 km/h',()=>{
  assert.equal(Math.round(CRUISE*KMH_PER_UNIT),67);
  assert.equal(Math.round(run.at(0).speed*KMH_PER_UNIT),67);
 });
+test('departure selection never repeats the previous station when alternatives exist',()=>{
+ const {chooseDeparture}=require('../src/motion');
+ const stations=[{name:'Alpensee',at:10},{name:'Seebrugg',at:400},{name:'Gratwies',at:760}];
+ for(const last of stations){
+  for(const sample of [0,.49,.5,.999]){
+   assert.notEqual(chooseDeparture(stations,last.name,()=>sample),last);
+  }
+ }
+ assert.equal(chooseDeparture([stations[0]],'Alpensee',()=>.5),stations[0]);
+ assert.equal(chooseDeparture(stations,'Old name',()=>.999),stations[2]);
+});
+test('starting at any station begins at rest and departs smoothly after the usual dwell',()=>{
+ const {playback}=require('../src/motion');
+ const stations=[55,330,700];
+ for(const at of stations){
+  const run=playback(service(1050,stations,12),at);
+  const stopped={distance:at,speed:0,phase:'stop'};
+  assert.deepEqual(run.state(),stopped);
+  for(let i=0;i<WAIT_SECONDS*20-1;i++)assert.deepEqual(run.step(.05,false),stopped);
+  run.step(.05,false);
+  const leaving=run.step(.05,false);
+  assert.equal(leaving.phase,'depart');
+  assert.ok(leaving.speed>0&&leaving.speed<CRUISE);
+  assert.ok(leaving.distance>at);
+ }
+});

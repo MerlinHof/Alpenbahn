@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {modes,transition,blend}=require('../src/weather.js');
+const {modes,sharedWeather,modeAtSlot,SLOT_MS,FRONT_MS,nextMode}=require('../src/weather.js');
 test('weather has five distinct states with distinct accessible indicators',()=>{
  assert.deepEqual(modes.map(m=>m.id),['clear','cloudy','fog','rain','snow']);
  assert.equal(new Set(modes.map(m=>m.path)).size,modes.length);
@@ -8,35 +8,36 @@ test('weather has five distinct states with distinct accessible indicators',()=>
  assert.equal(modes[3].rain,1);
  assert.equal(modes[4].snow,1);
 });
-test('weather transitions ease and remain continuous during quick re-selection',()=>{
- const state=blend();
- assert.deepEqual(state.sample(0),{cloud:0,fog:0,rain:0,snow:0});
- state.choose(3,1);
- assert.equal(state.sample(1).rain,0);
- assert.ok(Math.abs(state.sample(1+transition/2).rain-.5)<1e-12);
- const current={...state.sample(2)};
- state.choose(4,2);
- assert.deepEqual(state.sample(2),current);
- assert.deepEqual({...state.sample(4)},{cloud:.89,fog:.47,rain:0,snow:1});
+test('weather is identical after a fresh load, continuous play, or resuming a tab',()=>{
+ const active=sharedWeather(), returning=sharedWeather();
+ const now=Date.UTC(2026,11,14,9,13);
+ returning.sample(now-30*SLOT_MS);
+ for(let ms=now-24*SLOT_MS;ms<now;ms+=31000)active.sample(ms);
+ const fresh=sharedWeather();
+ assert.deepEqual(active.sample(now),fresh.sample(now));
+ assert.deepEqual(returning.sample(now),fresh.sample(now));
+ assert.equal(active.mode(),fresh.mode());
 });
-test('fair weather is preferred and mornings after a storm tend to clear',()=>{
- const {cycle,nextMode}=require('../src/weather');
- assert.equal(nextMode(3,8,.64),0);
+test('all clients see the same smooth front at a slot boundary',()=>{
+ let slot=Math.floor(Date.UTC(2026,11,14)/SLOT_MS);
+ while(modeAtSlot(slot-1)===modeAtSlot(slot))slot++;
+ const {cloud,fog,rain,snow}=modes[modeAtSlot(slot-1)];
+ const before={cloud,fog,rain,snow},after=modes[modeAtSlot(slot)];
+ const at=slot*SLOT_MS;
+ assert.deepEqual(sharedWeather().sample(at),before);
+ const mid=sharedWeather().sample(at+FRONT_MS/2);
+ const end=sharedWeather().sample(at+FRONT_MS);
+ for(const key of Object.keys(before)){
+  assert.ok(Math.abs(mid[key]-(before[key]+after[key])/2)<1e-12);
+  assert.ok(Math.abs(end[key]-after[key])<1e-12);
+ }
+});
+test('all weather states occur, but clear skies predominate',()=>{
+ const counts=Array(modes.length).fill(0);
+ for(let i=0;i<6000;i++)counts[modeAtSlot(1100000+i)]++;
+ assert.ok(counts.every(n=>n>0));
+ assert.ok(counts[0]>counts.slice(1).reduce((a,b)=>a+b,0));
  assert.equal(nextMode(4,8,.73),0);
- assert.equal(nextMode(0,8,.75),0);
- assert.equal(nextMode(1,15,.83),3);
- assert.equal(nextMode(1,3,.83),4);
- const front=cycle(()=>.69);
- assert.equal(front.step(190,14),1);
- assert.equal(front.step(200,6),null);
- assert.equal(front.step(225,6),0);
-});
-test('manual snow holds long enough to build cover; then weather may clear',()=>{
- const {cycle}=require('../src/weather');
- const front=cycle(()=>.35);
- front.override(4,200);
- assert.equal(front.step(434,11),null);
- assert.equal(front.step(435,11),0);
 });
 test('flake size, speed, and trajectory are independently varied',()=>{
  const {particleData,randomFrom}=require('../src/weather');

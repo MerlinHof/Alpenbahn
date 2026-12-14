@@ -43,7 +43,7 @@ scene.fog=new THREE.FogExp2(0xacc2bc,.00215);
 const camera=new THREE.PerspectiveCamera(42,1,.28,1750);
 const lighting=AlpenbahnLight.create(THREE,scene,camera,quality,renderer.capabilities.maxTextureSize);
 const snow=AlpenbahnSnowCover.create();
-const weather=AlpenbahnWeather.create(THREE,scene,camera,quality,q('weather-button'));
+const weather=AlpenbahnWeather.create(THREE,scene,camera,quality,q('weather-badge'));
 const {waypoints,stations,lakes,lakeDistance,world:extent,streams}=AlpenbahnRoute;
 const {MAX_EARTHWORK}=AlpenbahnAlignment;
 const terrain=AlpenbahnTerrain;
@@ -106,7 +106,11 @@ const stops=stations.map(st=>{
  return {...st,at:index*length/samples};
 }).sort((a,b)=>a.at-b.at);
 const service=AlpenbahnMotion.service(length,stops.map(st=>st.at),stops[0].at-AlpenbahnMotion.CRUISE*AlpenbahnMotion.BRAKE_SECONDS/2-13);
-const throttle=AlpenbahnMotion.playback(service),speedometer=AlpenbahnSpeedometer.create(q('speed-button'));
+const departureKey='alpenbahn.departureStation';
+let previousDeparture;
+try{previousDeparture=localStorage.getItem(departureKey);}catch{}
+const departure=AlpenbahnMotion.chooseDeparture(stops,previousDeparture);
+const throttle=AlpenbahnMotion.playback(service,departure.at),speedometer=AlpenbahnSpeedometer.create(q('speed-button'));
 function stationBay({along,signed}){
  if(along===null)return 0;
  let mask=0;
@@ -1038,7 +1042,7 @@ function render(elapsed){
  const inTunnel=tunnel.inside(vehicles[0].position);
  const viewerInTunnel=tunnel.inside(camera.position,true);
  const enclosed=Boolean(cabin||room&&room.kind!=='bench');
- const air=weather.update(elapsed,viewerInTunnel?'tunnel':enclosed,AlpenbahnSolar.clockAt(solarTime));
+ const air=weather.update(elapsed,viewerInTunnel?'tunnel':enclosed);
  const sunAngle=lighting.update(solarTime,focus,enclosed,air,elapsed);
  if(quality.reflectWater)lighting.reflect(waterFx,elapsed);
  const snowDepth=snow.update(elapsed,air,sunAngle,i=>tunnel.inside(vehicles[i].position));
@@ -1123,5 +1127,6 @@ if(renderErrors.size){
  console.error('Alpenbahn: WebGL shader initialization failed',...renderErrors);
  q('assist').hidden=false;world.hidden=true;window.alpenbahnReady?.();return;
 }
+try{localStorage.setItem(departureKey,departure.name);}catch{}
 window.alpenbahnReady?.();scheduleFrame();
 })().catch(error=>window.alpenbahnFailed?.(error));

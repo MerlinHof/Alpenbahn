@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Alpenbahn</title>
-<link rel="stylesheet" href="./styles/main.css?v=27">
+<link rel="stylesheet" href="./styles/main.css?v=28">
 <style id="first-paint">
 *{box-sizing:border-box}
 body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
@@ -24,10 +24,10 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
 <button id="clock-button" type="button" aria-label="Eine Stunde vorspulen" title="+1 Spielstunde">
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><time id="clock">09:00</time>
 </button>
-<button id="weather-button" type="button" aria-label="Wetter wechseln" title="Wetter wechseln">
+<div id="weather-badge">
  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path/></svg>
  <span class="sr-only" data-weather-label aria-live="polite"></span>
-</button>
+</div>
 <button id="camera-button" type="button" aria-label="Kamera wechseln. Aktuell: Außenansicht" title="Kamera wechseln">
  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7.5h3l1.5-2h6l1.5 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3"/></svg>
  <span id="view-name" aria-live="polite">Außenansicht</span>
@@ -90,9 +90,9 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
   "./src/score.js?v=1",
   "./src/sound.js?v=4",
   "./src/snow-cover.js?v=6",
-  "./src/weather.js?v=5",
+  "./src/weather.js?v=6",
   "./src/light.js?v=20",
-  "./src/motion.js?v=15",
+  "./src/motion.js?v=16",
   "./src/route.js?v=21",
   "./src/interior.js?v=20",
   "./src/paper.js?v=3",
@@ -123,7 +123,7 @@ body.loading{margin:0;font-family:system-ui,-apple-system,sans-serif}
   "./src/water.js?v=10",
   "./src/waysides.js?v=2",
   "./src/benches.js?v=1",
-  "./src/main.js?v=62"
+  "./src/main.js?v=63"
 ];
  const status=document.getElementById('load-status'), progress=document.getElementById('load-progress');
  const meter=document.getElementById('load-meter'), percent=document.getElementById('load-percent');
