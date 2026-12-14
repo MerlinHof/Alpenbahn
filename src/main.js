@@ -375,6 +375,9 @@ function surfaceTrackDistance(x,z,y=height(x,z)){
  if(near.along!==null&&tunnel.cover(near.along)>.99&&y>near.railY+5.25)return 24;
  return near.dist;
 }
+const waysides=AlpenbahnWaysides.create({THREE,loc,length,stops,height,waterAt:terrain.waterAt,chunked,mat,snow,boxGeo,mobile,
+ clear:(x,z)=>surfaceTrackDistance(x,z)>6.2&&!nearHouse(x,z)&&!platformSite(x,z)&&!terrain.waterAt(x,z,height(x,z))});
+const nearWayside=perf.proximity(waysides.sites.map(({x,z})=>({x,z,radius:3.85})));
 const trees=[], larches=[], birches=[], trunks=[], treeColors=[0x304a30,0x3e5936,0x405636,0x485c3a,0x314934,0x4c6039];
 const groves=[[-28,48,16,10,65],[-63,15,12,24,68],[-15,-47,30,11,113],[61,12,10,26,73],[59,-33,17,14,57],[-76,-41,18,26,88],[86,-47,18,16,58],[-9,9,13,9,29],[25,3,9,12,30],[-102,-64,28,21,75],[101,-31,20,19,69],[-55,83,27,21,75],[39,80,31,20,81],[-934,-134,49,32,280],[-873,197,58,27,370],[-746,311,55,49,430],[-1075,115,47,37,278],[-1010,363,46,74,330],[-883,465,52,34,292],[-778,438,34,26,192],[-895,248,44,41,183],[823,579,43,33,210],[843,248,34,21,145],[-308,366,38,28,192],[-442,790,56,30,225],[-112,69,24,28,87],[91,64,15,26,54],[141,63,38,19,100],[211,2,24,44,86],[194,-108,20,35,110],[90,-164,37,18,115],[14,-196,27,42,110],[-120,-282,29,28,95],[-155,-181,30,40,107],[-190,-81,34,32,90],[-118,-34,22,32,76],[-31,-250,24,22,70],[-17,-312,39,22,66],[253,-123,32,31,86]];
 const placed=new Map(),sampleGrove=AlpenbahnBackcountry.grovePoint;
@@ -389,7 +392,7 @@ function crowd(x,z){
 for(const [cx,cz,rx,rz,n] of groves){for(let i=0;i<n*5.2;i++){
  const point=sampleGrove(rand,cx,cz,rx,rz);if(!point)continue;
  const [x,z]=point,y=height(x,z);
- if(y>35||nearHouse(x,z)||terrain.waterAt(x,z,y)||platformSite(x,z)||surfaceTrackDistance(x,z,y)<3.3||crowd(x,z))continue;
+ if(y>35||nearHouse(x,z)||nearWayside(x,z)||terrain.waterAt(x,z,y)||platformSite(x,z)||surfaceTrackDistance(x,z,y)<3.3||crowd(x,z))continue;
  placed.set(key(Math.floor(x/2),Math.floor(z/2)),point);const h=range(1.8,5.9),w=h*range(.28,.44),phase=range(0,6.28),color=treeColors[Math.floor(rand()*treeColors.length)];
  const kind=(i+Math.round(cx*31))%9;
  if(kind===1||kind===-1){
@@ -417,7 +420,7 @@ for(const [cx,cz,rx,rz,count] of moreForest){
   const point=sampleGrove(rand,cx,cz,rx,rz);if(!point)continue;
   const [x,z]=point,a=range(0,Math.PI*2);
   const gx=Math.floor(x/2.5),gz=Math.floor(z/2.5),k=key(gx,gz);
-  if(moss.has(k)||crowd(x,z)||nearHouse(x,z)||platformSite(x,z))continue;
+  if(moss.has(k)||crowd(x,z)||nearHouse(x,z)||nearWayside(x,z)||platformSite(x,z))continue;
   const y=height(x,z);if(y>64||surfaceTrackDistance(x,z,y)<3.15||terrain.waterAt(x,z,y)||Math.abs(y-height(x+1.15,z+.9))>1.3)continue;
   moss.set(k,true);
   const h=range(2.4,8.0),w=h*range(.28,.37),color=treeColors[Math.floor(rand()*treeColors.length)];
@@ -464,13 +467,13 @@ const breeze=(time,focus)=>{
 chunked(boxGeo,mat(0xffffff),trunks,true,80);
 const rocks=[];for(let i=0;i<360;i++){const x=range(-238,238),z=range(-322,105),y=height(x,z);if(dtrack(x,z)<2.9||lakes.some(l=>y<l.y+.2&&!l.sea&&lakeDistance(l,x,z)<1.4)||platformSite(x,z)||y>30)continue;const s=range(.25,1.35);rocks.push([x,y-.025,z,s,s*.57,s*.81,range(0,6.28),rand()>.5?0x9c9b7a:0x8c8a6e]);}chunked(new THREE.DodecahedronGeometry(1,0),snow.collect(mat(0xffffff),{slope:.34}),rocks,true,96);
 const updateLandscapeDetail=AlpenbahnLandscapeDetail.create({THREE,height,waterAt:terrain.waterAt,lakes,route,batch,geometry,mobile,snow,
- clear:(x,z)=>surfaceTrackDistance(x,z)>5.2&&!nearHouse(x,z)&&!platformSite(x,z)});
+ clear:(x,z)=>surfaceTrackDistance(x,z)>5.2&&!nearHouse(x,z)&&!nearWayside(x,z)&&!platformSite(x,z)});
 const updateBackcountry=AlpenbahnBackcountry.create({THREE,extent,height,waterAt:terrain.waterAt,chunked,mat,geometry,mobile,lakes,streams,route,snow,
- clear:(x,z)=>surfaceTrackDistance(x,z)>6.5&&!nearHouse(x,z)&&!platformSite(x,z)});
+ clear:(x,z)=>surfaceTrackDistance(x,z)>6.5&&!nearHouse(x,z)&&!nearWayside(x,z)&&!platformSite(x,z)});
 const animateWildlife=AlpenbahnWildlife.create({THREE,scene,height,waterAt:terrain.waterAt,
- clear:(x,z)=>surfaceTrackDistance(x,z)>2.8&&!platformSite(x,z),box,mat,geometry,batch,snow});
+ clear:(x,z)=>surfaceTrackDistance(x,z)>2.8&&!nearWayside(x,z)&&!platformSite(x,z),box,mat,geometry,batch,snow});
 const hamletDetail=AlpenbahnHamletDetails.create({THREE,scene,height,loc,length,stops,chunked,mat,box,snow,mobile,
- clear:(x,z)=>surfaceTrackDistance(x,z)>6.4&&!nearHouse(x,z)&&!platformSite(x,z)&&!terrain.waterAt(x,z,height(x,z)),
+ clear:(x,z)=>surfaceTrackDistance(x,z)>6.4&&!nearHouse(x,z)&&!nearWayside(x,z)&&!platformSite(x,z)&&!terrain.waterAt(x,z,height(x,z)),
  lineClear:(x,z)=>dtrack(x,z)>3.1&&!nearHouse(x,z)&&!platformSite(x,z)&&!tunnel.inside({x,z})&&!terrain.waterAt(x,z,height(x,z))});
 // A little railway history: lineside huts and red-tipped boundary posts.
 const post=[];for(let d=38;d<length;d+=52){
@@ -967,7 +970,7 @@ for(const st of stops){
  aperture.registerStation(bank);
 }
 await loadStep(89,'Bahnhöfe und Dorfwege werden verbunden …');
-const connectedPaths=AlpenbahnPaths.create({THREE,stops,loc,length,houses:village.houses,pastures:[...animateWildlife.pastures,...hamletDetail.paths],
+const connectedPaths=AlpenbahnPaths.create({THREE,stops,loc,length,houses:village.houses,pastures:[...animateWildlife.pastures,...hamletDetail.paths,...waysides.paths],
  height,clear:(x,z)=>dtrack(x,z)>2.35&&!terrain.waterAt(x,z,height(x,z))&&!tunnel.inside({x,z})&&
  !insideHouseFootprint(x,z),
  geometry,mat,scene,snow});

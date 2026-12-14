@@ -8,6 +8,8 @@ Die Strecke hat **12 Halte**. Die kleine Schleife bei **Uferweid** führt an ein
 
 Abseits der Bahn stehen verfallene Mühlen, alte Kapellen und Mauerreste zwischen einzelnen großen Findlingen. In den Dörfern führen Steinwege an Holzstapeln, Wäscheleinen, Obstbäumen und Schafweiden vorbei. Kleine, nach Süden geneigte Solaranlagen sitzen bei Gratwies, Tannenried und Uferweid.
 
+An den Halten gibt es kleine Dinge zu entdecken: Blumentröge, eine Wetterhütte auf dem Bahnsteig und an den Steinwegen Picknickplätze, Aussichtsbänke und hölzerne Vogelbeobachtungsstände. Bei Schnee werden die Dächer und Bänke weiß, die Sitze unter den Dächern bleiben geschützt.
+
 ## Spielen
 
 <strong><a href="https://merlinhof.github.io/Alpenbahn/" target="_blank" rel="noopener noreferrer">Alpenbahn direkt im Browser spielen</a></strong>

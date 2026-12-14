@@ -37,3 +37,14 @@ test('a short path checks obstacles on the exact link, not its snapped endpoint'
  assert.deepEqual(connect(a,b,{height:()=>0,clear:()=>true}),[a,b]);
  assert.equal(connect(a,b,{height:()=>0,clear:x=>x<=.2}),null);
 });
+
+test('the path frontier keeps priority and deterministic tie order',()=>{
+ const {frontier}=require('../src/paths');
+ const q=frontier();
+ const priorities=Array.from({length:400},(_,i)=>(i*173)%29);
+ for(const [i,p] of priorities.entries())q.push(i,p);
+ const sorted=priorities.map((p,i)=>({p,i})).sort((a,b)=>a.p-b.p||b.i-a.i);
+ for(const {i} of sorted)assert.equal(q.pop(),i);
+ assert.equal(q.length,0);
+ assert.equal(q.pop(),undefined);
+});

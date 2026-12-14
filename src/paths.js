@@ -1,13 +1,48 @@
 (function(root){
  'use strict';
+ // The search can touch thousands of nodes when a village sits behind a
+ // stream. A stable priority queue avoids re-sorting the frontier at each step.
+ function frontier(){
+  const nodes=[];
+  let serial=0;
+  const before=(a,b)=>a.priority<b.priority||(a.priority===b.priority&&a.serial>b.serial);
+  return {
+   get length(){return nodes.length;},
+   push(node,priority){
+    const value={node,priority,serial:serial++};
+    let i=nodes.length;
+    nodes.push(value);
+    while(i>0){
+     const parent=(i-1)>>1;
+     if(!before(value,nodes[parent]))break;
+     nodes[i]=nodes[parent];i=parent;
+    }
+    nodes[i]=value;
+   },
+   pop(){
+    const first=nodes[0],last=nodes.pop();
+    if(nodes.length){
+     let i=0;
+     while(2*i+1<nodes.length){
+      let child=2*i+1;
+      if(child+1<nodes.length&&before(nodes[child+1],nodes[child]))child++;
+      if(!before(nodes[child],last))break;
+      nodes[i]=nodes[child];i=child;
+     }
+     nodes[i]=last;
+    }
+    return first?.node;
+   }
+  };
+ }
  // A small terrain-aware grid connects real destinations, not decorative stubs.
  function connect(start,end,{height,clear},step=2){
   const ox=start.x,oz=start.z,ex=Math.round((end.x-ox)/step),ez=Math.round((end.z-oz)/step);
   const key=(x,z)=>x+':'+z, first={x:0,z:0,y:start.y,g:0},at=(x,z)=>({x:ox+x*step,z:oz+z*step});
-  const open=[first], seen=new Map([[key(0,0),first]]);
+  const open=frontier(),seen=new Map([[key(0,0),first]]);
   const h=(x,z)=>Math.hypot(ex-x,ez-z)*step;
+  open.push(first,h(0,0));
   while(open.length&&seen.size<3200){
-   open.sort((a,b)=>(b.g+h(b.x,b.z))-(a.g+h(a.x,a.z)));
    const a=open.pop();
    if(seen.get(key(a.x,a.z))!==a)continue;
    if(a.x===ex&&a.z===ez){
@@ -29,7 +64,7 @@
     if(climb/d>.37)continue;
     const g=a.g+d+climb*2.7;
     if((seen.get(k)?.g??Infinity)<=g)continue;
-    const n={x,z,y,g,parent:a};seen.set(k,n);open.push(n);
+    const n={x,z,y,g,parent:a};seen.set(k,n);open.push(n,g+h(x,z));
    }
   }
   return null;
@@ -167,6 +202,6 @@
   }
   return out;
  }
- const api={connect,create,pavers};
+ const api={connect,create,pavers,frontier};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnPaths=api;
 })(globalThis);
