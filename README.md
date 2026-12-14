@@ -23,14 +23,14 @@ Für den lokalen Start [das Projekt als ZIP herunterladen](https://github.com/Me
 | Scrollen / mit zwei Fingern zoomen | Abstand zur Lok ändern |
 | Reliefkarte antippen | Die feste Reliefansicht öffnet sich animiert fast bildschirmfüllend. Erst dort lässt sie sich drehen; der Maßstab bleibt beim Drehen gleich. Tippen auf die Karte versetzt den Zug; außerhalb tippen oder Escape schließt ohne Sprung. |
 | Auf die Uhr klicken oder tippen | Eine Spielstunde vorspulen |
-| Wettersymbol | Zeigt das aktuelle gemeinsame Wetter an |
+| Wettersymbol antippen | Automatisches Wetter oder eine Wetterlage für die eigene Fahrt wählen |
 | Tacho gedrückt halten | Bis zu 250 km/h ohne Stationshalte; loslassen für Normalbetrieb |
 | Grafiktaste | Niedrig, Mittel, Hoch oder Ultra wählen; die Wahl bleibt gespeichert |
 | Kamerataste | Außenansicht, Führerstand, Fenster links und Fenster rechts wechseln |
 | Haus oder Holzbank anklicken oder antippen | Einen Innenraum besuchen oder sich mit Blick auf die Landschaft hinsetzen. Umsehen geht per Ziehen; Kamerataste oder Escape führt zurück zum Zug. |
 | In einer Innenansicht ziehen oder mit zwei Fingern am Trackpad wischen | Den Blick am Sitzplatz drehen (auch mit den Pfeiltasten; Pos1 richtet ihn wieder aus) |
 
-Schneefall hinterlässt nach etwa 2½ Minuten eine Schneedecke auf Wiesen, Baumkronen, Felsen, Dächern und dem offenen Gleisbett. Auf Brücken und Schwellen bleibt Schnee liegen; in Tunneln bleibt das Gleis geschützt. Sie bleibt nach dem letzten Schneefall mindestens zwölf Spielstunden liegen und taut danach langsam ab, bei Sonne oder Regen etwas schneller. Der Zug sammelt seinen eigenen Schnee; im Tunnel kommt keiner hinzu. Das Wetter folgt der echten Uhrzeit (UTC). Wer gleichzeitig spielt, erlebt dieselbe Wetterlage, auch wenn die Spieluhr vorgespult wurde. Ein Regen- oder Schneeschauer wird oft von Wolken oder Nebel angekündigt, aber nicht immer. Schnee ist morgens und nachts wahrscheinlicher. Bei Regen bilden sich auf ebenen Stellen Pfützen, die langsam wieder trocknen. Regentropfen laufen am Zugfenster im Stand senkrecht und bei der Fahrt schräg nach hinten.
+Schneefall hinterlässt nach etwa 2½ Minuten eine Schneedecke auf Wiesen, Baumkronen, Felsen, Dächern und dem offenen Gleisbett. Auf Brücken und Schwellen bleibt Schnee liegen; in Tunneln bleibt das Gleis geschützt. Sie bleibt nach dem letzten Schneefall mindestens zwölf Spielstunden liegen und taut danach langsam ab, bei Sonne oder Regen etwas schneller. Der Zug sammelt seinen eigenen Schnee; im Tunnel kommt keiner hinzu. Im Standardmodus **Automatisch** folgt das Wetter der echten Uhrzeit (UTC). Eine manuelle Auswahl gilt nur für die aktuelle Fahrt. Wer gleichzeitig spielt, erlebt dieselbe Wetterlage, auch wenn die Spieluhr vorgespult wurde. Ein Regen- oder Schneeschauer wird oft von Wolken oder Nebel angekündigt, aber nicht immer. Schnee ist morgens und nachts wahrscheinlicher. Bei Regen bilden sich auf ebenen Stellen Pfützen, die langsam wieder trocknen. Regentropfen laufen am Zugfenster im Stand senkrecht und bei der Fahrt schräg nach hinten.
 
 ## Performance-Diagnose
 

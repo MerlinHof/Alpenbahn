@@ -46,6 +46,20 @@
    return air;
   },mode(){return index;}};
  }
+ const MANUAL_SECONDS=1.65;
+ function selectableWeather(){
+  const shared=sharedWeather(),air={cloud:0,fog:0,rain:0,snow:0},from={...air};
+  let selection=-1,changedAt=-Infinity;
+  return {choose(value,time){
+   if(value===selection)return;
+   Object.assign(from,air);selection=value;changedAt=time;
+  },mode(){return selection===-1?shared.mode():selection;},sample(time,wallTime){
+   const target=selection===-1?shared.sample(wallTime):modes[selection];
+   const f=smooth(clamp((time-changedAt)/MANUAL_SECONDS));
+   for(const k of keys)air[k]=from[k]+(target[k]-from[k])*f;
+   return air;
+  }};
+ }
  function particleData(count,random=Math.random){
   const values=new Float32Array(count*8);
   for(let i=0;i<values.length;i++)values[i]=random();
@@ -60,8 +74,8 @@
   };
  }
  function create(THREE,scene,camera,quality,badge){
-  let index=null,count=640;
-  const front=sharedWeather(),rootCount=6250;
+  let index=null,selection=-1,count=640;
+  const front=selectableWeather(),rootCount=6250;
   const wrap=(v,n)=>((v%n)+n)%n;
   const offsets=particleData(rootCount,randomFrom(771));
   function precipitation(snow){
@@ -121,24 +135,37 @@
   const rain=precipitation(false),snow=precipitation(true);
   function configure(q){count=q.pixels<600000?2900:q.pixels<1000000?4100:rootCount;}
   const path=badge.querySelector('path');
+  const panel=document.getElementById('weather-options');
   const label=badge.querySelector('[data-weather-label]');
+  const choices=[...panel.querySelectorAll('button[data-weather-choice]')];
+  for(const button of choices)button.addEventListener('click',()=>{
+   selection=Number(button.dataset.weatherChoice);
+   for(const option of choices)option.setAttribute('aria-pressed',String(Number(option.dataset.weatherChoice)===selection));
+   panel.hidePopover();
+   badge.focus();
+  });
   function inform(){
    const current=modes[index];
    path.setAttribute('d',current.path);
-   label.textContent='Wetter: '+current.label;
+   label.textContent='Wetter: '+current.label+(selection===-1?' (Automatisch)':' (Manuell)')+'. Wetter wählen';
    badge.title=label.textContent;
    document.body.dataset.weather=current.id;
   }
   configure(quality);
   return {configure,update(time,sheltered=false,wallTime=Date.now()){
-   const air=front.sample(wallTime);
-   if(index!==front.mode()){index=front.mode();inform();}
+   const prevSelection=badge.dataset.weatherMode;
+   front.choose(selection,time);
+   const air=front.sample(time,wallTime);
+   const mode=selection===-1?'auto':'manual';
+   if(index!==front.mode()||prevSelection!==mode){
+    index=front.mode();badge.dataset.weatherMode=mode;inform();
+   }
    const covered=sheltered==='tunnel';
    rain(time,covered?0:air.rain,sheltered);
    snow(time,covered?0:air.snow,sheltered);
    return air;
   }};
  }
- const api={create,sharedWeather,modeAtSlot,SLOT_MS,FRONT_MS,nextMode,particleData,randomFrom,modes};
+ const api={create,sharedWeather,selectableWeather,MANUAL_SECONDS,modeAtSlot,SLOT_MS,FRONT_MS,nextMode,particleData,randomFrom,modes};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnWeather=api;
 })(globalThis);

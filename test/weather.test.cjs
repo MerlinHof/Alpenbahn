@@ -50,3 +50,19 @@ test('flake size, speed, and trajectory are independently varied',()=>{
   assert.ok(band.every(n=>n>62&&n<115));
  }
 });
+
+test('local weather override holds across fronts and Automatic rejoins the shared weather',()=>{
+ const {selectableWeather,MANUAL_SECONDS}=require('../src/weather');
+ const weather=selectableWeather(),peer=sharedWeather(),now=Date.UTC(2026,11,14,9,13);
+ assert.deepEqual(weather.sample(1,now),peer.sample(now));
+ const original={...weather.sample(1,now)};
+ weather.choose(4,1);
+ assert.deepEqual(weather.sample(1,now),original);
+ assert.equal(weather.sample(1+MANUAL_SECONDS,now).snow,1);
+ const later=now+12*SLOT_MS;
+ assert.equal(weather.sample(100,later).snow,1);
+ weather.choose(-1,100);
+ assert.equal(weather.sample(100,later).snow,1);
+ assert.deepEqual(weather.sample(102,later),peer.sample(later));
+ assert.equal(weather.mode(),peer.mode());
+});
