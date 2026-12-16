@@ -1,0 +1,25 @@
+name: Alpenbahn render check
+on:
+  push:
+    branches: [astra-render-check]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/browser" playwright-core@1.52.0
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          node test/capture.cjs
+        if: hashFiles('test/capture.cjs') != ''
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('captures/*') != ''
+        with:
+          name: scenes
+          path: captures/
