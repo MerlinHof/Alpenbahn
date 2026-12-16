@@ -19,7 +19,7 @@
  function create({THREE,vehicles,spacing,lakes,streams,boundary,houses,birds,cattle,ducks,trees,mute,button,music,doc=document,host=root}){
   const palette=root.AlpenbahnSoundPalette,random=palette.random(162943);
   let pref=false,active=false,suspendTimer=0,ctx=null,graph=null,lastMix=-Infinity,lastCall=-Infinity,lastDetail=-Infinity,sequence=0;
-  let scoreOn=true;
+  let scoreOn=true,previousPhase=null;
   let previous=null,lastChuff=-Infinity,cylinderCount,braking=false,nextIdle=0,rolled=0,doppler=1,lastRange=null,origin=null;
   const cells=new Map(),cellSize=44;
   for(const [x,y,z] of trees){
@@ -152,15 +152,16 @@
    automate(v.gain.gain,level);if(v.pan)automate(v.pan.pan,pan,.14);
    automate(v.filter.frequency,frequency,.14);automate(v.source.playbackRate,v.rate*rate,.16);
   }
-  function event(name,level,p,frequency,rate=1,delay=0){
+  function event(name,level,p,frequency,rate=1,delay=0,variant){
    if(level<.003||graph.voices>=30)return;
    const v=channel(),src=ctx.createBufferSource();
    const variants=palette.specs[name][4];
-   src.buffer=clip(name,Math.floor(random()*variants));src.playbackRate.value=rate;
+   src.buffer=clip(name,variant??Math.floor(random()*variants));src.playbackRate.value=rate;
    v.filter.frequency.value=frequency;v.gain.gain.value=level;
    if(v.pan)v.pan.pan.value=p;
    src.connect(v.filter);graph.voices++;
-   src.onended=()=>{graph.voices--;src.disconnect();v.filter.disconnect();v.gain.disconnect();v.pan?.disconnect();};
+   const owner=graph;
+   src.onended=()=>{owner.voices--;src.disconnect();v.filter.disconnect();v.gain.disconnect();v.pan?.disconnect();};
    src.start(ctx.currentTime+delay);
   }
   function resume(context){
@@ -237,7 +238,7 @@
   doc.addEventListener('visibilitychange',()=>doc.hidden?pause():wake());
   host.addEventListener('pageshow',wake);host.addEventListener('pagehide',pause);
   function reset(){
-   previous=null;lastRange=null;origin=null;doppler=1;rolled=0;lastChuff=-Infinity;cylinderCount=undefined;lastMix=lastCall=lastDetail=-Infinity;braking=false;nextIdle=0;
+   previousPhase=null;previous=null;lastRange=null;origin=null;doppler=1;rolled=0;lastChuff=-Infinity;cylinderCount=undefined;lastMix=lastCall=lastDetail=-Infinity;braking=false;nextIdle=0;
   }
   function update({time,camera,cabin,room,phase,distance=0,delta=0,speed,air,night,tunnel,engineTunnel,bridge}){
    if(pref||!active||!ctx||ctx.state!=='running'||doc.hidden)return;
@@ -261,6 +262,15 @@
    const radial=lastRange==null||elapsed<.006||elapsed>.25?0:(loco.distance-lastRange)/elapsed;
    lastRange=loco.distance;
    doppler=lerp(doppler,indoor||Math.abs(radial)>40?1:1-clamp(radial/145,-.12,.12),.20);
+   if(previousPhase==='stop'&&phase==='depart'){
+    const call=p(position,34,385);
+    const volume=call.gain*shell*(night?.13:.24)*(silenced?.12:1);
+    const variant=Math.floor(random()*3);
+    event('whistle',volume,call.pan,indoor?1950:5600,doppler,0,variant);
+    // A quieter, darker return from the opposite slope.
+    if(!tunnel&&!silenced)event('whistle',volume*.16,-call.pan*.68,1280,doppler,.46,variant);
+   }
+   previousPhase=phase;
    const chuffStep=CHUFF_STEP;
    origin??=distance-rolled;
    if(cylinderCount==null)cylinderCount=crossings(origin+before,chuffStep);
@@ -318,11 +328,12 @@
    const fire=room?.kind===0||room?.kind===1||room?.kind===3;
    loop('hearth',room?(fire?.235:.035):(night?.13:.05)*hearth.gain*outdoors,hearth.pan,room?3800:1900);
    loop('machinery',loco.gain*(.083+.157*speedN)*shell*(silenced?.28:1),loco.pan,cabin?1940:room?1200:5000,(.78+speedN*.29+fast*.22)*doppler);
-   const onBridge=bridge?.(engine.position);
+
    for(let i=1;i<vehicles.length;i++){
     const coach=p(vehicles[i].position,indoor?4.7:15,indoor?100:145),insideThis=cabin?.car===i;
+    const onBridge=bridge?.(vehicles[i].position);
     loop('rolling'+i,moving*coach.gain*(.105+.14*speedN+.068*fast)*(insideThis?1.53:cabin?.57:room?.23:silenced?.26:1)*(onBridge?1.20:1),
-     coach.pan,insideThis?2250:cabin?1250:room?875:4800,.69+speedN*.39+fast*.47);
+     coach.pan,insideThis?2250:cabin?1250:room?875:onBridge?3400:4800,(.69+speedN*.39+fast*.47)*(onBridge?.93:1));
    }
    loop('draft',moving*(cabin?.135:.090)*(.30+.7*fast)*loco.gain,cabin?0:loco.pan,cabin?1800:3500,.8+fast*.63);
    loop('brake',braking?moving*(.18+.08*speedN)*loco.gain*shell:0,loco.pan,indoor?2100:5200,.79+speedN*.32);

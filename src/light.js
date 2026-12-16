@@ -92,7 +92,7 @@ void main(){
     const sunWhite=color(0xffedda), sunRed=color(0xff7041), glowDay=color(0xffe0a4), glowDusk=color(0xff8049);
     const fogDay=color(0xacc2bc),grayDay=color(0xa6b5b7),grayNight=color(0x344351),mistAir=color(0x849498),mistNight=color(0x232e3c),weatherSky=color(0xffffff),fogTint=color(0xffffff),waterSky=color(0xffffff);
     const smooth=(a,b,x)=>{const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
-    let lastMinute=-1,wasNight=false,previousTime=-Infinity,previousRender=-Infinity,sunWasUp=false,cabinView=false,dirty=true;
+    let lastMinute=-1,wasNight=false,previousTime=-Infinity,previousRender=-Infinity,sunWasUp=false,cabinView=false,detail=-1,dirty=true;
     let refresh=AlpenbahnPerformance.cadence(quality.sunInterval);
     const right=vector(),upAxis=vector(),worldUp=vector().set(0,1,0);
     function projection(light,span,size,bias,normalBias){
@@ -119,7 +119,7 @@ void main(){
       quality=preset;refresh=AlpenbahnPerformance.cadence(quality.sunInterval);dirty=true;
     }
     const clock=document.getElementById('clock');
-    function update(elapsed,focus,inside=false,air,renderTime=elapsed){
+    function update(elapsed,focus,inside=false,air,renderTime=elapsed,zoom=1){
       const hour=root.AlpenbahnSolar.clockAt(elapsed),p=root.AlpenbahnSolar.solarAt(hour);
       // The valley has a northwest-facing axis: rotate geographic ENU to world coordinates.
       const yaw=2.15,s=Math.sin(yaw),c=Math.cos(yaw);
@@ -150,11 +150,18 @@ void main(){
       uniforms.cloud.value=cloud;
       uniforms.flow.value=elapsed*.010;
       sun.intensity*=1-cloud*.90;
-      const up=h>-.3,changed=inside!==cabinView||dirty;
+      // Two zoom thresholds with hysteresis keep the texel grid still
+      // between zoom gestures. Ultra uses the same safe 4K allocation as
+      // High and spends it on the subject, not a wider patch of valley.
+      const close=zoom<(detail===1?.71:.62)?1:0;
+      const up=h>-.3,changed=inside!==cabinView||dirty||detail!==close;
       if(changed){
-        const size=Math.min(4096,quality.sunSize);
-        const span=inside?30:quality.sunRange*.49;
-        projection(sun,span,size,inside?-.00010:-.00022,inside?.018:.045);
+        detail=close;
+        const size=Math.min(limit,4096,inside?quality.cabinSunSize:quality.sunSize);
+        const span=inside?23:close?42:Math.min(quality.sunRange*.39,quality.reflectWater?86:104);
+        const texel=2*span/size;
+        const depth=Math.max(125,span*1.28)+Math.max(155,span*1.45+66)-2;
+        projection(sun,span,size,-.44*texel/depth,Math.min(.06,.52*texel));
         cabinView=inside;dirty=false;
       }
       const force=changed||!sunWasUp||Math.abs((elapsed-previousTime)-(renderTime-previousRender))>.4;

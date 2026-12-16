@@ -54,6 +54,7 @@
    Uferweid:[[-49,24,.93],[-48,38,.85],[-40,47,1.07],[-26,54,1.05],[-12,51,.88],[4,53,1.17],[18,48,.94],[35,43,.87],[47,30,1.13],[49,46,.97]],
    Waldhöhe:[[-43,21,1.07],[-35,39,.94],[-24,45,1.02],[-10,42,1.14],[6,45,.96],[19,49,1.08],[30,35,1.12],[43,24,1.16],[35,51,.94]]
   };
+  lampShade.userData.lit=lampGlass.userData.lit=true;
   const extraHomes=[],expansionHomes=[];
   for(const st of stops){
    for(const [plots,destination] of [[secondLanes[st.name],extraHomes],[townExpansion[st.name],expansionHomes]]){
@@ -83,6 +84,8 @@
   homes.push(...extraHomes,...expansionHomes);
   const solidGeo=new THREE.IcosahedronGeometry(1,0);
   const canPlace=(x,z)=>dtrack(x,z)>6&&!platformSite(x,z)&&!terrain.waterAt(x,z,height(x,z));
+  const gable=geometry([-.5,0,0,.5,0,0,0,1,0]);
+  gable.userData.repeat=true;
   function fitRoom(g,{w,d,h,siding,roof,centers=[-d*.26,d*.26],planters=false,kind=0,style=null}){
    // Keep the solid envelope available after the drawing meshes are batched.
    const envelopeStart=g.children.length;
@@ -116,6 +119,7 @@
    }
    const envelope=g.children.slice(envelopeStart);
    g.userData.haloEnvelope=envelope;
+   const detailStart=g.children.length;
    if(style){
     // Fit siding around each opening, rather than drawing over the glass.
     const clad=(side,a,b,lo,hi,front=false)=>{
@@ -179,6 +183,7 @@
     const dx=(i+.5)*(w-.25)/(Math.floor(w/.205)-1)-(w-.25)/2;
     box(g,aging[i%4],dx,.194,0,(w-.25)/(Math.floor(w/.205)-1)-.012,.018,d-.26,false);
    }
+   for(let i=detailStart;i<g.children.length;i++)g.children[i].userData.trim=true;
    box(g,cedar,0,h-.055,0,w-.18,.065,d-.18);
    box(g,cedar,0,.66,.23,.69,.08,1.12);
    for(const x of [-.235,.235])for(const z of [-.17,.63])box(g,dark,x,.41,z,.068,.42,.074);
@@ -268,7 +273,9 @@
     }
    }
    for(const side of [-1,1]){
-    const face=new THREE.Mesh(geometry([-w/2,h,side*d/2,w/2,h,side*d/2,0,h+roofDX*(style?1:1.04)*Math.tan(pitch),side*d/2]),roof);
+    const face=new THREE.Mesh(gable,roof);
+    face.position.set(0,h,side*d/2);
+    face.scale.set(w,roofDX*(style?1:1.04)*Math.tan(pitch),1);
     face.material.side=THREE.DoubleSide;face.castShadow=true;g.add(face);
    }
   }

@@ -14,6 +14,7 @@
   hearth:[7.4,.42,210,2100], insects:[9.1,.19,2300,4900],
   machinery:[6.5,.46,116,1170], rolling:[8.7,.39,210,1650],
   draft:[6.3,.30,330,2250], brake:[4.6,.39,390,3600],
+  whistle:[1.62,.58,380,3600,3],
   exhaust:[.38,.67,405,3320,5], hiss:[.82,.47,1100,6400,3],
   rail:[.21,.56,280,1850,5], creak:[.56,.39,266,2050,4],
   bird:[1.55,.65,0,0,7], owl:[1.85,.56,0,0,3],
@@ -58,6 +59,19 @@
      const th=env(t,.014,.078+.040*f),tail=env(t-.011,.031,.127),metal=env(t,.003,.021);
      phase+=(54+38*Math.exp(-t*18)+9*k)/SR;
      v=th*(body*1.16+.24*osc(phase)+.095*osc(phase*2.1))+tail*(grit*.74+(r-edge)*.072)*grain+metal*(.11*osc(t*(832+270*k))+.043*osc(t*1481));break;
+    }
+    case 'whistle':{
+     // Two slightly beating pipes. The air arrives before the note, and
+     // the pitch droops when the driver lets go of the valve.
+     const hold=.79+variant*.09;
+     const valve=(1-Math.exp(-t*24))*Math.exp(-Math.max(0,t-hold)*10);
+     const pressure=.948+.052*valve+.0023*osc(t*5.4)+.003*slow;
+     phase+=(391+3*f)*pressure/SR;
+     const lower=osc(phase)+.24*osc(2*phase)+.09*osc(3*phase);
+     const upper=osc(phase*1.253)+.16*osc(phase*2.506);
+     v=valve*(.56*lower+.35*upper+.09*osc(phase*1.006))+
+      grit*(.18*valve+.66*env(t,.025,.095)+.24*env(t-hold,.025,.13));
+     break;
     }
     case 'hiss':v=(grit*.75+(r-edge)*.25+body*.19)*env(t,.039,.18+.18*f)*(.81+.22*osc(t*13.4));break;
     case 'rail':{

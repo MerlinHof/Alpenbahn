@@ -79,3 +79,6 @@ body:has(#graphics-panel:not([hidden])) #map-panel:not(.expanded){visibility:hid
 #sound-button{flex:none;justify-content:center;min-width:36px;padding:0 7px}
 #sound-button:not([data-sound="on"]) .audio-waves,#sound-button[data-sound="on"] .audio-off{display:none}
 @media (pointer:coarse),(max-width:490px){#sound-button{min-width:44px}}
+
+#graphics-panel #postcard{width:100%;justify-content:center;margin-top:6px;min-height:40px;background:#486552;color:#fff4d8;border-color:transparent;font-weight:650}
+#graphics-panel #postcard:disabled{opacity:.62;cursor:progress}

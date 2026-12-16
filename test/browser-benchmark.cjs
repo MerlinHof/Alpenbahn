@@ -1,4 +1,6 @@
 // Run from the checkout containing this script, with Playwright installed.
+// Keep node --test independent of optional browser tooling.
+if(!process.env.NODE_TEST_CONTEXT){
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -18,6 +20,20 @@ async function measure(browser,version,quality){
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
  try{
   await page.addInitScript(preset=>localStorage.setItem('alpenbahn.graphics',preset),quality);
+  // Seed the same PRNG stream in each fresh context. Pin only UTC weather,
+  // leaving performance.now() and the animation clock untouched.
+  await page.addInitScript(()=>{
+   let state=348122;
+   Math.random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+   Date.now=()=>100000;
+  });
+  await page.route('**/src/main.js*',async route=>{
+   const response=await route.fetch();
+   const body=await response.text();
+   const choice='AlpenbahnMotion.chooseDeparture(stops,previousDeparture)';
+   assert.ok(body.includes(choice));
+   await route.fulfill({response,body:body.replace(choice,'stops[6]')});
+  });
   const started=Date.now();
   await page.goto(baseURL+'/'+version+'/index.html',{timeout:120000});
   await page.waitForFunction(()=>!document.body.classList.contains('loading'),{},{timeout:240000});
@@ -40,7 +56,9 @@ async function measure(browser,version,quality){
    requestAnimationFrame(tick);
   }),windowMs);
   assert.equal(errors.length,0,errors.join('\n'));
-  return {...result,loadMs};
+  const station=await page.evaluate(()=>localStorage.getItem('alpenbahn.departureStation'));
+  assert.ok(station);
+  return {...result,loadMs,station};
  }finally{await context.close();}
 }
 (async()=>{
@@ -50,6 +68,7 @@ async function measure(browser,version,quality){
   for(const quality of qualities){
    const before=await measure(browser,'before',quality);
    const after=await measure(browser,'after',quality);
+   assert.equal(before.station,after.station,'mismatched starting stations');
    result.presets[quality]={before,after,fpsChangePercent:(after.fps/before.fps-1)*100};
    console.log(quality,JSON.stringify(result.presets[quality]));
    fs.writeFileSync('benchmark-results.json',JSON.stringify(result,null,2));
@@ -57,3 +76,4 @@ async function measure(browser,version,quality){
   console.log(JSON.stringify(result,null,2));
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
+}

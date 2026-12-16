@@ -44,5 +44,33 @@
    if(fps!==null&&counter.textContent!==String(fps))counter.textContent=String(fps);
   };
  }
- root.AlpenbahnGraphics={choose,bind};
+ // Request readback only on the next completed frame. Keeping WebGL's
+ // drawing buffer alive for every frame would penalize tile-based GPUs.
+ function postcard(button,canvas,clock){
+  let pending=false;
+  function request(){
+   if(button.disabled)return;
+   pending=true;button.disabled=true;button.textContent='Bild wird erstellt …';
+  }
+  button.addEventListener('click',request);
+  document.addEventListener('keydown',e=>{
+   if(e.code==='KeyP'&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&
+      document.getElementById('minimap').hidden)request();
+  });
+  return ()=>{
+   if(!pending)return;
+   pending=false;
+   const name='Alpenbahn-'+clock.textContent.replace(':','-')+'.png';
+   const done=blob=>{
+    button.disabled=false;
+    button.textContent=blob?'Postkarte speichern':'Erneut versuchen';
+    if(!blob)return;
+    const link=document.createElement('a');
+    link.download=name;link.href=URL.createObjectURL(blob);
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+   };
+   try{canvas.toBlob(done,'image/png');}catch{done(null);}
+  };
+ }
+ root.AlpenbahnGraphics={choose,bind,postcard};
 })(globalThis);

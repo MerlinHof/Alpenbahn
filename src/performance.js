@@ -124,6 +124,21 @@
    start=now;frames=total=calls=triangles=peak=0;
   },reset(){start=null;frames=total=calls=triangles=peak=0;}};
  }
- const api={frameMeter,profile,defaultPreset,isPreset,pixelRatio,sizeShadow,cadence,installLightFastPath,resolutionBudget,diagnostics,proximity};
+ // Fade the last few percent of the sun map instead of drawing a hard
+ // square across the hills. Leave spotlight projection and steam depth alone.
+ function installShadowEdge(chunks){
+  const source=chunks.lights_fragment_begin;
+  const call=/getShadow\( directionalShadowMap[^;]+?\)/;
+  if(!call.test(source)||source.includes('abSunUV')||
+   !source.includes('directionalLightShadow = directionalLightShadows[ i ];'))return false;
+  chunks.lights_fragment_begin=source.replace('directionalLightShadow = directionalLightShadows[ i ];',`
+   directionalLightShadow = directionalLightShadows[ i ];
+   vec2 abSunUV=abs(vDirectionalShadowCoord[ i ].xy-.5);
+   float abSunFade=smoothstep(.415,.499,max(abSunUV.x,abSunUV.y));`)
+   .replace(call,'mix($&,1.0,abSunFade)')
+   .replace('directLight.visible && receiveShadow ) ? mix(', 'directLight.visible && receiveShadow && any(greaterThan(directLight.color,vec3(0.0))) && abSunFade<1.0 ) ? mix(');
+  return true;
+ }
+ const api={installShadowEdge,frameMeter,profile,defaultPreset,isPreset,pixelRatio,sizeShadow,cadence,installLightFastPath,resolutionBudget,diagnostics,proximity};
  if(typeof module==='object')module.exports=api;else root.AlpenbahnPerformance=api;
 })(globalThis);

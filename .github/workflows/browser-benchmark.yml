@@ -26,7 +26,7 @@ jobs:
         working-directory: after
         run: node --test test/*.test.cjs test/*.test.js
       - name: Prepare baseline
-        run: git -C after worktree add --detach ../before 98f44a14521450384167d8c44f78601308692509
+        run: git -C after worktree add --detach ../before 6f396f6cf30838b179970674c4913f4429c42558
       - name: Install browser
         working-directory: after
         run: |
